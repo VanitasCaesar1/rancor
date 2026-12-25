@@ -62,6 +62,16 @@ pub enum Tick {
     Haul,
     /// Icons of what is being started hop again.
     Hop,
+    /// Which apps go on without a window?
+    Background,
+    /// Something has changed in the folders of the dock.
+    Shelves,
+    /// The button is held down on something in the dock.
+    Hold,
+    /// What is dragged over something in the dock wants to get further there.
+    Spring,
+    /// Files waited between two things in the dock: they make room.
+    Gap,
     Switcher,
     /// Pictures have arrived.
     Icons,
@@ -110,6 +120,7 @@ pub struct Unsaved {
     pub own: bool,
     pub stash: bool,
     pub screen: bool,
+    pub dock: bool,
 }
 
 /// Something is being started. Until its window comes, the keyboard stays where it was, and that may be
@@ -162,6 +173,9 @@ pub struct App {
     lister: wins::Lister,
     walls: HashMap<isize, Rc<Bitmap>>,
     /// How full each limit was at the last look: account, limit, length.
+    /// Tell when something changes in the folders of the dock, and those where it did.
+    watches: HashMap<String, os::folder::Watch>,
+    moved: Vec<String>,
     used_up: HashMap<(String, String, i64), f32>,
     /// When T3 Code last wrote something.
     agents_at: Option<(u64, std::time::SystemTime)>,
@@ -176,6 +190,8 @@ pub struct App {
     /// Parts of a wheel step not used yet.
     pub turned: i32,
     pub grab: crate::input::Grab,
+    /// Where in the dock something from another program is going to be dropped.
+    pub over: Option<crate::input::Over>,
     /// What has just appeared among the sound devices, and how often its battery will still be asked for.
     phones: Option<(String, u8)>,
     pub focus_tray: bool,
@@ -183,7 +199,7 @@ pub struct App {
     /// The panel was opened by pointing, so it leaves with the pointer and never takes the keyboard.
     pub soft: bool,
     /// Whose keyboard it was before a panel took it.
-    before: isize,
+    pub before: isize,
     active: bool,
     passing: Option<Passing>,
     // The world outside.
@@ -245,6 +261,7 @@ impl App {
         st.own = store::load(&file("events.json"));
         st.stash = store::load(&file("stash.json"));
         st.screen = store::load(&file("screen.json"));
+        st.lately = store::load(&file("dock.json"));
         st.battery = power::battery();
         st.claude_ready = crate::install::claude_ready();
         st.autostart = crate::install::autostart();
@@ -274,6 +291,8 @@ impl App {
             unsaved: Unsaved::default(),
             lister: wins::Lister::default(),
             walls: HashMap::new(),
+            watches: HashMap::new(),
+            moved: vec![],
             used_up: HashMap::new(),
             agents_at: None,
             hover: None,
@@ -282,6 +301,7 @@ impl App {
             last: (0, 0),
             turned: 0,
             grab: crate::input::Grab::None,
+            over: None,
             phones: None,
             focus_tray: false,
             focus: None,
@@ -316,6 +336,7 @@ impl App {
         a.tidy();
         a.look();
         a.windows();
+        a.shelve();
         a.build()?;
         a.take_over();
         // Everything else arrives while the bar is already there.
@@ -414,10 +435,11 @@ impl App {
         let now = Instant::now();
         let mut next = None::<Instant>;
         for s in &mut self.screens {
-            if let Some(t) = s.tick(now) {
+            if let Some(t) = s.tick(&self.st, now) {
                 next = Some(next.map_or(t, |n| n.min(t)));
             }
         }
+        jobs::beat(&self.link, self.screens.iter().any(|s| s.restless(now)));
         self.timers.iter().map(|t| t.1).chain(next).min()
     }
 
@@ -435,6 +457,9 @@ impl App {
             }
         }
         let wanted: Vec<String> = self.st.wanted.borrow_mut().drain().collect();
+        if dirty & topic::APPS != 0 {
+            self.landings();
+        }
         self.take_off();
         if std::mem::take(&mut self.reveal) {
             if let Some((n, slot)) = self.front() {
@@ -527,6 +552,7 @@ impl App {
                         link.send(Msg::Bin(util::bin_full()));
                     });
                 }
+                self.after(Tick::Background, 0);
                 self.st.now = util::local_now();
                 self.dirty |= topic::CLOCK | topic::AGENDA;
                 self.power();
@@ -599,6 +625,15 @@ impl App {
                 }
             }
             Tick::Hop => self.hop(),
+            Tick::Background => self.background(),
+            Tick::Shelves => {
+                for dir in std::mem::take(&mut self.moved) {
+                    self.shelf(&dir);
+                }
+            }
+            Tick::Hold => self.held(),
+            Tick::Spring => self.spring(),
+            Tick::Gap => self.make_room(),
             Tick::Switcher => self.open_switcher(),
             Tick::Files => {
                 let q = self.st.draft(Field::Search).trim().to_string();
@@ -727,6 +762,7 @@ impl App {
                 if !on && !self.soft && self.shown.panel.is_some() && !matches!(self.panel(), Some(What::Switcher | What::Welcome(_))) {
                     self.close(false);
                 } else if !on {
+                    self.show_focus(None);
                     self.close_menu();
                 }
             }
@@ -782,7 +818,7 @@ impl App {
             }
             Ev::Call(Call::Quit) => self.quit(),
             Ev::Call(Call::Show) => self.open(What::Settings(Page::General), None, None),
-            Ev::Drop(h, files, text) => self.dropped(h, files, text),
+            Ev::Drop(h, files, text, copy) => self.dropped(h, files, text, copy),
             Ev::Drag(h, at) => self.dragged(h, at),
             Ev::Ask(h, n, a) => self.asked(h, n, a),
             e => self.input(e),
@@ -798,7 +834,7 @@ impl App {
         if code == FLASH {
             if h != self.st.active && self.st.attention.insert(h) {
                 self.dirty |= topic::APPS;
-                if let Some(id) = self.st.owner.get(&h).cloned() {
+                if let Some(id) = self.st.owner.get(&h).filter(|_| self.st.cfg.bar.hops).cloned() {
                     self.poke(&id, Poke::Hop(LEAP));
                 }
             }
@@ -856,7 +892,9 @@ impl App {
             let on = *left > 0 && self.open_windows(id) <= *had;
             if on {
                 *left -= 1;
-                self.poke(id, Poke::Hop(LEAP));
+                if self.st.cfg.bar.hops {
+                    self.poke(id, Poke::Hop(LEAP));
+                }
             }
             on
         });
@@ -879,6 +917,11 @@ impl App {
             self.dirty |= topic::APPS;
         }
         self.used.0 = self.st.owner.get(&h).cloned().unwrap_or_default();
+        let id = self.used.0.clone();
+        if !id.is_empty() && rancor_core::dock::used(&mut self.st.lately, &id) {
+            self.unsaved.dock = true;
+            self.after(Tick::Save, 20_000);
+        }
     }
 
     /// Have the words of what is playing, and be back for the next line.
@@ -1047,6 +1090,20 @@ impl App {
                 st.names.insert(exe, name);
                 self.dirty |= topic::APPS | topic::STATS;
             }
+            Msg::Beat => {}
+            Msg::Background(v) => {
+                if st.background != v {
+                    st.background = v;
+                    self.dirty |= topic::APPS;
+                }
+            }
+            Msg::ShelfMoved(dir) => {
+                if !self.moved.contains(&dir) {
+                    self.moved.push(dir);
+                }
+                self.after(Tick::Shelves, 350);
+            }
+            Msg::Shelf(dir, v) => self.shelved(dir, v),
             Msg::Bin(full) => {
                 if std::mem::replace(&mut st.bin_full, full) != full {
                     self.dirty |= topic::APPS;
@@ -1355,7 +1412,20 @@ impl App {
         if st.mac() {
             // What is only open for now stands behind a line of its own.
             tasks.sort_by_key(|t| !t.pinned);
+            if st.cfg.bar.recents {
+                let there = |id: &str| tasks.iter().any(|t| t.id == id) || st.cfg.bar.hidden_apps.iter().any(|h| h == id) || !st.apps.iter().any(|a| a.id == id);
+                let more = rancor_core::dock::lately(&st.lately, tasks.iter().filter(|t| !t.pinned).count(), there);
+                let more: Vec<_> = more.into_iter().map(|id| rancor_core::tasks::Task { id: id.into(), windows: vec![], pinned: false }).collect();
+                tasks.extend(more);
+            }
         }
+        // Those that are away have a place of their own, in the order they left.
+        let away: Vec<isize> = list.iter().filter(|w| w.minimized && st.mac() && !st.cfg.bar.minimise).map(|w| w.hwnd).collect();
+        rancor_core::dock::put_away(&mut st.small, &away);
+        for h in &st.small {
+            st.shapes.entry(*h).or_insert_with(|| wins::shape(*h));
+        }
+        st.shapes.retain(|h, _| st.small.contains(h));
         for id in owner.values() {
             if id.contains(":\\") && !st.apps.iter().any(|a| a.id == *id) && !st.names.contains_key(id) {
                 st.names.insert(id.clone(), util::file_stem(id));
@@ -1365,6 +1435,12 @@ impl App {
         if tasks != st.tasks || list != st.wins {
             self.dirty |= topic::APPS;
         }
+        let count = |t: &[rancor_core::tasks::Task]| t.iter().map(|t| (t.id.clone(), t.windows.is_empty())).collect::<Vec<_>>();
+        if count(&tasks) != count(&st.tasks) {
+            // Programs take their time to end after the last window is gone.
+            self.timers.retain(|t| t.0 != Tick::Background);
+            self.timers.push((Tick::Background, Instant::now() + Duration::from_millis(2500)));
+        }
         st.attention.retain(|h| owner.contains_key(h));
         (st.wins, st.owner, st.tasks) = (list, owner, tasks);
         self.activated();
@@ -1373,6 +1449,70 @@ impl App {
                 self.pass_to(h);
             }
         }
+    }
+
+    /// Find out which apps of the dock go on without a window.
+    fn background(&mut self) {
+        let st = &mut self.st;
+        if !st.mac() || !st.cfg.bar.dots {
+            st.background.clear();
+            return;
+        }
+        let ours = |id: &str| id == crate::files::ID || id.starts_with("steam:") || id.eq_ignore_ascii_case(rancor_core::tasks::EXPLORER);
+        let of = |t: &rancor_core::tasks::Task| (t.id.clone(), st.app(&t.id).map(|a| a.target.clone()).filter(|t| !t.is_empty()).unwrap_or(t.id.clone()));
+        let v: Vec<_> = st.tasks.iter().filter(|t| t.windows.is_empty() && !ours(&t.id)).map(of).collect();
+        if v.is_empty() {
+            st.background.clear();
+        } else {
+            jobs::background(&self.link, v);
+        }
+    }
+    /// Look into the folders of the dock and keep an eye on them.
+    fn shelve(&mut self) {
+        let on = self.st.mac() && self.st.cfg.bar.places;
+        let dirs: Vec<String> = self.st.cfg.bar.stacks.iter().filter(|_| on).map(|s| self.st.folder(&s.path)).collect();
+        self.watches.retain(|d, _| dirs.contains(d));
+        self.st.shelves.retain(|d, _| dirs.contains(d));
+        for d in dirs {
+            if !self.watches.contains_key(&d) {
+                let (link, dir) = (self.link.clone(), d.clone());
+                if let Some(w) = os::folder::watch(&d, move || link.send(Msg::ShelfMoved(dir.clone()))) {
+                    self.watches.insert(d.clone(), w);
+                }
+            }
+            self.shelf(&d);
+        }
+    }
+    pub fn shelf(&self, dir: &str) {
+        // What is below a folder is sorted the way the folder is.
+        let of = |s: &&rancor_core::config::Stack| dir.to_lowercase().starts_with(&self.st.folder(&s.path).to_lowercase());
+        let by = self.st.cfg.bar.stacks.iter().filter(of).max_by_key(|s| s.path.len()).map_or(Default::default(), |s| s.sort);
+        jobs::shelf(&self.link, dir.into(), by);
+    }
+    fn shelved(&mut self, dir: String, v: Option<Vec<rancor_core::listing::Item>>) {
+        let was = self.st.shelves.insert(dir.clone(), v.clone());
+        if was.as_ref() == Some(&v) {
+            return;
+        }
+        self.dirty |= topic::SHELVES;
+        // A download has arrived: its folder hops once, as in macOS.
+        let part = |n: &str| ["crdownload", "part", "tmp", "partial", "download"].contains(&rancor_core::listing::extension(n).as_str());
+        if let (Some(Some(was)), Some(now), true) = (was, &v, self.st.cfg.bar.hops) {
+            let key = self.st.cfg.bar.stacks.iter().find(|s| s.path == rancor_core::config::DOWNLOADS && self.st.folder(&s.path) == dir).map(|s| format!("stack:{}", s.path));
+            let new = now.iter().take(3).any(|i| !part(&i.name) && !was.iter().any(|w| w.name == i.name)) && now.len() >= was.len();
+            if let Some(k) = key.filter(|_| new) {
+                self.poke(&k, Poke::Hop(LEAP));
+            }
+        }
+    }
+    /// Where windows fly to when they are minimised.
+    fn landings(&self) {
+        let one = |w: &wins::Win| {
+            let s = self.screen(w.monitor).or(self.screens.first())?;
+            let r = s.landing(&self.st, w.hwnd)?;
+            Some((w.hwnd, [r.x, r.y, r.right(), r.bottom()].map(|v| v.round() as i16)))
+        };
+        win::landings(self.st.wins.iter().filter_map(one).collect());
     }
 
     /// Step aside on screens where something covers everything; let go of the keys during games.
@@ -1486,7 +1626,12 @@ impl App {
     /// How far the pointer is from the edge the bar is at, if it is on that screen.
     pub fn depth(&self, s: &Overlay) -> Option<i32> {
         let (x, y) = self.pointer();
-        (util::monitor_at(x, y) == s.m.id).then_some(if self.st.edge(Island::Apps) == Edge::Bottom { s.m.y + s.m.h - y } else { y - s.m.y })
+        (util::monitor_at(x, y) == s.m.id).then_some(match self.st.edge(Island::Apps) {
+            Edge::Bottom => s.m.y + s.m.h - y,
+            Edge::Top => y - s.m.y,
+            Edge::Left => x - s.m.x,
+            Edge::Right => s.m.x + s.m.w - x,
+        })
     }
     /// Where along the bar the pointer is, if it is on that screen.
     fn along(&self, s: &Overlay) -> Option<f32> {
@@ -1494,7 +1639,7 @@ impl App {
         (util::monitor_at(x, y) == s.m.id).then(|| s.point(x - s.m.x, 0).0)
     }
     fn near(&self, s: &Overlay) -> bool {
-        let reach = if self.st.mac() { crate::layout::dock(&self.st, s.ctx.w).h + 14.0 } else { 80.0 };
+        let reach = if self.st.mac() { crate::layout::dock(&self.st, s.ctx).h + 14.0 } else { 80.0 };
         self.depth(s).is_some_and(|d| (d as f32) < reach * s.scale)
     }
 
@@ -1555,7 +1700,7 @@ impl App {
         let island = match &what {
             What::Widget(i) => *i,
             What::Weather | What::Quick(_) => Island::Status,
-            What::Windows(_) => Island::Apps,
+            What::Windows(_) | What::Stack(..) => Island::Apps,
             What::Home if self.st.mac() => Island::Status,
             _ => Island::Pill,
         };
@@ -1643,6 +1788,7 @@ impl App {
                     _ => {}
                 }
             }
+            What::Stack(_, dir) => self.shelf(&dir.clone()),
             What::Update if self.st.update.release.is_none() => self.look_for_update(),
             What::Widget(Island::Wallpaper) => jobs::wallpapers(&self.link),
             What::Widget(Island::Ai) => self.after(Tick::Limits, 0),
@@ -1985,7 +2131,7 @@ impl App {
             }
             self.after(Tick::Restyle, 25);
         }
-        let place = |c: &Config| (c.general.size, c.bar.edge, c.bar.all_screens, c.bar.style);
+        let place = |c: &Config| (c.general.size, c.bar.edge, c.bar.side, c.bar.all_screens, c.bar.style);
         if place(&was) != place(&now) {
             if was.bar.style != now.bar.style {
                 self.windows();
@@ -2032,8 +2178,14 @@ impl App {
             self.st.github.clear();
             self.later(Tick::Github, 0);
         }
-        if was.bar.pins != now.bar.pins || was.bar.hidden_apps != now.bar.hidden_apps {
+        if was.bar.pins != now.bar.pins || was.bar.hidden_apps != now.bar.hidden_apps || was.bar.recents != now.bar.recents || was.bar.minimise != now.bar.minimise {
             self.windows();
+        }
+        if was.bar.stacks != now.bar.stacks || was.bar.places != now.bar.places || was.bar.style != now.bar.style {
+            self.shelve();
+        }
+        if was.bar.dots != now.bar.dots || was.bar.style != now.bar.style {
+            self.after(Tick::Background, 0);
         }
         if was.bar.pins != now.bar.pins || was.bar.start_pins != now.bar.start_pins {
             crate::search::pins_changed(&mut self.st);
@@ -2065,6 +2217,9 @@ impl App {
         }
         if u.screen {
             ok &= store::save(&file("screen.json"), &st.screen).is_ok();
+        }
+        if u.dock {
+            ok &= store::save(&file("dock.json"), &st.lately).is_ok();
         }
         if !ok {
             // The disk may be full or busy; what is not written yet is not forgotten.

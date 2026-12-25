@@ -64,6 +64,7 @@ pub fn list(dir: &str) -> Result<Vec<Item>> {
                         kind: Kind::of(&name, folder),
                         size: if folder { 0 } else { (d.nFileSizeHigh as u64) << 32 | d.nFileSizeLow as u64 },
                         modified: secs(d.ftLastWriteTime),
+                        added: secs(d.ftCreationTime),
                         hidden: has(FILE_ATTRIBUTE_HIDDEN) || name.starts_with('.'),
                         from: None,
                         name,
@@ -82,8 +83,9 @@ pub fn list(dir: &str) -> Result<Vec<Item>> {
 pub fn one(path: &str) -> Option<Item> {
     let m = std::fs::metadata(path).ok()?;
     let name = Path::new(path).file_name().map_or(path.to_string(), |n| n.to_string_lossy().into_owned());
-    let modified = m.modified().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map_or(0, |d| to_local(d.as_secs() as i64));
-    Some(Item { kind: Kind::of(&name, m.is_dir()), size: if m.is_dir() { 0 } else { m.len() }, modified, hidden: false, from: None, path: path.into(), name })
+    let secs = |t: std::io::Result<std::time::SystemTime>| t.ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map_or(0, |d| to_local(d.as_secs() as i64));
+    let (modified, added) = (secs(m.modified()), secs(m.created()));
+    Some(Item { kind: Kind::of(&name, m.is_dir()), size: if m.is_dir() { 0 } else { m.len() }, modified, added, hidden: false, from: None, path: path.into(), name })
 }
 
 const RECYCLE: GUID = GUID::from_u128(0x9b174b33_40ff_11d2_a27e_00c04fc30871);
@@ -97,7 +99,7 @@ pub fn bin() -> Result<Vec<Item>> {
         let from = two.GetString(&PROPERTYKEY { fmtid: RECYCLE, pid: 2 }).map(crate::util::take).ok();
         let when = two.GetFileTime(&PROPERTYKEY { fmtid: RECYCLE, pid: 3 }).map_or(0, secs);
         let size = two.GetUInt64(&windows::Win32::Storage::EnhancedStorage::PKEY_Size).unwrap_or(0);
-        out.push(Item { kind: Kind::of(&name, folder), name, path: path.into(), size, modified: when, hidden: false, from });
+        out.push(Item { kind: Kind::of(&name, folder), name, path: path.into(), size, modified: when, added: when, hidden: false, from });
         Ok(())
     })?;
     Ok(out)

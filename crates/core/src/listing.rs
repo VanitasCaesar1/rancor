@@ -94,6 +94,8 @@ pub struct Item {
     pub size: u64,
     /// Local seconds.
     pub modified: i64,
+    /// When it came here.
+    pub added: i64,
     pub hidden: bool,
     /// Where something in the bin came from, or the folder of something that was found.
     pub from: Option<String>,
@@ -374,7 +376,7 @@ pub fn when(secs: i64, now: i64, h24: bool) -> String {
 mod tests {
     use super::*;
     fn item(name: &str, folder: bool, size: u64) -> Item {
-        Item { name: name.into(), path: format!(r"C:\x\{name}"), kind: Kind::of(name, folder), size, modified: size as i64, hidden: false, from: None }
+        Item { name: name.into(), path: format!(r"C:\x\{name}"), kind: Kind::of(name, folder), size, modified: size as i64, added: size as i64, hidden: false, from: None }
     }
     fn names(v: &[Item]) -> Vec<&str> {
         v.iter().map(|i| i.name.as_str()).collect()

@@ -61,7 +61,8 @@ impl Carrier {
 }
 
 /// Leave the ground and land again, `up` pixels high, the way a ball would: nothing bends.
-pub fn hop(v: &Visual, up: f32, time: Duration) -> Result<()> {
+/// `aside`: the ground is at the left, or with a negative height at the right.
+pub fn hop(v: &Visual, aside: bool, up: f32, time: Duration) -> Result<()> {
     if time.is_zero() {
         return Ok(());
     }
@@ -72,7 +73,7 @@ pub fn hop(v: &Visual, up: f32, time: Duration) -> Result<()> {
     a.InsertKeyFrameWithEasingFunction(0.5, -up, &rise)?;
     a.InsertKeyFrameWithEasingFunction(1.0, 0.0, &fall)?;
     a.SetDuration(span(time))?;
-    v.StartAnimation(h!("Offset.Y"), &a)
+    v.StartAnimation(if aside { h!("Offset.X") } else { h!("Offset.Y") }, &a)
 }
 /// Darkens a picture while it is pressed. It has the shape of the picture and lies on it.
 pub fn shade(l: &Layer) -> Result<SpriteVisual> {

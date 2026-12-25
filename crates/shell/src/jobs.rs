@@ -6,6 +6,7 @@ use rancor_core::date::{self, Date};
 use rancor_core::feeds::{self, Town, Weather};
 use rancor_core::i18n::tr;
 use rancor_core::ics::{self, Event};
+use rancor_core::listing::Item;
 use rancor_core::lyrics::Lyrics;
 use rancor_core::removal::Remove;
 use rancor_core::stash::{is_shot, Picture, StashKind};
@@ -14,6 +15,7 @@ use rancor_platform as os;
 use rancor_platform::image::Pixels;
 use rancor_platform::util::{data_dir, hwnd, thread, to_local};
 use rancor_platform::Post;
+use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering::SeqCst};
 use std::sync::mpsc::{channel, Receiver, Sender};
@@ -66,6 +68,14 @@ pub enum Msg {
     /// A small picture of the desktop, its colour, and blurred ones for glass, by screen.
     Wallpaper(Pixels, Option<Color>, Vec<(isize, Pixels)>),
     Wallpapers(Vec<String>),
+    /// Something on the screen moves and wants to be told of every frame.
+    Beat,
+    /// Apps that run without a window, and their processes.
+    Background(HashMap<String, Vec<u32>>),
+    /// What is in a folder of the dock; nothing if it is gone or a file.
+    Shelf(String, Option<Vec<Item>>),
+    /// Something has changed there.
+    ShelfMoved(String),
     /// Whether there is anything in the recycle bin.
     Bin(bool),
     /// What Windows' settings say now; `false`: a change was not taken.
@@ -106,6 +116,64 @@ impl Link {
         let me = Mutex::new(self.clone());
         Arc::new(move |v| me.lock().unwrap().send(wrap(v)))
     }
+}
+
+/// Whether somebody wants to be told of every frame.
+static BEAT: AtomicBool = AtomicBool::new(false);
+static BEATING: AtomicBool = AtomicBool::new(false);
+/// Send `Msg::Beat` with every picture on the screen, or no longer.
+pub fn beat(link: &Link, on: bool) {
+    BEAT.store(on, SeqCst);
+    if !on || BEATING.swap(true, SeqCst) {
+        return;
+    }
+    let link = link.clone();
+    thread("beat", move || {
+        while BEAT.load(SeqCst) {
+            if unsafe { windows::Win32::Graphics::Dwm::DwmFlush() }.is_err() {
+                std::thread::sleep(Duration::from_millis(8));
+            }
+            link.send(Msg::Beat);
+        }
+        BEATING.store(false, SeqCst);
+    });
+}
+
+/// Which of these apps run? Given are their ids and programs.
+pub fn background(link: &Link, apps: Vec<(String, String)>) {
+    let link = link.clone();
+    thread("running", move || {
+        let me = std::env::current_exe().map(|p| p.to_string_lossy().to_lowercase()).unwrap_or_default();
+        let all: Vec<(u32, String)> = os::dock::running().into_iter().map(|(pid, p)| (pid, p.to_lowercase())).filter(|p| p.1 != me).collect();
+        let mut out = HashMap::new();
+        for (id, exe) in apps {
+            let of = |p: &str| match id.split_once('!').and_then(|(family, _)| family.rsplit_once('_')) {
+                // `Name_Publisher!App` lives in `…\WindowsApps\Name_1.2_x64__Publisher`.
+                Some((name, by)) => p.split_once("\\windowsapps\\").is_some_and(|(_, p)| p.starts_with(&format!("{}_", name.to_lowercase())) && p.contains(&format!("__{}\\", by.to_lowercase()))),
+                None => !exe.is_empty() && p == exe.to_lowercase(),
+            };
+            let pids: Vec<u32> = all.iter().filter(|(_, p)| of(p)).map(|p| p.0).collect();
+            if !pids.is_empty() {
+                out.insert(id, pids);
+            }
+        }
+        link.send(Msg::Background(out));
+    });
+}
+
+/// See what is in a folder of the dock.
+pub fn shelf(link: &Link, dir: String, by: rancor_core::config::Rank) {
+    let link = link.clone();
+    thread("shelf", move || {
+        let v = if std::path::Path::new(&dir).is_dir() { os::folder::list(&dir).ok() } else { None };
+        let v = v.map(|mut v| {
+            rancor_core::dock::rank(&mut v, by);
+            // The rest is in Files.
+            v.truncate(301);
+            v
+        });
+        link.send(Msg::Shelf(dir, v));
+    });
 }
 
 /// Loads pictures. Windows takes some 35 ms for one icon of a store app, hence several threads.

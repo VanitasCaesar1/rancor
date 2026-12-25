@@ -5,6 +5,7 @@ pub mod codes;
 pub mod colouring;
 pub mod config;
 pub mod date;
+pub mod dock;
 pub mod edit;
 pub mod feeds;
 pub mod i18n;

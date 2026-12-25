@@ -3,17 +3,17 @@ use super::bar::{net_glyph, percent, sky_glyph, volume_glyph, Flow};
 use crate::layout;
 use crate::state::*;
 use crate::ui::*;
-use rancor_compose::Painter;
+use rancor_compose::{Bitmap, Painter};
 use rancor_core::color::{rgb, Color, Palette};
 use rancor_core::config::Icons;
 use rancor_core::date::{minutes, Date};
+use rancor_core::dock::Thing;
 use rancor_core::i18n::{plural, tr, weekday_short};
 use rancor_core::{rect, Rect};
+use std::rc::Rc;
 
-/// Room around an icon of the dock, for what hangs over its edge.
+/// Room around an icon of the dock on all sides, for what hangs over its edge.
 pub const ROOM: f32 = 7.0;
-/// Above the icons, and below them with the dot of an open app.
-const TOP: f32 = 9.0;
 
 /// Something in the menu bar that can be clicked, with some room at its sides.
 fn title(f: &mut Flow, side: f32, label: &str, detail: String, act: Act, draw: impl FnOnce(&mut Flow)) {
@@ -101,81 +101,122 @@ fn switches(p: &Painter, r: Rect, col: Color) {
 /// What an icon in the dock is.
 #[derive(Clone)]
 pub enum Pic {
-    Icon(std::rc::Rc<rancor_compose::Bitmap>),
+    Icon(Rc<Bitmap>),
+    /// The picture of a file, in whatever shape it has.
+    File(Rc<Bitmap>),
     Letter(String),
     Grid,
-    Downloads,
+    /// A folder with a glyph on it.
+    Folder(char),
+    /// What came into a folder last, lying on top of each other.
+    Pile(Vec<Rc<Bitmap>>),
     Bin(bool),
+    /// The place of a minimised window this much wider than high, until there is a picture of it.
+    Window(f32, Option<Rc<Bitmap>>),
 }
 impl PartialEq for Pic {
     fn eq(&self, o: &Self) -> bool {
         match (self, o) {
-            (Pic::Icon(a), Pic::Icon(b)) => std::rc::Rc::ptr_eq(a, b),
+            (Pic::Icon(a), Pic::Icon(b)) | (Pic::File(a), Pic::File(b)) => Rc::ptr_eq(a, b),
             (Pic::Letter(a), Pic::Letter(b)) => a == b,
             (Pic::Bin(a), Pic::Bin(b)) => a == b,
-            (Pic::Grid, Pic::Grid) | (Pic::Downloads, Pic::Downloads) => true,
+            (Pic::Folder(a), Pic::Folder(b)) => a == b,
+            (Pic::Pile(a), Pic::Pile(b)) => a.len() == b.len() && a.iter().zip(b).all(|(a, b)| Rc::ptr_eq(a, b)),
+            (Pic::Window(a, x), Pic::Window(b, y)) => a == b && x.as_ref().map(Rc::as_ptr) == y.as_ref().map(Rc::as_ptr),
+            (Pic::Grid, Pic::Grid) => true,
             _ => false,
         }
     }
 }
 
-/// The keys of the parts that are not apps.
-pub const GRID: &str = "start:";
-const DOWNLOADS: &str = "downloads:";
-const BIN: &str = "bin:";
+/// The place of a window that is this much wider than high, inside a square.
+pub fn card(shape: f32, a: Rect) -> Rect {
+    a.center(a.w * shape.min(1.0), a.h / shape.max(1.0))
+}
 
 pub fn dock(ui: &mut Ui) {
     let (st, c) = (ui.st, ui.c);
-    let d = layout::dock(st, ui.ctx.w);
+    let d = layout::dock(st, ui.ctx);
     let clear = st.cfg.bar.look == Icons::Clear;
-    let mut x = layout::DOCK_PAD;
-    let item = |ui: &mut Ui, x: &mut f32, key: &str, pic: Pic, badge: u32, label: &str, tip: String, act: Act, alt: Act| {
-        let i = rect(*x + (d.slot - d.icon) / 2.0, TOP, d.icon, d.icon);
-        ui.out.sprites.push(Sprite { key: key.into(), r: rect(i.x - ROOM, i.y - ROOM, i.w + 2.0 * ROOM, i.h + ROOM), draw: Drawn::Dock { pic, clear, badge }, magnify: true });
-        let s = ui.spot(rect(*x, 0.0, d.slot, d.h), label, 12.0, act);
-        // The icon itself answers the pointer.
-        s.glow = None;
-        s.alt = alt;
-        s.tip = Some(tip);
-        s.pic = Some(key.into());
-        *x += d.slot;
-        i
-    };
-    let line = |ui: &mut Ui, x: &mut f32, key: &str| {
-        let r = rect(*x + (layout::DOCK_SEP - 1.0) / 2.0, TOP + 3.0, 1.0, d.icon - 6.0);
-        ui.out.sprites.push(Sprite { key: key.into(), r, draw: Drawn::Dot(c.text.alpha(0.2)), magnify: false });
-        *x += layout::DOCK_SEP;
-    };
-    item(ui, &mut x, GRID, Pic::Grid, 0, tr("Start"), tr("Start").into(), Act::Toggle(What::Start), Act::Open(What::Menu(Menu::Power)));
-    let mut pinned = true;
-    for t in &st.tasks {
-        if pinned && !t.pinned && st.tasks[0].pinned {
-            line(ui, &mut x, "line:apps");
-        }
-        pinned = t.pinned;
-        let name = st.app_name(&t.id);
-        let open = if t.windows.is_empty() { String::new() } else { format!(", {}", plural(t.windows.len() as u64, "window", "windows", ["okno", "okna", "okien"])) };
-        let pic = match st.icon(&key(st, &t.id)) {
-            Some(b) => Pic::Icon(b),
-            None => Pic::Letter(name.clone()),
+    for (t, at) in layout::cells(st, &d) {
+        let name = layout::name_of(st, t);
+        let mid = at + d.slot / 2.0;
+        // The picture, a number on it, what it is called, what a click and a right click do, and a dot.
+        let (pic, badge, label, act, menu, dot) = match t {
+            Thing::Line(_) => {
+                let r = d.line(at + layout::DOCK_SEP / 2.0);
+                ui.out.sprites.push(Sprite { key: name.clone(), r, draw: Drawn::Dot(c.text.alpha(0.2)), magnify: false });
+                let s = ui.spot(d.cell(at, layout::DOCK_SEP), tr("Dock"), 12.0, Act::None);
+                (s.glow, s.alt, s.drag) = (None, Act::Open(What::Menu(Menu::Dock)), Some(name));
+                continue;
+            }
+            Thing::Gap => continue,
+            Thing::Start => (Pic::Grid, 0, tr("Start").to_string(), Act::Toggle(What::Start), Menu::Power, None),
+            Thing::App(i) => {
+                let t = &st.tasks[i];
+                let pic = match st.icon(&key(st, &t.id)) {
+                    Some(b) => Pic::Icon(b),
+                    None => Pic::Letter(st.app_name(&t.id)),
+                };
+                // Grey for what goes on without a window.
+                let dot = if !t.windows.is_empty() { Some(if st.alert(t) { c.warn } else { c.text.alpha(0.78) }) } else { st.background.contains_key(&t.id).then(|| c.text.alpha(0.3)) };
+                (pic, st.badge(&t.id), st.app_name(&t.id), Act::App(t.id.clone()), Menu::App(t.id.clone()), dot)
+            }
+            Thing::Stack(i) => {
+                let k = &st.cfg.bar.stacks[i];
+                (stack_pic(st, k), 0, super::stack::name(st, &k.path), Act::Stack(k.path.clone()), Menu::Stack(k.path.clone()), None)
+            }
+            Thing::Small(h) => {
+                let icon = st.owner.get(&h).and_then(|id| st.icon(&key(st, id)));
+                let title = st.wins.iter().find(|w| w.hwnd == h).map_or(String::new(), |w| w.title.clone());
+                let shape = st.shapes.get(&h).copied().unwrap_or(1.6);
+                ui.out.minis.push((h, card(shape, d.icon(at)), icon.clone()));
+                (Pic::Window(shape, icon), 0, title, Act::Window(h), Menu::Small(h), None)
+            }
+            Thing::Bin => (Pic::Bin(st.bin_full), 0, tr("Recycle Bin").to_string(), Act::Url("shell:RecycleBinFolder".into()), Menu::Bin, None),
         };
-        let menu = Act::Open(What::Menu(Menu::App(t.id.clone())));
-        let i = item(ui, &mut x, &t.id, pic, st.badge(&t.id), &format!("{name}{open}"), name.clone(), Act::App(t.id.clone()), menu);
-        ui.out.spots.last_mut().unwrap().drag = Some(t.id.clone());
-        if !t.windows.is_empty() {
-            let col = if st.alert(t) { c.warn } else { c.text.alpha(0.78) };
-            ui.out.sprites.push(Sprite { key: format!("dot:{}", t.id), r: rect(i.cx() - 2.0, d.h - 7.0, 4.0, 4.0), draw: Drawn::Dot(col), magnify: false });
+        // It is drawn there still, but the others have closed the gap.
+        let lifted = st.lifted.as_ref() == Some(&name);
+        let i = d.icon(at);
+        ui.out.sprites.push(Sprite { key: name.clone(), r: i.inset(-ROOM, -ROOM), draw: Drawn::Dock { pic, clear, badge }, magnify: true });
+        if lifted {
+            continue;
+        }
+        let open = match t {
+            Thing::App(i) if !st.tasks[i].windows.is_empty() => format!(", {}", plural(st.tasks[i].windows.len() as u64, "window", "windows", ["okno", "okna", "okien"])),
+            Thing::App(_) if dot.is_some() => format!(", {}", tr("runs in the background")),
+            _ => String::new(),
+        };
+        let s = ui.spot(d.cell(at, d.slot), &format!("{label}{open}"), 12.0, act);
+        // The icon itself answers the pointer.
+        (s.glow, s.alt, s.tip, s.pic) = (None, Act::Open(What::Menu(menu)), Some(label), Some(name.clone()));
+        s.drag = matches!(t, Thing::App(_) | Thing::Stack(_)).then_some(name.clone());
+        if let Some(col) = dot.filter(|_| st.cfg.bar.dots) {
+            ui.out.sprites.push(Sprite { key: format!("dot:{name}"), r: d.dot(mid, 4.0), draw: Drawn::Dot(col), magnify: false });
         }
     }
-    if st.cfg.bar.places {
-        line(ui, &mut x, "line:places");
-        let place = |p: &str| Act::Url(p.into());
-        item(ui, &mut x, DOWNLOADS, Pic::Downloads, 0, tr("Downloads"), tr("Downloads").into(), place("shell:Downloads"), Act::Open(What::Menu(Menu::Bar)));
-        item(ui, &mut x, BIN, Pic::Bin(st.bin_full), 0, tr("Recycle Bin"), tr("Recycle Bin").into(), place("shell:RecycleBinFolder"), Act::Open(What::Menu(Menu::Bin)));
+}
+fn stack_pic(st: &State, k: &rancor_core::config::Stack) -> Pic {
+    let dir = st.folder(&k.path);
+    match st.shelves.get(&dir) {
+        // A file, not a folder.
+        Some(None) => match st.icon(&format!("preview:{dir}")) {
+            Some(b) => Pic::File(b),
+            None => Pic::Letter(super::stack::name(st, &k.path)),
+        },
+        Some(Some(v)) if k.pile && !v.is_empty() => {
+            let top: Vec<_> = v.iter().take(3).filter_map(|i| st.icon(&format!("preview:{}", i.path))).collect();
+            if top.is_empty() {
+                Pic::Folder(super::stack::glyph(st, &k.path))
+            } else {
+                Pic::Pile(top)
+            }
+        }
+        _ => Pic::Folder(super::stack::glyph(st, &k.path)),
     }
 }
 /// The picture of an app on its tile.
-fn key(st: &State, id: &str) -> String {
+pub fn key(st: &State, id: &str) -> String {
     let look = match (st.cfg.bar.look, st.pal.dark) {
         (Icons::Clear, true) => "cd",
         (Icons::Clear, false) => "cl",
@@ -186,7 +227,7 @@ fn key(st: &State, id: &str) -> String {
 }
 
 pub fn draw_pic(p: &Painter, c: &Palette, pic: &Pic, clear: bool, badge: u32, r: Rect) {
-    let a = rect(r.x + ROOM, r.y + ROOM, r.w - 2.0 * ROOM, r.h - ROOM);
+    let a = r.inset(ROOM, ROOM);
     let round = a.h * rancor_platform::tile::ROUND;
     let glass = |k: f32| {
         let w = |a: f32| Color::WHITE.alpha(a * k);
@@ -231,7 +272,24 @@ pub fn draw_pic(p: &Painter, c: &Palette, pic: &Pic, clear: bool, badge: u32, r:
                 );
             }
         }
-        Pic::Downloads => folder(p, a, clear),
+        Pic::File(b) => p.image_fit(b, a, 1.0),
+        Pic::Folder(sign) => folder(p, a, *sign, clear),
+        Pic::Pile(v) => {
+            // The last one lies on top, the others look out from behind it.
+            for (i, b) in v.iter().enumerate().rev() {
+                let k = 1.0 - 0.1 * i as f32;
+                let q = rect(a.cx() - a.w * k * 0.44, a.bottom() - a.h * (0.88 + 0.06 * i as f32), a.w * k * 0.88, a.h * k * 0.88);
+                p.image_fit(b, q, 1.0 - 0.14 * i as f32);
+            }
+        }
+        Pic::Window(shape, icon) => {
+            let a = card(*shape, a);
+            p.fill(a, 4.0, if c.dark { rgb(0x2b2c31) } else { rgb(0xf0f1f4) });
+            p.stroke(a, 4.0, 1.0, c.line);
+            if let Some(b) = icon {
+                p.image_fit(b, a.center(a.h.min(a.w) * 0.6, a.h.min(a.w) * 0.6), 1.0);
+            }
+        }
         Pic::Bin(full) => bin(p, a, *full, c.dark),
     }
     if badge > 0 {
@@ -243,7 +301,7 @@ pub fn draw_pic(p: &Painter, c: &Palette, pic: &Pic, clear: bool, badge: u32, r:
         p.text(&t, b, Ui::style(11.0, 600, ink, rancor_compose::Align::Center));
     }
 }
-fn folder(p: &Painter, a: Rect, clear: bool) {
+fn folder(p: &Painter, a: Rect, sign: char, clear: bool) {
     let part = |x: f32, y: f32, w: f32, h: f32| rect(a.x + a.w * x, a.y + a.h * y, a.w * w, a.h * h);
     let [back, top, low, ink] = if clear { [0x77777b, 0x9d9da1, 0x7f7f83, 0x626266] } else { [0x2f8fd8, 0x7cc8fb, 0x3fa2ec, 0x1f74bd] }.map(rgb);
     let q = a.w * 0.07;
@@ -252,6 +310,9 @@ fn folder(p: &Painter, a: Rect, clear: bool) {
     let front = part(0.05, 0.29, 0.9, 0.58);
     p.fill_gradient(front, q, &[(0.0, top), (1.0, low)], false);
     p.stroke_gradient(front.inset(0.5, 0.5), q, 1.0, &[(0.0, Color::WHITE.alpha(if clear { 0.3 } else { 0.6 })), (0.4, Color::WHITE.alpha(0.08)), (1.0, Color::WHITE.alpha(0.16))], false);
+    if sign != g::DOWNLOAD {
+        return p.icon(sign, front, a.w * 0.28, ink);
+    }
     let (x, y, s, w) = (front.cx(), front.cy(), a.w * 0.1, a.w * 0.036);
     p.ring(x, y, a.w * 0.17, w, 1.0, ink, ink);
     p.line((x, y - s * 0.85), (x, y + s * 0.7), w, ink);

@@ -128,7 +128,11 @@ impl App {
     pub fn thin_out(&mut self) {
         let shot = self.st.shot.and_then(|s| Some(format!("{BIG}{}", self.st.stash.get(s.id)?.face()?)));
         let open = matches!(self.panel(), Some(What::Clips | What::Shot));
+        let stack = matches!(self.panel(), Some(What::Stack(..)));
         let mut icons = self.st.icons.borrow_mut();
+        if !stack {
+            icons.retain(|k, _| !k.starts_with(crate::icons::SHELF));
+        }
         let n = icons.keys().filter(|k| k.starts_with(BIG)).count();
         if !open && n > 0 || n > LARGE {
             icons.retain(|k, _| !k.starts_with(BIG) || shot.as_ref() == Some(k));
@@ -367,6 +371,17 @@ impl App {
 
     // Dragging it into another program.
 
+    /// A file from a folder of the dock hangs on the pointer as its picture.
+    pub fn take_file(&mut self, path: String, scale: f32) {
+        let face = self.st.icons.borrow().get(&format!("{}{path}", crate::icons::SHELF)).cloned().flatten();
+        let b = face.or_else(|| self.st.icons.borrow().get("folder:").cloned().flatten());
+        let Some(b) = b else { return };
+        let k = (72.0 / b.w as f32).min(72.0 / b.h as f32);
+        let (w, h) = (b.w as f32 * k, b.h as f32 * k);
+        let (pw, ph) = ((w * scale).ceil() as u32, (h * scale).ceil() as u32);
+        let Ok(bgra) = self.gfx.offscreen(pw, ph, scale, |p| p.image_fit(&b, p.area(), 1.0)) else { return };
+        self.hang_on(u64::MAX, Bitmap::new(pw, ph, bgra), (w, h), None, Load::Files(vec![path]));
+    }
     pub fn take_out(&mut self, id: u64, scale: f32) {
         let Some(item) = self.st.stash.get(id).cloned() else { return };
         let load = match &item.kind {
@@ -405,6 +420,9 @@ impl App {
             }
         });
         let Ok(bgra) = drawn else { return };
+        self.hang_on(id, Bitmap::new(pw, ph, bgra), (w, h), face, load);
+    }
+    fn hang_on(&mut self, id: u64, look: Rc<Bitmap>, size: (f32, f32), face: Option<Rc<Bitmap>>, load: Load) {
         win::capture(None);
         // Back to the program the user came from, which is often where it goes.
         self.close(true);
@@ -413,7 +431,7 @@ impl App {
             s.away = true;
             self.dirty |= topic::PILL;
         }
-        self.taking = Some(Taking { id, look: Bitmap::new(pw, ph, bgra), size: (w, h), face, at: self.pointer(), when: Instant::now(), speed: 0.0, lean: 0.0 });
+        self.taking = Some(Taking { id, look, size, face, at: self.pointer(), when: Instant::now(), speed: 0.0, lean: 0.0 });
         self.aside();
         self.hang();
         if self.run.hands_off || !take::start(&self.link, load) {

@@ -7,6 +7,7 @@ use rancor_core::i18n::tr;
 use rancor_core::rect;
 use rancor_core::removal::{self, Remove};
 use rancor_core::stash::StashKind;
+use std::rc::Rc;
 
 use rancor_platform::wins::Spot as To;
 use windows::Win32::UI::Input::KeyboardAndMouse::*;
@@ -21,10 +22,20 @@ struct Item {
 }
 const CTRL: &[VIRTUAL_KEY] = &[VK_CONTROL];
 const CTRL_SHIFT: &[VIRTUAL_KEY] = &[VK_CONTROL, VK_SHIFT];
-const ROW: f32 = 34.0;
+/// How high a line is; the menus of the other style are as tight as those of a Mac.
+fn row(st: &State) -> f32 {
+    if st.mac() {
+        28.0
+    } else {
+        34.0
+    }
+}
+const HIGH: f32 = 24.0;
 const GAP: f32 = 9.0;
 /// Marks a line that only says something.
 const QUESTION: char = ' ';
+/// Marks the name of a group of lines.
+const HEAD: char = '\u{2007}';
 /// No picture, only the room for one.
 const BLANK: char = '\u{A0}';
 
@@ -38,6 +49,7 @@ pub fn question(st: &State, id: &str) -> String {
 }
 fn items(st: &State, m: &Menu) -> Vec<Option<Item>> {
     let i = |glyph, label: &str, act| Some(Item { glyph, label: label.into(), act, bad: false, keys: "" });
+    let head = |label: &str| Some(Item { glyph: HEAD, label: label.into(), act: Act::None, bad: false, keys: "" });
     let bad = |glyph, label: &str, act| Some(Item { glyph, label: label.into(), act, bad: true, keys: "" });
     // Windows does not tell others what is in the menus of a program, but nearly all of them know these keys.
     let k = |glyph, label: &str, with, key, keys| Some(Item { glyph, label: label.into(), act: Act::Press(with, key), bad: false, keys });
@@ -140,6 +152,122 @@ fn items(st: &State, m: &Menu) -> Vec<Option<Item>> {
             let first = Item { glyph: QUESTION, label: tr("Delete everything in it for good?").into(), act: Act::None, bad: false, keys: "" };
             vec![Some(first), None, bad(g::DELETE, tr("Empty"), Act::EmptyBin), i(g::CLOSE, tr("Cancel"), Act::None)]
         }
+        Menu::App(id) if st.mac() => {
+            let t = st.tasks.iter().find(|t| t.id == *id);
+            let wins: Vec<_> = t.map_or(vec![], |t| t.windows.clone());
+            let game = id.starts_with("steam:");
+            let mut v = vec![];
+            for w in st.wins.iter().filter(|w| wins.contains(&w.hwnd)).take(12) {
+                let glyph = if w.hwnd == st.active && !w.minimized {
+                    g::CHECK
+                } else if w.minimized {
+                    g::MINIMIZE
+                } else {
+                    BLANK
+                };
+                v.push(i(glyph, &w.title, Act::Window(w.hwnd)));
+            }
+            if !v.is_empty() {
+                v.push(None);
+            }
+            if wins.is_empty() {
+                v.push(i(g::WINDOW, tr("Open"), Act::Launch(id.clone())));
+            } else if !game {
+                v.push(i(g::ADD, tr("New window"), Act::NewWindow(id.clone())));
+            }
+            v.push(None);
+            v.push(i(g::MORE, tr("Options"), Act::Open(What::Menu(Menu::Options(id.clone())))));
+            if !wins.is_empty() {
+                v.push(None);
+                v.push(i(g::APPS, tr("Show all windows"), Act::Windows(id.clone())));
+                v.push(i(g::HIDE, tr("Hide"), if st.more { Act::HideOthers(id.clone()) } else { Act::Hide(id.clone()) }));
+                if st.more {
+                    if let Some(Some(l)) = v.last_mut() {
+                        l.label = tr("Hide the others").into();
+                    }
+                }
+                let hung = wins.iter().any(|h| rancor_platform::wins::hung(*h));
+                // Explorer is also the desktop.
+                if (st.more || hung) && !id.eq_ignore_ascii_case(rancor_core::tasks::EXPLORER) {
+                    v.push(bad(g::STOP, tr("Force quit"), Act::EndTask(id.clone())));
+                } else {
+                    v.push(i(g::CLOSE, tr("Quit"), Act::CloseApp(id.clone())));
+                }
+            } else if st.background.contains_key(id) {
+                v.push(None);
+                v.push(i(g::STOP, tr("Stop running in the background"), Act::StopBackground(id.clone())));
+            }
+            v
+        }
+        Menu::Options(id) => {
+            let t = st.tasks.iter().find(|t| t.id == *id);
+            let on = |on: bool| if on { g::CHECK } else { BLANK };
+            let keep = t.is_some_and(|t| t.pinned);
+            let mut v = vec![i(on(keep), tr("Keep in Dock"), if keep { Act::Unpin(id.clone()) } else { Act::Pin(id.clone()) })];
+            if !id.starts_with("steam:") {
+                v.push(i(on(st.at_login), tr("Open at login"), Act::Login(id.clone(), !st.at_login)));
+            }
+            v.extend(search::place(st, id).map(|(_, _, act)| i(BLANK, tr("Show in Files"), act)));
+            v.push(None);
+            v.push(if st.cfg.bar.icons.contains_key(id) { i(BLANK, tr("Original icon"), Act::ResetIcon(id.clone())) } else { i(BLANK, tr("Change icon…"), Act::ChooseIcon(id.clone())) });
+            v.push(i(BLANK, tr("Hide from Dock"), Act::HideApp(id.clone())));
+            if !id.starts_with("steam:") {
+                v.push(None);
+                v.push(i(BLANK, tr("Run as administrator"), Act::Admin(id.clone())));
+            }
+            if t.is_some_and(|t| !t.windows.is_empty()) && !id.eq_ignore_ascii_case(rancor_core::tasks::EXPLORER) {
+                v.push(bad(BLANK, tr("Force quit"), Act::EndTask(id.clone())));
+            }
+            v
+        }
+        Menu::Dock => {
+            use rancor_core::config::{Edge, Hide};
+            let b = &st.cfg.bar;
+            let on = |on: bool| if on { g::CHECK } else { BLANK };
+            let set = |f: fn(&mut rancor_core::config::Bar)| Act::Set(Rc::new(move |c| f(&mut c.bar)));
+            let side = |e: Edge| Act::Set(Rc::new(move |c| c.bar.side = e));
+            vec![
+                i(on(b.hide == Hide::Always), tr("Hide automatically"), set(|b| b.hide = if b.hide == Hide::Always { Hide::Never } else { Hide::Always })),
+                i(on(b.magnify), tr("Magnification"), set(|b| b.magnify ^= true)),
+                i(on(b.minimise), tr("Minimise windows into their app"), set(|b| b.minimise ^= true)),
+                None,
+                head(tr("Position on screen")),
+                i(on(b.side == Edge::Left), tr("Left"), side(Edge::Left)),
+                i(on(b.side == Edge::Bottom), tr("Bottom"), side(Edge::Bottom)),
+                i(on(b.side == Edge::Right), tr("Right"), side(Edge::Right)),
+                None,
+                i(g::SETTINGS, tr("Dock settings…"), Act::Open(What::Settings(Page::Bar))),
+            ]
+        }
+        Menu::Stack(path) => {
+            use rancor_core::config::{Rank, Spread};
+            let Some(k) = st.stack(path) else { return vec![] };
+            let on = |on: bool| if on { g::CHECK } else { BLANK };
+            let set = |f: Rc<dyn Fn(&mut rancor_core::config::Stack)>| {
+                let path = path.clone();
+                Act::Set(Rc::new(move |c| c.bar.stacks.iter_mut().filter(|s| s.path == path).for_each(|s| f(s))))
+            };
+            let mut v = vec![];
+            if !matches!(st.shelves.get(&st.folder(path)), Some(None)) {
+                v.push(head(tr("Sort by")));
+                v.extend(
+                    [(Rank::Name, tr("Name")), (Rank::Added, tr("Date added")), (Rank::Modified, tr("Date changed")), (Rank::Kind, tr("Kind"))]
+                        .map(|(r, n)| i(on(k.sort == r), n, set(Rc::new(move |s| s.sort = r)))),
+                );
+                v.push(head(tr("Display as")));
+                v.extend([(false, tr("Folder")), (true, tr("Stack"))].map(|(p, n)| i(on(k.pile == p), n, set(Rc::new(move |s| s.pile = p)))));
+                v.push(head(tr("View content as")));
+                let ways = [(Spread::Fan, tr("Fan")), (Spread::Grid, tr("Grid")), (Spread::List, tr("List")), (Spread::Auto, tr("Automatic"))];
+                // At the sides there is no room for a fan.
+                v.extend(ways.into_iter().filter(|w| w.0 != Spread::Fan || !st.cfg.bar.side.upright()).map(|(w, n)| i(on(k.view == w), n, set(Rc::new(move |s| s.view = w)))));
+                v.push(None);
+            }
+            let gone = path.clone();
+            v.push(i(BLANK, tr("Remove from Dock"), Act::Set(Rc::new(move |c| c.bar.stacks.retain(|s| s.path != gone)))));
+            v.push(i(g::FOLDER, &tr("Open {}").replace("{}", &format!("“{}”", super::stack::name(st, path))), Act::Url(st.folder(path))));
+            v
+        }
+        Menu::Small(h) => vec![i(g::WINDOW, tr("Open"), Act::Window(*h)), None, i(g::CLOSE, tr("Close"), Act::CloseWindow(*h))],
         Menu::App(id) => {
             let t = st.tasks.iter().find(|t| t.id == *id);
             let open = t.is_some_and(|t| !t.windows.is_empty());
@@ -249,8 +377,8 @@ fn items(st: &State, m: &Menu) -> Vec<Option<Item>> {
 }
 
 /// How far down the middle of a line is, in a menu of nothing but lines.
-pub fn middle_of(line: usize) -> f32 {
-    7.0 + (line as f32 + 0.5) * ROW
+pub fn middle_of(st: &State, line: usize) -> f32 {
+    7.0 + (line as f32 + 0.5) * row(st)
 }
 fn keys(sh: &Shared, k: &str) -> f32 {
     if k.is_empty() {
@@ -263,7 +391,7 @@ pub fn size(st: &State, sh: &Shared, m: &Menu) -> (f32, f32) {
     let v = items(st, m);
     let w = v.iter().flatten().map(|i| sh.measure(&i.label, 13.0, if i.glyph == QUESTION { 600 } else { 400 }, None).0 + keys(sh, i.keys) - if i.glyph == QUESTION { 28.0 } else { 0.0 });
     let w = w.fold(120.0, f32::max).min(320.0);
-    (w.ceil() + 68.0, v.iter().map(|i| if i.is_some() { ROW } else { GAP }).sum::<f32>() + 14.0)
+    (w.ceil() + 68.0, v.iter().map(|i| i.as_ref().map_or(GAP, |i| if i.glyph == HEAD { HIGH } else { row(st) })).sum::<f32>() + 14.0)
 }
 
 pub fn draw(ui: &mut Ui, m: &Menu) {
@@ -275,16 +403,28 @@ pub fn draw(ui: &mut Ui, m: &Menu) {
             ui.p.fill(rect(r.x + 8.0, r.cy() - 0.5, r.w - 16.0, 1.0), 0.0, c.line);
             continue;
         };
-        let r = a.cut_top(ROW);
+        if i.glyph == HEAD {
+            let r = a.cut_top(HIGH);
+            ui.text(&i.label, rect(r.x + 11.0, r.y + 3.0, r.w - 22.0, r.h - 3.0), 11.5, 600, c.faint);
+            continue;
+        }
+        let r = a.cut_top(row(ui.st));
         if i.glyph == QUESTION {
             ui.text(&i.label, r.inset(11.0, 0.0), 13.0, 600, c.text);
             continue;
         }
+        let deeper = matches!(i.act, Act::Open(What::Menu(Menu::Options(_))));
         ui.spot(r, &i.label, 11.0, i.act);
         let mut q = r.inset(11.0, 0.0);
         let col = if i.bad { c.bad } else { c.text };
-        ui.p.icon(i.glyph, q.cut_left(16.0), 14.0, if i.bad { c.bad } else { c.dim });
+        let sign = q.cut_left(16.0);
+        if i.glyph != BLANK {
+            ui.p.icon(i.glyph, sign, 14.0, if i.bad { c.bad } else { c.dim });
+        }
         q.cut_left(12.0);
+        if deeper {
+            ui.p.icon(g::RIGHT, q.cut_right(10.0), 10.0, c.faint);
+        }
         if !i.keys.is_empty() {
             ui.right(i.keys, q, 12.0, 400, c.faint);
         }

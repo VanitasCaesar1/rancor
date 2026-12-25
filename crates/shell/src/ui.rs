@@ -103,6 +103,8 @@ pub mod g {
     pub const MINIMIZE: char = '\u{E921}';
     pub const MAXIMIZE: char = '\u{E922}';
     pub const HALF: [char; 2] = ['\u{E90C}', '\u{E90D}'];
+    pub const MUSIC: char = '\u{E8D6}';
+    pub const VIDEO: char = '\u{E714}';
     pub const MIDDLE: char = '\u{E73F}';
     pub const BATTERY: [char; 11] = ['\u{E850}', '\u{E851}', '\u{E852}', '\u{E853}', '\u{E854}', '\u{E855}', '\u{E856}', '\u{E857}', '\u{E858}', '\u{E859}', '\u{E83F}'];
     pub const CHARGING: [char; 11] = ['\u{E85A}', '\u{E85B}', '\u{E85C}', '\u{E85D}', '\u{E85E}', '\u{E85F}', '\u{E860}', '\u{E861}', '\u{E862}', '\u{E83E}', '\u{EA93}'];
@@ -138,6 +140,8 @@ pub struct Spot {
     pub drag: Option<String>,
     /// Something of the stash that can be dragged into other programs.
     pub take: Option<u64>,
+    /// A file that can be dragged into other programs.
+    pub file: Option<String>,
     /// The sprite that gives way when this is pressed.
     pub pic: Option<String>,
 }
@@ -165,6 +169,12 @@ pub enum Drawn {
         clear: bool,
         badge: u32,
     },
+    /// One of the things that come out of a folder in the dock.
+    Fan {
+        pic: Option<(Option<Rc<Bitmap>>, bool)>,
+        label: String,
+        dark: bool,
+    },
 }
 impl PartialEq for Drawn {
     fn eq(&self, o: &Self) -> bool {
@@ -173,6 +183,10 @@ impl PartialEq for Drawn {
             (Drawn::Letter(a), Drawn::Letter(b)) => a == b,
             (Drawn::Dot(a), Drawn::Dot(b)) => a == b,
             (Drawn::Mark, Drawn::Mark) => true,
+            (Drawn::Fan { pic: a, label: s, dark: x }, Drawn::Fan { pic: b, label: t, dark: y }) => {
+                let which = |p: &Option<(Option<Rc<Bitmap>>, bool)>| p.as_ref().map(|p| p.0.as_ref().map(Rc::as_ptr));
+                s == t && x == y && which(a) == which(b)
+            }
             (Drawn::Dock { pic: a, clear: x, badge: n }, Drawn::Dock { pic: b, clear: y, badge: m }) => a == b && x == y && n == m,
             _ => false,
         }
@@ -219,6 +233,8 @@ pub struct Out {
     pub movers: Vec<Mover>,
     pub wave: Option<(Rect, Color)>,
     pub thumbs: Vec<(isize, Rect)>,
+    /// Minimised windows in the dock, where their pictures go, and the icon in the corner.
+    pub minis: Vec<(isize, Rect, Option<Rc<Bitmap>>)>,
     /// Text too long for its place: it scrolls by.
     pub marquee: Option<(Rect, String, TextStyle)>,
     /// Text fields: where the text starts, how wide it is, its size.
@@ -295,6 +311,7 @@ impl<'a, 'p> Ui<'a, 'p> {
             tip: None,
             drag: None,
             take: None,
+            file: None,
             pic: None,
         });
         self.out.spots.last_mut().unwrap()
@@ -516,6 +533,7 @@ pub fn draw_sprite(p: &Painter, c: &Palette, d: &Drawn, r: Rect) {
         Drawn::Letter(n) => letter(p, c, n, r),
         Drawn::Dot(col) => p.fill(r, r.h / 2.0, *col),
         Drawn::Mark => mark(p, c, r.center(r.w * 0.8, r.h * 0.8)),
+        Drawn::Fan { pic, label, dark } => crate::views::stack::blade(p, r, pic.as_ref(), label, *dark),
         Drawn::Dock { pic, clear, badge } => crate::views::mac::draw_pic(p, c, pic, *clear, *badge, r),
     }
 }

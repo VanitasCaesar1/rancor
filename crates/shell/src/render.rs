@@ -6,7 +6,7 @@ use crate::{layout, views};
 use rancor_compose::{Bitmap, Coat, Gfx, Painter};
 use rancor_core::agents::{Agent, Phase};
 use rancor_core::color::{rgb, Color, Palette};
-use rancor_core::config::{Agents, Config, Edge, Icons, Island};
+use rancor_core::config::{Agents, Config, Edge, Icons, Island, Spread};
 use rancor_core::date::Date;
 use rancor_core::edit::TextBox;
 use rancor_core::feeds::{Sky, Town, Weather};
@@ -97,7 +97,32 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
             st.cfg.bar.look = if name == "mac" { Icons::Colour } else { Icons::Clear };
             st.cfg.bar.order = vec![Island::Memory, Island::Ai, Island::Cpu, Island::Status, Island::Pill, Island::Apps, Island::World];
             (st.code, st.bin_full) = (None, true);
+            shelves(st);
             return Some(vec![]);
+        }
+        "mac-left" | "mac-right" => {
+            pick(st, "mac");
+            st.cfg.bar.side = if name == "mac-left" { Edge::Left } else { Edge::Right };
+            return Some(vec![]);
+        }
+        "menu-app" | "menu-app-more" | "menu-options" | "menu-dock" | "menu-stack" | "menu-background" | "stack-fan" | "stack-grid" | "stack-list" => {
+            pick(st, "mac");
+            let k = &mut st.cfg.bar.stacks[1];
+            k.view = match name {
+                "stack-grid" => Spread::Grid,
+                "stack-list" => Spread::List,
+                _ => Spread::Fan,
+            };
+            let path = k.path.clone();
+            st.more = name == "menu-app-more";
+            match name {
+                "menu-app" | "menu-app-more" => What::Menu(Menu::App(st.tasks[6].id.clone())),
+                "menu-options" => What::Menu(Menu::Options(st.tasks[6].id.clone())),
+                "menu-background" => What::Menu(Menu::App(st.tasks[3].id.clone())),
+                "menu-dock" => What::Menu(Menu::Dock),
+                "menu-stack" => What::Menu(Menu::Stack(path)),
+                _ => What::Stack(path.clone(), path),
+            }
         }
         "menu-edit" => What::Menu(Menu::Edit),
         "menu-window" => What::Menu(Menu::Window),
@@ -438,6 +463,13 @@ pub fn view(p: &mut Painter, st: &State, ctx: Ctx, w: &What, r: Rect) -> Out {
         if let Some(r) = out.caret {
             p.fill(r, 0.8, st.pal.accent);
         }
+        for (_, r, icon) in &out.minis {
+            p.fill_gradient(*r, 3.5, &[(0.0, rgb(0xf3f5fb)), (1.0, rgb(0xc9d2ea))], false);
+            let n = r.w.max(r.h) * 0.44;
+            if let Some(b) = icon {
+                p.image_fit(b, rect(r.right() - n * 0.78, r.bottom() - n * 0.78, n, n), 1.0);
+            }
+        }
         for (_, r) in &out.thumbs {
             p.fill_gradient(*r, 9.0, &[(0.0, rgb(0x2b3350)), (1.0, rgb(0x10131f))], false);
         }
@@ -496,12 +528,43 @@ fn paint(gfx: &Rc<Gfx>, st: &State, list: &[What], scale: f32) -> Result<(u32, u
             }
             Some(x) => {
                 let r = rect(40.0, 40.0, w - 80.0, h - 80.0);
-                glass(p, st, r, views::radius(x, r.h));
+                if crate::surface::Surface::coat(st, x) == Coat::Full {
+                    glass(p, st, r, views::radius(x, r.h));
+                }
                 view(p, st, ctx, x, r);
             }
         }
     })?;
     Ok((pw, ph, px))
+}
+
+/// Folders and minimised windows for the dock.
+fn shelves(st: &mut State) {
+    use rancor_core::config::Stack;
+    use rancor_core::listing::{Item, Kind};
+    let item = |path: &str, folder: bool| {
+        let name = path.rsplit('\\').next().unwrap_or(path).to_string();
+        Item { kind: Kind::of(&name, folder), name, path: path.into(), size: 1, modified: 0, added: 0, hidden: false, from: None }
+    };
+    let v: Vec<Item> = [
+        ("Screen\\img105.jpg", false),
+        ("Wallpaper\\ThemeB\\img25.jpg", false),
+        ("Screen", true),
+        ("Wallpaper\\ThemeC\\img30.jpg", false),
+        ("Screen\\img104.jpg", false),
+        ("4K", true),
+        ("Wallpaper\\Windows\\img19.jpg", false),
+    ]
+    .map(|(p, d)| item(&format!("C:\\Windows\\Web\\{p}"), d))
+    .into();
+    st.shelves.insert(st.folder(rancor_core::config::DOWNLOADS), Some(v.clone()));
+    let web = r"C:\Windows\Web".to_string();
+    st.shelves.insert(web.clone(), Some(v));
+    st.cfg.bar.stacks.push(Stack { path: web, pile: true, ..Default::default() });
+    let id = st.tasks[3].id.clone();
+    st.background.insert(id, vec![1]);
+    st.small = vec![61, 41];
+    st.shapes = [(61, 1.5), (41, 0.8)].into();
 }
 
 /// A made-up day, so that every view has something to show.

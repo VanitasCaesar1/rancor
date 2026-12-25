@@ -17,6 +17,8 @@ pub enum Key {
     App(usize, bool),
     Quick,
     Tray,
+    /// Win+T: the keyboard goes to the apps on the bar.
+    Dock,
     Search,
     /// Win+V: what was copied.
     Clips,
@@ -196,6 +198,7 @@ impl Machine {
                     0x31..=0x39 => Some(Key::App(vk as usize - 0x31, self.shift)),
                     0x41 if !self.shift => Some(Key::Quick),
                     0x42 if !self.shift => Some(Key::Tray),
+                    0x54 if !self.shift => Some(Key::Dock),
                     // Win+Shift+S is a screenshot and stays with Windows.
                     0x53 | 0x51 if !self.shift => Some(Key::Search),
                     _ => None,
@@ -243,6 +246,10 @@ pub fn send(with: &[VIRTUAL_KEY], key: VIRTUAL_KEY) {
     unsafe {
         SendInput(&all, size_of::<INPUT>() as i32);
     }
+}
+/// Is this key down just now?
+pub fn held(k: VIRTUAL_KEY) -> bool {
+    unsafe { GetAsyncKeyState(k.0 as i32) < 0 }
 }
 /// Is something held down that would turn Ctrl+V into something else, or Enter, which would repeat?
 pub fn busy() -> bool {

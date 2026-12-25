@@ -28,6 +28,7 @@ pub struct At {
 impl App {
     pub fn act(&mut self, a: Act, at: At) {
         // A menu is gone once something was chosen from it.
+        let old = self.shown.menu.as_ref().filter(|_| at.slot == Slot::Menu).map(|m| m.from);
         if at.slot == Slot::Menu {
             self.close_menu();
             self.shown.chosen = true;
@@ -42,7 +43,18 @@ impl App {
                 if m.hangs() {
                     return self.open_menu(What::Menu(m), at.monitor, at.from.x, 0.0);
                 }
-                self.open_menu(What::Menu(m), at.monitor, at.x, at.y)
+                self.st.more = keys::held(windows::Win32::UI::Input::KeyboardAndMouse::VK_MENU);
+                if let Menu::Options(id) = &m {
+                    let target = self.target(id);
+                    self.st.at_login = rancor_platform::system::at_login(&self.st.app_name(id), &target);
+                }
+                // One menu takes the place of the other, and one of the dock stands on its icon.
+                let (x, y) = match old {
+                    Some(r) if matches!(m, Menu::Options(_) | Menu::EmptyBin) => (r.x, r.y),
+                    _ if self.st.mac() && at.slot == Slot::Bar(Island::Apps) => self.screen(at.monitor).map_or((at.x, at.y), |s| s.risen(&self.st, at.from)),
+                    _ => (at.x, at.y),
+                };
+                self.open_menu(What::Menu(m), at.monitor, x, y)
             }
             Act::Choose(v) => {
                 self.st.choices = v;
@@ -61,6 +73,11 @@ impl App {
             }
             // It must not take the keyboard from whatever the screenshot is for.
             Act::Open(What::Shot) => self.open_soft(What::Shot, at.monitor, at.from),
+            Act::Open(What::Stack(k, d)) => {
+                // Further down, it stays where it is.
+                let from = self.shown.panel.as_ref().filter(|p| matches!(p.what, What::Stack(..))).map_or(at.from, |p| p.from);
+                self.open(What::Stack(k, d), Some(at.monitor), Some(from))
+            }
             Act::Open(w) => {
                 let from = matches!(w, What::Windows(_)).then_some(at.from);
                 self.open(w, Some(at.monitor), from)
@@ -74,6 +91,30 @@ impl App {
                 }
             }
             Act::Close => self.close(true),
+
+            Act::Stack(path) => {
+                let dir = self.st.folder(&path);
+                match self.panel() {
+                    Some(What::Stack(k, _)) if *k == path => self.close(true),
+                    // A file opens by itself.
+                    _ if self.st.shelves.get(&dir) == Some(&None) => self.act(Act::Url(dir), at),
+                    _ => self.open(What::Stack(path, dir), Some(at.monitor), Some(at.from)),
+                }
+            }
+            Act::StopBackground(id) => {
+                let failed = self.st.background.remove(&id).unwrap_or_default().into_iter().filter(|p| !wins::end(*p)).count();
+                self.after(Tick::Background, 1500);
+                self.dirty |= topic::APPS;
+                if failed > 0 {
+                    self.say(tr("Windows did not allow it"), &self.st.app_name(&id));
+                }
+            }
+            Act::Login(id, on) => {
+                let (name, target) = (self.st.app_name(&id), self.target(&id));
+                if !self.run.hands_off && !rancor_platform::system::set_login(&id, &name, &target, on) {
+                    self.say(tr("Windows did not take that"), &name);
+                }
+            }
 
             Act::App(id) => self.app(&id),
             Act::Windows(id) => self.open(What::Windows(id), Some(at.monitor), Some(at.from)),
@@ -511,6 +552,10 @@ impl App {
         });
     }
 
+    /// The program of an app.
+    fn target(&self, id: &str) -> String {
+        self.st.app(id).map(|a| a.target.clone()).filter(|t| !t.is_empty()).unwrap_or(id.into())
+    }
     fn windows_of(&self, id: &str) -> Vec<isize> {
         self.st.tasks.iter().find(|t| t.id == id).map(|t| t.windows.clone()).unwrap_or_default()
     }

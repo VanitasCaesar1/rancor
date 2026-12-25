@@ -92,6 +92,14 @@ impl Gfx {
             }
         }
     }
+    pub(crate) fn device(&self) -> ID2D1Device {
+        self.device.borrow().clone()
+    }
+    /// Draw on something that is not one of our layers.
+    pub(crate) fn on(&self, dc: &ID2D1DeviceContext, at: (f32, f32), size: f32, draw: impl FnOnce(&mut Painter)) {
+        let base = Matrix3x2 { M11: 1.0, M12: 0.0, M21: 0.0, M22: 1.0, M31: at.0, M32: at.1 };
+        draw(&mut Painter::new(dc, self, base, 1.0, (size, size)));
+    }
     pub fn layer(self: &Rc<Self>) -> Result<Layer> {
         Ok(Layer {
             visual: self.compositor.CreateSpriteVisual()?,

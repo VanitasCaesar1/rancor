@@ -7,6 +7,7 @@ use rancor_core::date::Date;
 use rancor_core::edit::TextBox;
 use rancor_core::feeds::{Town, Weather};
 use rancor_core::ics::Event;
+use rancor_core::listing::Item;
 use rancor_core::lyrics::Lyrics;
 use rancor_core::release::{Release, Version};
 use rancor_core::stash::{Sort, Stash};
@@ -41,6 +42,8 @@ pub enum What {
     Weather,
     /// The windows of one app.
     Windows(String),
+    /// What is in a folder of the dock: which one, and the folder below it that is open.
+    Stack(String, String),
     /// One of them, taken from there by the pointer.
     Carried(isize),
     Menu(Menu),
@@ -80,7 +83,11 @@ pub enum Menu {
     /// The recycle bin, and the question before it is emptied.
     Bin,
     EmptyBin,
-
+    /// What an app may do in the dock, the dock itself, a folder in it, a minimised window.
+    Options(String),
+    Dock,
+    Stack(String),
+    Small(isize),
     /// What `State::choices` holds.
     Choices,
 }
@@ -250,6 +257,12 @@ pub enum Act {
     ResetIcon(String),
     CloseApp(String),
     EndTask(String),
+    /// End what an app has running without a window.
+    StopBackground(String),
+    /// Start it when the user signs in, or no longer.
+    Login(String, bool),
+    /// A click on a folder or file in the dock.
+    Stack(String),
     EndProcess(u32),
     Window(isize),
     CloseWindow(isize),
@@ -457,6 +470,23 @@ pub struct State {
     pub attention: HashSet<isize>,
     pub tasks: Vec<Task>,
     pub order: Vec<String>,
+    /// The minimised windows with a place of their own in the dock, and how wide each is for its height.
+    pub small: Vec<isize>,
+    pub shapes: HashMap<isize, f32>,
+    /// Apps used lately, the last one first.
+    pub lately: Vec<String>,
+    /// Apps that run without a window, and their processes.
+    pub background: HashMap<String, Vec<u32>>,
+    /// What is in folders that the dock shows. Nothing for one that is gone, or a file.
+    pub shelves: HashMap<String, Option<Vec<Item>>>,
+    /// The Alt key was down when the menu was opened: it offers more.
+    pub more: bool,
+    /// Whether the app whose menu is open starts with Windows.
+    pub at_login: bool,
+    /// What is being dragged out of the dock takes no room there.
+    pub lifted: Option<String>,
+    /// Something is about to be put in front of this app or folder in the dock.
+    pub gap: Option<rancor_core::dock::Thing>,
     pub taskbar_pins: Vec<String>,
     /// The same pins as Windows keeps them: the id and the program.
     pub shortcuts: Vec<(String, String)>,
@@ -566,6 +596,15 @@ impl State {
             agents: None,
             tasks: vec![],
             order: vec![],
+            small: vec![],
+            shapes: Default::default(),
+            lately: vec![],
+            background: Default::default(),
+            shelves: Default::default(),
+            more: false,
+            at_login: false,
+            lifted: None,
+            gap: None,
             taskbar_pins: vec![],
             shortcuts: vec![],
             icons: Default::default(),
@@ -642,10 +681,21 @@ impl State {
     /// The edge of the screen a part of the bar is at.
     pub fn edge(&self, i: Island) -> Edge {
         match (self.mac(), i) {
-            (true, Island::Apps) => Edge::Bottom,
+            (true, Island::Apps) => self.cfg.bar.side,
             (true, _) => Edge::Top,
             _ => self.cfg.bar.edge,
         }
+    }
+    /// Where a folder of the dock is.
+    pub fn folder(&self, path: &str) -> String {
+        if path == rancor_core::config::DOWNLOADS {
+            os::folder::known(os::folder::Known::Downloads).unwrap_or_default()
+        } else {
+            path.into()
+        }
+    }
+    pub fn stack(&self, path: &str) -> Option<&rancor_core::config::Stack> {
+        self.cfg.bar.stacks.iter().find(|s| s.path == path)
     }
     /// The app in front; `None` when that is the desktop.
     pub fn front(&self) -> Option<&str> {

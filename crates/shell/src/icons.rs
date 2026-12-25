@@ -9,6 +9,9 @@ pub static SIZE: AtomicI32 = AtomicI32::new(64);
 /// Pictures that came with notifications.
 pub const FACE: &str = "face:";
 
+/// Things in a folder of the dock.
+pub const SHELF: &str = "shelf:";
+
 /// Pictures to look at closely: only a few of them are kept.
 pub const BIG: &str = "big:";
 
@@ -24,6 +27,12 @@ pub fn load(key: &str) -> Option<Pixels> {
         let own = if k.contains(":\\") { image::load(k, px as u32).ok() } else { None };
         let p = own.or_else(|| apps::icon(k, px)).or_else(|| apps::sender_icon(k))?;
         return Some(rancor_platform::tile::tile(&p, px as u32, rancor_platform::tile::Look { clear: look.starts_with('c'), dark: look.ends_with('d') }));
+    }
+    if key == "folder:" {
+        return apps::icon(&std::env::var("SystemRoot").unwrap_or_default(), 128);
+    }
+    if let Some(p) = key.strip_prefix(SHELF) {
+        return apps::preview(p, 112);
     }
     if let Some(p) = key.strip_prefix("preview:") {
         return apps::preview(p, 256);

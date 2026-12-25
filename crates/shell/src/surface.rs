@@ -8,7 +8,7 @@ use rancor_compose::parts::{glide, soft_edge_of, soft_edges, Boxes, Caret, Frame
 use rancor_compose::play;
 use rancor_compose::{Coat, Gfx, Glass, GlassStyle, Layer, Shape};
 use rancor_core::color::Color;
-use rancor_core::config::{Edge, Island};
+use rancor_core::config::{Edge, Island, Spread};
 use rancor_core::{rect, Rect};
 use rancor_motion::{Motion, Spring};
 use std::cell::{Cell, OnceCell};
@@ -338,6 +338,20 @@ struct Live {
     shade: OnceCell<SpriteVisual>,
 }
 
+/// The point of a picture that stays where it is while it grows: it stands on the edge of the screen, the mark turns
+/// around its middle.
+fn ground(cx: &Cx, d: &Drawn, r: Rect) -> (f32, f32) {
+    let room = if matches!(d, Drawn::Dock { .. }) { views::mac::ROOM * cx.scale } else { 0.0 };
+    match (d, cx.st.edge(Island::Apps)) {
+        (Drawn::Mark, _) => (r.w / 2.0, r.h / 2.0),
+        (Drawn::Fan { .. }, _) => (r.w - r.h / 2.0, r.h / 2.0),
+        (_, Edge::Bottom) => (r.w / 2.0, r.h - room),
+        (_, Edge::Top) => (r.w / 2.0, room),
+        (_, Edge::Left) => (room, r.h / 2.0),
+        (_, Edge::Right) => (r.w - room, r.h / 2.0),
+    }
+}
+
 /// What can happen to a picture.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Poke {
@@ -591,7 +605,8 @@ impl Page {
             match &s.draw {
                 Drawn::Dot(col) => {
                     if live.dot.is_none() {
-                        let f = Frame::new(cx.gfx, (self.size.w * 4.0, self.size.h * 2.0), 0.0, *col)?;
+                        let most = self.size.w.max(self.size.h) * 4.0;
+                        let f = Frame::new(cx.gfx, (most, most), 0.0, *col)?;
                         kids.InsertAtBottom(&f.visual)?;
                         live.dot = Some(f);
                     }
@@ -600,8 +615,8 @@ impl Page {
                         d.color(cx.gfx, *col)?;
                     }
                     if cx.st.mac() && (fresh || live.sprite.r != s.r) && cx.st.cfg.bar.magnify && !cx.motion.reduced {
-                        let dock = crate::layout::dock(cx.st, cx.ctx.w);
-                        cx.lens.attach_beside(&d.visual.cast()?, r.cx(), dock.reach() * k, dock.growth)?;
+                        let dock = crate::layout::dock(cx.st, cx.ctx);
+                        cx.lens.attach_beside(&d.visual.cast()?, dock.stand(), dock.along(r.cx(), r.cy()), dock.reach() * k, dock.growth)?;
                     }
                     d.go(r, q, cx.motion.follow(), cx.motion.content_in())?;
                 }
@@ -625,16 +640,17 @@ impl Page {
                         l.visual.SetSize(Vector2 { X: r.w, Y: r.h })?;
                         holder.SetSize(Vector2 { X: r.w, Y: r.h })?;
                     }
-                    if fresh {
-                        // It stands on the edge of the screen; the mark turns around its middle.
-                        let ground = if s.draw == Drawn::Mark { r.h / 2.0 } else { self.ground(cx, r.h) };
-                        l.visual.SetCenterPoint(Vector3 { X: r.w / 2.0, Y: ground, Z: 0.0 })?;
+                    let sized = fresh || (live.sprite.r.w, live.sprite.r.h) != (s.r.w, s.r.h);
+                    if sized {
+                        let (x, y) = ground(cx, &s.draw, r);
+                        l.visual.SetCenterPoint(Vector3 { X: x, Y: y, Z: 0.0 })?;
                     }
-                    if fresh && s.magnify {
-                        holder.SetCenterPoint(Vector3 { X: r.w / 2.0, Y: self.ground(cx, r.h), Z: 0.0 })?;
+                    if sized && s.magnify {
+                        let (x, y) = ground(cx, &s.draw, r);
+                        holder.SetCenterPoint(Vector3 { X: x, Y: y, Z: 0.0 })?;
                         if cx.st.cfg.bar.magnify && !cx.motion.reduced && cx.st.mac() {
-                            let dock = crate::layout::dock(cx.st, cx.ctx.w);
-                            cx.lens.attach_dock(&holder.cast()?, dock.reach() * k, dock.growth)?;
+                            let dock = crate::layout::dock(cx.st, cx.ctx);
+                            cx.lens.attach_dock(&holder.cast()?, dock.stand(), views::mac::ROOM * k, dock.reach() * k, dock.growth)?;
                         } else if cx.st.cfg.bar.magnify && !cx.motion.reduced {
                             cx.lens.attach(&holder.cast()?, 92.0 * k, 1.0 + (cx.st.cfg.bar.growth - 1.0) * 0.75)?;
                         }
@@ -668,25 +684,40 @@ impl Page {
         Ok(())
     }
     /// Put a held sprite under the pointer.
-    pub fn carry(&self, key: &str, x: f32, k: f32) -> Result<()> {
+    pub fn carry(&self, key: &str, x: f32, y: Option<f32>, k: f32) -> Result<()> {
         if let Some((l, s)) = self.sprites.get(key).and_then(|l| Some((l.pic.as_ref()?, &l.sprite))) {
-            glide(&l.0, ((x - s.r.w / 2.0) * k).round(), (s.r.y * k).round(), None)?;
+            glide(&l.0, ((x - s.r.w / 2.0) * k).round(), (y.map_or(s.r.y, |y| y - s.r.h / 2.0) * k).round(), None)?;
+        }
+        Ok(())
+    }
+    /// What comes out of a folder flies out of `root`, or back into it.
+    pub fn unfold(&self, cx: &Cx, root: (f32, f32), out: bool) -> Result<()> {
+        let k = cx.scale;
+        for l in self.sprites.values() {
+            let Some((holder, p)) = &l.pic else { continue };
+            let r = l.sprite.r;
+            let (x, y) = ground(cx, &l.sprite.draw, px(r, k));
+            let by = ((root.0 - r.x) * k - x, (root.1 - r.y) * k - y);
+            let on = if out { cx.motion.panel() } else { cx.motion.retreat() };
+            let way = |d: f32| if out { (on.map(|_| d), 0.0) } else { (None, d) };
+            for (name, (from, to)) in [(h!("Offset.X"), way(by.0)), (h!("Offset.Y"), way(by.1))] {
+                go(&p.visual, name, from, to, on, Duration::ZERO)?;
+            }
+            let (from, to) = way(1.0);
+            scale(&p.visual, from.map(|_| 0.45), if to == 0.0 { 1.0 } else { 0.45 }, on, Duration::ZERO)?;
+            if out {
+                fade(holder, Some(0.0), 1.0, cx.motion.content_in(), Duration::ZERO)?;
+            }
         }
         Ok(())
     }
 
-    /// The side of a picture that is towards the edge of the screen.
-    fn ground(&self, cx: &Cx, h: f32) -> f32 {
-        if cx.st.edge(Island::Apps) == Edge::Bottom {
-            h
-        } else {
-            0.0
-        }
-    }
     /// Let a picture feel what happened to it.
     pub fn poke(&self, cx: &Cx, key: &str, p: Poke) -> Result<()> {
         let Some((live, (_, l))) = self.sprites.get(key).and_then(|l| Some((l, l.pic.as_ref()?))) else { return Ok(()) };
-        let up = if cx.st.edge(Island::Apps) == Edge::Bottom { cx.scale } else { -cx.scale };
+        let edge = cx.st.edge(Island::Apps);
+        // Away from the edge it stands on.
+        let up = if matches!(edge, Edge::Bottom | Edge::Right) { cx.scale } else { -cx.scale };
         match p {
             // It only gets darker: what is pressed in the middle of others should not move.
             Poke::Down => {
@@ -697,7 +728,7 @@ impl Page {
             }
             Poke::Up => live.shade.get().map_or(Ok(()), |s| fade(s, None, 0.0, Duration::from_millis(180), Duration::ZERO)),
             Poke::Hop(_) if cx.motion.reduced => Ok(()),
-            Poke::Hop(high) => play::hop(&l.visual.cast()?, high * up, cx.motion.hop()),
+            Poke::Hop(high) => play::hop(&l.visual.cast()?, edge.upright(), high * up, cx.motion.hop()),
         }
     }
     /// The pictures come out one after another, starting at the pointer. `x` is where that is on the page.
@@ -936,8 +967,8 @@ pub struct Surface {
     old: Vec<(Page, Instant)>,
     /// Where it is or is heading, in units of the interface.
     pub rect: Rect,
-    /// How much wider the glass is at each side while the icons on it are magnified.
-    wider: Cell<(f32, f32)>,
+    /// How much larger the glass is at the left, top, right and bottom while the icons on it are magnified.
+    wider: Cell<[f32; 4]>,
 }
 
 impl Surface {
@@ -949,15 +980,15 @@ impl Surface {
         }
         glass.style(style, &cx.st.pal)?;
         glass.set_anchor(anchor.0, anchor.1)?;
-        let mut s = Surface { what: what.clone(), key: views::key(cx.st, what), page: Page::new(cx, &glass)?, glass, old: vec![], rect: r, wider: Cell::new((0.0, 0.0)) };
+        let mut s = Surface { what: what.clone(), key: views::key(cx.st, what), page: Page::new(cx, &glass)?, glass, old: vec![], rect: r, wider: Cell::new([0.0; 4]) };
         s.glass.coat(Self::coat(cx.st, what))?;
         s.glass.move_to(s.shape(cx.scale, r), None)?;
         s.page.paint(cx, &s.glass, what, r)?;
         Ok(s)
     }
     fn shape(&self, k: f32, r: Rect) -> Shape {
-        let (left, right) = self.wider.get();
-        Shape { rect: px(rect(r.x - left, r.y, r.w + left + right, r.h), k), radius: views::radius(&self.what, r.h) * k }
+        let [left, top, right, bottom] = self.wider.get();
+        Shape { rect: px(rect(r.x - left, r.y - top, r.w + left + right, r.h + top + bottom), k), radius: views::radius(&self.what, r.h) * k }
     }
     /// The parts of a menu bar lie on it and need no glass of their own.
     pub fn coat(st: &State, w: &What) -> Coat {
@@ -966,15 +997,30 @@ impl Surface {
             What::Island(Island::Apps) => Coat::Full,
             What::Island(Island::Pill) if crate::layout::banner(st) => Coat::Full,
             What::Island(_) if st.mac() => Coat::Bare,
+            // What comes out as a fan lies on the desktop.
+            What::Stack(key, dir) if views::stack::way(st, key, dir) == Spread::Fan => Coat::Bare,
             _ => Coat::Full,
         }
     }
     /// Make room at both ends for icons that have grown.
-    pub fn widen(&self, by: (f32, f32), k: f32, spring: Option<Spring>) -> Result<()> {
+    pub fn widen(&self, by: [f32; 4], k: f32, spring: Option<Spring>) -> Result<()> {
         if self.wider.replace(by) == by {
             return Ok(());
         }
         self.glass.move_to(self.shape(k, self.rect), spring)
+    }
+    /// Be somewhere else at once.
+    pub fn slide(&mut self, r: Rect, k: f32) -> Result<()> {
+        if self.rect == r {
+            return Ok(());
+        }
+        self.rect = r;
+        self.glass.move_to(self.shape(k, r), None)
+    }
+    /// Where the page is just now, in pixels: it moves with the glass.
+    pub fn origin(&self, now: Instant) -> (f32, f32) {
+        let (r, (ax, ay)) = (self.glass.shape(now).rect, self.glass.anchor());
+        (r.x + (r.w - self.page.size.w) * ax, r.y + (r.h - self.page.size.h) * ay)
     }
     /// Show `what` at `r`. Paints only when `dirty` touches what is shown.
     pub fn update(&mut self, cx: &Cx, what: &What, r: Rect, dirty: u32, spring: Option<Spring>) -> Result<()> {

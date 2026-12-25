@@ -534,7 +534,25 @@ fn rows(l: &mut List, p: Page) {
                 if cfg.bar.magnify {
                     l.slide(tr("How much"), "", (cfg.bar.growth - GROWTH.0) / (GROWTH.1 - GROWTH.0), None, Slide::Growth);
                 }
-                l.toggle(tr("Downloads and Recycle Bin"), "", cfg.bar.places, |c| c.bar.places ^= true);
+                l.pick(tr("Place on the screen"), "", picks!(cfg.bar.side, bar.side; tr("Left") => Edge::Left, tr("Bottom") => Edge::Bottom, tr("Right") => Edge::Right));
+                l.toggle(tr("Minimise windows into their app"), tr("Otherwise each of them has a small live picture in the dock"), cfg.bar.minimise, |c| c.bar.minimise ^= true);
+                l.toggle(tr("Apps used lately"), tr("Up to three that are closed stay at hand"), cfg.bar.recents, |c| c.bar.recents ^= true);
+                l.toggle(tr("Dots for open apps"), tr("A paler one is for what goes on without a window"), cfg.bar.dots, |c| c.bar.dots ^= true);
+                l.toggle(tr("Icons hop"), tr("While an app starts, when it wants something, and when a download is there"), cfg.bar.hops, |c| c.bar.hops ^= true);
+                l.section(tr("Folders in the dock"));
+                l.toggle(tr("Folders and Recycle Bin"), tr("Drag folders and files there to add them, and far out to remove them"), cfg.bar.places, |c| c.bar.places ^= true);
+                for k in cfg.bar.stacks.iter().filter(|_| cfg.bar.places) {
+                    let gone = k.path.clone();
+                    l.button(&super::stack::name(st, &k.path), &st.folder(&k.path), tr("Remove"), Act::Set(Rc::new(move |c| c.bar.stacks.retain(|s| s.path != gone))));
+                }
+                if cfg.bar.places && !cfg.bar.stacks.iter().any(|s| s.path == rancor_core::config::DOWNLOADS) {
+                    l.button(
+                        tr("Downloads"),
+                        "",
+                        tr("Add"),
+                        Act::Set(Rc::new(|c| c.bar.stacks.insert(0, rancor_core::config::Stack { path: rancor_core::config::DOWNLOADS.into(), ..Default::default() }))),
+                    );
+                }
             }
             l.section(tr("Position"));
             if !mac {

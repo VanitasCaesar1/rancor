@@ -235,7 +235,7 @@ pub fn modest() -> bool {
         let own = unsafe { a.GetDesc1() }.map_or(0, |d| d.DedicatedVideoMemory as u64);
         let pixels = |o: IDXGIOutput| {
             let d = unsafe { o.GetDesc() }.ok()?;
-            let m = current(&String::from_utf16_lossy(&d.DeviceName).trim_end_matches('\0'))?;
+            let m = current(String::from_utf16_lossy(&d.DeviceName).trim_end_matches('\0'))?;
             Some(m.dmPelsWidth as u64 * m.dmPelsHeight as u64 * m.dmDisplayFrequency as u64)
         };
         let most: u64 = (0..).map_while(|i| unsafe { a.EnumOutputs(i) }.ok()).filter_map(pixels).sum();
@@ -345,6 +345,46 @@ fn startup() -> Vec<Startup> {
     }
     out.sort_by_key(|s| (s.shared, s.name.to_lowercase()));
     out
+}
+/// Which of them starts an app when the user signs in. `target` is its program.
+fn login(name: &str, target: &str) -> Option<Startup> {
+    let same = |s: &Startup| {
+        if s.folder {
+            s.name.eq_ignore_ascii_case(&file_name(name)) || !target.is_empty() && crate::apps::link_target(&s.exe).is_some_and(|t| t.eq_ignore_ascii_case(target))
+        } else {
+            !target.is_empty() && s.exe.eq_ignore_ascii_case(target)
+        }
+    };
+    let all: Vec<Startup> = startup().into_iter().filter(|s| !s.shared && same(s)).collect();
+    all.iter().find(|s| s.on).or(all.first()).cloned()
+}
+fn file_name(name: &str) -> String {
+    name.chars().map(|c| if r#"\/:*?"<>|"#.contains(c) { ' ' } else { c }).collect::<String>().trim().into()
+}
+pub fn at_login(name: &str, target: &str) -> bool {
+    login(name, target).is_some_and(|s| s.on)
+}
+/// Start an app when the user signs in, or no longer. One that has an entry of its own keeps it, switched on or off.
+pub fn set_login(id: &str, name: &str, target: &str, on: bool) -> bool {
+    let is = login(name, target);
+    let own = |s: &Startup| s.folder && crate::apps::link_target(&s.exe).is_some_and(|t| t.to_lowercase().ends_with("\\explorer.exe"));
+    match is {
+        Some(s) if !on && own(&s) => std::fs::remove_file(&s.exe).is_ok(),
+        Some(s) => approve(&s, on),
+        None if !on => true,
+        None => {
+            let Some(base) = std::env::var_os("APPDATA") else { return false };
+            let name = file_name(name);
+            let at = PathBuf::from(base).join(r"Microsoft\Windows\Start Menu\Programs\Startup").join(format!("{name}.lnk"));
+            let windows = std::env::var("SystemRoot").unwrap_or(r"C:\Windows".into());
+            let done = if id.contains(":\\") {
+                crate::apps::write_link(&at, id, "", &name, None)
+            } else {
+                crate::apps::write_link(&at, &format!(r"{windows}\explorer.exe"), &format!(r"shell:AppsFolder\{id}"), &name, None)
+            };
+            done.is_ok()
+        }
+    }
 }
 /// Many programs register under a name nobody has ever seen, with a number at the end.
 fn nice(key: &str, exe: &str) -> String {

@@ -15,7 +15,21 @@ macro_rules! choice {
     };
 }
 
-choice!(Edge { Bottom, Top });
+choice!(Edge { Bottom, Top, Left, Right });
+impl Edge {
+    /// Does what is at this edge run down the screen?
+    pub fn upright(self) -> bool {
+        matches!(self, Edge::Left | Edge::Right)
+    }
+}
+choice!(
+    /// How a folder in the dock shows what is in it. `Auto` goes by how much that is.
+    Spread { Auto, Fan, Grid, List }
+);
+choice!(
+    /// What comes first in it.
+    Rank { Added, Name, Modified, Kind }
+);
 choice!(
     /// One row of islands with the pill in the middle, or a menu bar along the top and a dock at the bottom.
     Style { Pill, Mac }
@@ -223,9 +237,33 @@ pub struct Bar {
     /// How much larger the one under the pointer gets.
     pub growth: f32,
     pub look: Icons,
-    /// Downloads and the recycle bin at the end of the dock.
+    /// The folders and the recycle bin at the end of the dock.
     pub places: bool,
+    /// Which edge the dock is at; never the top.
+    pub side: Edge,
+    /// Minimised windows go into the icon of their app instead of having a picture of their own.
+    pub minimise: bool,
+    /// Apps used lately stay in the dock for a while.
+    pub recents: bool,
+    /// A dot under what is open.
+    pub dots: bool,
+    /// Icons hop while their app starts.
+    pub hops: bool,
+    pub stacks: Vec<Stack>,
 }
+
+/// A folder or a file in the dock.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Stack {
+    /// `shell:Downloads` is the folder for downloads, wherever that is.
+    pub path: String,
+    pub view: Spread,
+    pub sort: Rank,
+    /// The things in it lie on top of each other, instead of a folder.
+    pub pile: bool,
+}
+pub const DOWNLOADS: &str = "shell:Downloads";
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -360,6 +398,12 @@ impl Default for Bar {
             growth: 1.3,
             look: Icons::Colour,
             places: true,
+            side: Edge::Bottom,
+            minimise: false,
+            recents: true,
+            dots: true,
+            hops: true,
+            stacks: vec![Stack { path: DOWNLOADS.into(), ..Default::default() }],
         }
     }
 }
@@ -447,6 +491,14 @@ impl Config {
         let within = |v: f32, r: (f32, f32), or: f32| if v.is_finite() { v.clamp(r.0, r.1) } else { or };
         self.bar.size = within(self.bar.size, ICON, 50.0);
         self.bar.growth = within(self.bar.growth, GROWTH, 1.3);
+        if self.bar.edge.upright() {
+            self.bar.edge = Edge::Bottom;
+        }
+        if self.bar.side == Edge::Top {
+            self.bar.side = Edge::Bottom;
+        }
+        let mut paths = std::collections::HashSet::new();
+        self.bar.stacks.retain(|s| !s.path.is_empty() && paths.insert(s.path.to_lowercase()));
         let mut seen = std::collections::HashSet::new();
         self.bar.order.retain(|i| *i != Island::Menu && seen.insert(*i));
         for (must, at) in [(Island::Pill, self.bar.order.len() / 2), (Island::Status, 0), (Island::Apps, usize::MAX)] {

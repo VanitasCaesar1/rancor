@@ -329,6 +329,27 @@ pub fn arrange(h: isize, spot: Spot) {
 fn id_of(m: HMONITOR) -> isize {
     m.0 as isize
 }
+/// How much wider than high a window is when it is not minimised.
+pub fn shape(h: isize) -> f32 {
+    unsafe {
+        let w = hwnd(h);
+        let mut p = WINDOWPLACEMENT { length: size_of::<WINDOWPLACEMENT>() as u32, ..Default::default() };
+        let mut r = RECT::default();
+        if GetWindowPlacement(w, &mut p).is_ok() {
+            r = p.rcNormalPosition;
+        }
+        let mut i = MONITORINFO { cbSize: size_of::<MONITORINFO>() as u32, ..Default::default() };
+        if p.flags.contains(WPF_RESTORETOMAXIMIZED) && GetMonitorInfoW(MonitorFromWindow(w, MONITOR_DEFAULTTONEAREST), &mut i).as_bool() {
+            r = i.rcWork;
+        }
+        let (w, h) = ((r.right - r.left) as f32, (r.bottom - r.top) as f32);
+        if w > 0.0 && h > 0.0 {
+            (w / h).clamp(0.3, 3.2)
+        } else {
+            1.6
+        }
+    }
+}
 pub fn minimize(h: isize) {
     unsafe {
         let _ = ShowWindowAsync(hwnd(h), SW_MINIMIZE);

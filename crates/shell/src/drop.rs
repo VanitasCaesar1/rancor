@@ -9,8 +9,16 @@ use windows::Win32::Foundation::*;
 use windows::Win32::Graphics::Gdi::ScreenToClient;
 use windows::Win32::System::Com::*;
 use windows::Win32::System::Ole::*;
-use windows::Win32::System::SystemServices::MODIFIERKEYS_FLAGS;
+use windows::Win32::System::SystemServices::{MK_CONTROL, MODIFIERKEYS_FLAGS};
 use windows::Win32::UI::Shell::*;
+
+thread_local! {
+    static HELD: std::cell::RefCell<Vec<String>> = const { std::cell::RefCell::new(vec![]) };
+}
+/// The files that are dragged over one of our windows.
+pub fn held() -> Vec<String> {
+    HELD.with_borrow(|h| h.clone())
+}
 
 #[implement(IDropTarget)]
 struct Target {
@@ -62,6 +70,7 @@ impl IDropTarget_Impl for Target_Impl {
         unsafe {
             let ok = !crate::take::OURS.load(Relaxed) && d.as_ref().is_some_and(|d| [CF_HDROP, CF_UNICODETEXT].iter().any(|f| d.QueryGetData(&format(*f)).is_ok()));
             self.good.set(ok);
+            HELD.set(d.as_ref().filter(|_| ok).map(files).unwrap_or_default());
             *out = self.effect();
             if let (Some(h), Some(d)) = (&self.helper, d.as_ref()) {
                 let _ = h.DragEnter(hwnd(self.win), d, &POINT { x: pt.x, y: pt.y }, self.effect());
@@ -95,7 +104,7 @@ impl IDropTarget_Impl for Target_Impl {
         }
         Ok(())
     }
-    fn Drop(&self, d: Ref<IDataObject>, _: MODIFIERKEYS_FLAGS, pt: &POINTL, out: *mut DROPEFFECT) -> Result<()> {
+    fn Drop(&self, d: Ref<IDataObject>, keys: MODIFIERKEYS_FLAGS, pt: &POINTL, out: *mut DROPEFFECT) -> Result<()> {
         unsafe { *out = self.effect() };
         if let Some(d) = d.as_ref().filter(|_| self.good.get()) {
             if let Some(h) = &self.helper {
@@ -105,7 +114,8 @@ impl IDropTarget_Impl for Target_Impl {
             }
             let f = files(d);
             let t = if f.is_empty() { text(d) } else { None };
-            push(Ev::Drop(self.win, f, t));
+            push(Ev::Drag(self.win, Some(self.over(pt))));
+            push(Ev::Drop(self.win, f, t, keys.contains(MK_CONTROL)));
         }
         Ok(())
     }

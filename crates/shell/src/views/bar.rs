@@ -57,8 +57,7 @@ impl<'a, 'p> Flow<'_, 'a, 'p> {
 
 pub fn size(st: &State, sh: &Shared, ctx: Ctx, i: Island) -> (f32, f32) {
     if st.mac() && i == Island::Apps {
-        let d = crate::layout::dock(st, ctx.w);
-        return (d.w, d.h);
+        return crate::layout::dock(st, ctx).size();
     }
     let h = if i == Island::Pill && (!st.mac() || crate::layout::banner(st)) {
         pill_height(st)

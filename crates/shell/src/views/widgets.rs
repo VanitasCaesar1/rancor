@@ -482,11 +482,11 @@ fn preview(ui: &mut Ui, w: &Win, r: Rect, closes: bool) {
     ui.text(&w.title, h, 12.0, 400, ui.c.text);
     let shot = rect(r.x + 8.0, r.y + 34.0, r.w - 16.0, r.h - 42.0);
     ui.p.fill(shot, 9.0, ui.c.card);
-    if !w.minimized {
-        ui.out.thumbs.push((w.hwnd, shot));
-    } else if let Some(id) = ui.st.owner.get(&w.hwnd) {
+    // Windows keeps the last picture of most that are minimised; for the others there is the icon behind it.
+    if let Some(id) = ui.st.owner.get(&w.hwnd).filter(|_| w.minimized) {
         ui.picture(&IconRef::App(id.clone()), shot.center(40.0, 40.0));
     }
+    ui.out.thumbs.push((w.hwnd, shot));
 }
 
 pub fn body(ui: &mut Ui, w: &What) {

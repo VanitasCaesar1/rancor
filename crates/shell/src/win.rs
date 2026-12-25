@@ -2,7 +2,7 @@
 //! reads it later, so nothing is ever called back in the middle of something else.
 use rancor_platform::util::{hwnd, id};
 use std::cell::{Cell, RefCell};
-use std::collections::VecDeque;
+use std::collections::{HashMap, VecDeque};
 use windows::core::*;
 use windows::Win32::Foundation::*;
 use windows::Win32::Graphics::Gdi::*;
@@ -50,7 +50,8 @@ pub enum Ev {
     Call(Call),
     /// Files or text dragged over a window; `None` when it leaves.
     Drag(isize, Option<(i32, i32)>),
-    Drop(isize, Vec<String>, Option<String>),
+    /// Let go there, and whether Ctrl was held.
+    Drop(isize, Vec<String>, Option<String>, bool),
     /// A screen reader or another tool wants something from the place with this number.
     Ask(isize, usize, crate::uia::Ask),
 }
@@ -63,10 +64,12 @@ pub enum Call {
 
 thread_local! {
     static QUEUE: RefCell<VecDeque<Ev>> = const { RefCell::new(VecDeque::new()) };
-    static TEXT_CURSOR: Cell<bool> = const { Cell::new(false) };
+    static POINTER: Cell<Look> = const { Cell::new(Look::Arrow) };
     static HIGH: Cell<u16> = const { Cell::new(0) };
     static CALLED: Cell<bool> = const { Cell::new(false) };
     static WATCHED: Cell<isize> = const { Cell::new(0) };
+    /// Where windows fly to when they are minimised, in pixels of the desktop.
+    static LANDINGS: RefCell<HashMap<isize, [i16; 4]>> = RefCell::new(HashMap::new());
     static IDS: Cell<[u32; 3]> = const { Cell::new([0; 3]) };
 }
 
@@ -98,13 +101,56 @@ pub fn next() -> Option<Ev> {
     }
     e
 }
-/// The pointer over text: a text cursor.
-pub fn text_cursor(on: bool) {
-    if TEXT_CURSOR.replace(on) != on {
-        unsafe {
-            if let Ok(c) = LoadCursorW(None, if on { IDC_IBEAM } else { IDC_ARROW }) {
-                SetCursor(Some(c));
+/// What the pointer looks like.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Look {
+    #[default]
+    Arrow,
+    Text,
+    /// Something can be pulled up and down, or to the sides.
+    Tall,
+    Wide,
+}
+fn set_look(l: Look) {
+    let name = match l {
+        Look::Arrow => IDC_ARROW,
+        Look::Text => IDC_IBEAM,
+        Look::Tall => IDC_SIZENS,
+        Look::Wide => IDC_SIZEWE,
+    };
+    unsafe {
+        if let Ok(c) = LoadCursorW(None, name) {
+            SetCursor(Some(c));
+        }
+    }
+}
+pub fn pointer(l: Look) {
+    if POINTER.replace(l) != l {
+        set_look(l);
+    }
+}
+
+pub fn landings(all: HashMap<isize, [i16; 4]>) {
+    LANDINGS.set(all);
+}
+/// Windows asks where a window is on the taskbar, and flies it there. `at` is the window and the place for the answer.
+unsafe fn land(at: LPARAM) -> LRESULT {
+    #[repr(C)]
+    struct Asked {
+        win: HWND,
+        place: [i16; 4],
+    }
+    let a = at.0 as *mut Asked;
+    if a.is_null() {
+        return LRESULT(0);
+    }
+    unsafe {
+        match LANDINGS.with_borrow(|m| m.get(&id((*a).win)).copied()) {
+            Some(r) => {
+                (*a).place = r;
+                LRESULT(1)
             }
+            None => LRESULT(0),
         }
     }
 }
@@ -144,9 +190,7 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
                 push(Ev::Wheel(me, (w.0 >> 16) as i16 as i32, p.x, p.y));
             }
             WM_SETCURSOR => {
-                if let Ok(c) = LoadCursorW(None, if TEXT_CURSOR.get() { IDC_IBEAM } else { IDC_ARROW }) {
-                    SetCursor(Some(c));
-                }
+                set_look(POINTER.get());
                 return LRESULT(1);
             }
             WM_MOUSEACTIVATE => return LRESULT(MA_NOACTIVATE as isize),
@@ -206,6 +250,8 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
             }
             // ABN_FULLSCREENAPP and friends: look at the windows again.
             STRIP => push(Ev::Shell(4, 0)),
+            // HSHELL_GETMINRECT
+            _ if m == shell && shell != 0 && w.0 == 5 => return land(l),
             _ if m == shell && shell != 0 => push(Ev::Shell(w.0 as u32, l.0)),
             _ if m == explorer && explorer != 0 => push(Ev::Explorer),
             _ if m == call && call != 0 => push(Ev::Call(if w.0 == Call::Quit as usize { Call::Quit } else { Call::Show })),

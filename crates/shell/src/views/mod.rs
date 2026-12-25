@@ -6,6 +6,7 @@ pub mod mac;
 pub mod menu;
 pub mod quick;
 pub mod settings;
+pub mod stack;
 pub mod start;
 pub mod switcher;
 pub mod system;
@@ -43,6 +44,7 @@ pub mod topic {
     pub const PILL: u32 = 1 << 21;
     pub const VIEW: u32 = 1 << 22;
     pub const UPDATE: u32 = 1 << 23;
+    pub const SHELVES: u32 = 1 << 24;
     pub const ALL: u32 = u32::MAX;
 }
 
@@ -59,6 +61,7 @@ pub fn title(st: &State, w: &What) -> String {
         What::Quick(_) => tr("Quick settings").into(),
         What::Weather => tr("Weather").into(),
         What::Windows(id) => st.app_name(id),
+        What::Stack(k, _) => stack::name(st, k),
         What::Carried(w) => st.wins.iter().find(|x| x.hwnd == *w).map_or(String::new(), |x| x.title.clone()),
         What::Settings(_) => tr("Settings").into(),
         What::Welcome(_) => rancor_core::APP.into(),
@@ -77,7 +80,7 @@ pub fn topics(w: &What) -> u32 {
     match w {
         What::Island(I::Pill) => PILL | MEDIA | TIMER | NOTES | ICONS | AGENDA | CLOCK | SOUND | LISTS,
         What::Island(I::Status) => CLOCK | NET | SOUND | POWER | WEATHER | PRIVACY,
-        What::Island(I::Apps) => APPS | ICONS | NOTES,
+        What::Island(I::Apps) => APPS | ICONS | NOTES | SHELVES,
         What::Widget(I::Apps) => APPS | ICONS,
         What::Island(I::Menu) => APPS,
         What::Island(I::Memory | I::Cpu | I::Disk | I::Network) => STATS,
@@ -98,6 +101,7 @@ pub fn topics(w: &What) -> u32 {
         What::Quick(_) => SOUND | NET | POWER | TRAY | ICONS | VIEW | EDIT | TIMER,
         What::Weather => WEATHER,
         What::Windows(_) | What::Carried(_) => APPS | ICONS,
+        What::Stack(..) => SHELVES | ICONS | VIEW,
         What::Menu(_) => VIEW,
         What::Tip(_) => 0,
         What::Settings(Page::Wallpaper) => VIEW | EDIT | ICONS | WALL,
@@ -141,6 +145,7 @@ pub fn size(st: &State, sh: &Shared, ctx: Ctx, w: &What) -> (f32, f32) {
         What::Quick(q) => quick::size(st, ctx, *q),
         What::Widget(_) | What::Weather | What::Windows(_) => widgets::size(st, ctx, w),
         What::Carried(_) => widgets::PREVIEW,
+        What::Stack(k, d) => stack::size(st, ctx, k, d),
         What::Menu(m) => menu::size(st, sh, m),
         What::Tip(t) => (sh.measure(t, 12.5, 400, None).0.min(420.0).ceil() + 22.0 + if swatch(t).is_some() { 22.0 } else { 0.0 }, 30.0),
         What::Settings(_) => (settings::W.min(ctx.w - 24.0), settings::H.min(ctx.h - 90.0)),
@@ -162,7 +167,7 @@ pub fn way(a: &What, b: &What) -> f32 {
 }
 /// Whether one simply takes the place of the other, as colours under a moving pointer do.
 pub fn flows(a: &What, b: &What) -> bool {
-    matches!((a, b), (What::Settings(_), What::Settings(_))) || matches!((a, b), (What::Tip(a), What::Tip(b)) if swatch(a).is_some() && swatch(b).is_some())
+    matches!((a, b), (What::Settings(_), What::Settings(_))) || matches!((a, b), (What::Tip(_), What::Tip(_)))
 }
 /// A tip that names a colour shows it too.
 fn swatch(t: &str) -> Option<rancor_core::color::Color> {
@@ -178,6 +183,7 @@ pub fn radius(w: &What, h: f32) -> f32 {
         What::Menu(_) => 20.0,
         What::Carried(_) => 15.0,
         What::Tip(_) => 11.0,
+        What::Stack(..) => 26.0,
         What::Widget(_) | What::Weather | What::Windows(_) => 28.0,
         // Runs along the round tiles in its corners.
         What::Quick(_) => 42.0,
@@ -198,6 +204,7 @@ pub fn draw(ui: &mut Ui, w: &What) {
         What::Quick(q) => quick::draw(ui, *q),
         What::Widget(_) | What::Weather | What::Windows(_) | What::Carried(_) => widgets::draw(ui, w),
         What::Menu(m) => menu::draw(ui, m),
+        What::Stack(k, d) => stack::draw(ui, k, d),
         What::Tip(t) => {
             let mut a = ui.p.area();
             if let Some(c) = swatch(t) {
@@ -220,6 +227,7 @@ pub fn body(ui: &mut Ui, w: &What) {
         What::Quick(q) => quick::body(ui, *q),
         What::Settings(p) => settings::body(ui, *p),
         What::Update => update::body(ui),
+        What::Stack(k, d) => stack::body(ui, k, d),
         What::Widget(_) | What::Weather | What::Windows(_) => widgets::body(ui, w),
         _ => {}
     }

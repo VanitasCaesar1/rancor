@@ -3,6 +3,7 @@
 //! Before anything is hidden the original state is written to a file. As long as that file
 //! exists the taskbar is ours to restore: on exit, by the guard process, or on the next start.
 use crate::util::data_dir;
+use rancor_core::config::Edge;
 use std::os::windows::process::CommandExt;
 use std::path::PathBuf;
 use std::process::Command;
@@ -137,10 +138,15 @@ impl Strip {
         unsafe { SHAppBarMessage(ABM_NEW, &mut d) };
         Strip { hwnd, message }
     }
-    pub fn set(&self, m: &crate::util::Monitor, top: bool, height: i32) {
-        let (from, to) = if top { (m.y, m.y + height) } else { (m.y + m.h - height, m.y + m.h) };
-        let edge = if top { ABE_TOP } else { ABE_BOTTOM };
-        let _ = asker().send([crate::util::id(self.hwnd) as i64, edge as i64, m.x as i64, from as i64, (m.x + m.w) as i64, to as i64]);
+    pub fn set(&self, m: &crate::util::Monitor, edge: Edge, size: i32) {
+        let (l, t, r, b) = (m.x, m.y, m.x + m.w, m.y + m.h);
+        let (edge, l, t, r, b) = match edge {
+            Edge::Top => (ABE_TOP, l, t, r, t + size),
+            Edge::Bottom => (ABE_BOTTOM, l, b - size, r, b),
+            Edge::Left => (ABE_LEFT, l, t, l + size, b),
+            Edge::Right => (ABE_RIGHT, r - size, t, r, b),
+        };
+        let _ = asker().send([crate::util::id(self.hwnd) as i64, edge as i64, l as i64, t as i64, r as i64, b as i64]);
     }
 }
 

@@ -430,16 +430,30 @@ impl Caret {
     }
 }
 
+/// The edge of the screen a dock stands on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Stand {
+    Bottom,
+    Left,
+    Right,
+}
+
+fn slow_down(t: f32) -> f32 {
+    1.0 - (1.0 - t).powi(3)
+}
 /// How far the pointer reaches: icons near it grow. One per bar.
 pub struct Lens {
     pub props: CompositionPropertySet,
+    /// Where the pointer is, how strong it was and is going to be, since when, and how long that takes.
+    x: Cell<f32>,
+    run: Cell<(f32, f32, Instant, Duration)>,
 }
 impl Lens {
     pub fn new(gfx: &Gfx) -> Result<Lens> {
         let props = gfx.compositor.CreatePropertySet()?;
         props.InsertScalar(h!("x"), 0.0)?;
         props.InsertScalar(h!("k"), 0.0)?;
-        Ok(Lens { props })
+        Ok(Lens { props, x: Cell::new(0.0), run: Cell::new((0.0, 0.0, Instant::now(), Duration::ZERO)) })
     }
     /// Let a visual centred at `x` (in the lens' coordinates) grow up to `max` times.
     pub fn attach(&self, v: &Visual, reach: f32, max: f32) -> Result<()> {
@@ -452,20 +466,26 @@ impl Lens {
         v.StartAnimation(h!("Scale"), &e)
     }
     /// Like `attach`, but the neighbours make room for each other: all of them together get wider by `reach * (max - 1)`.
-    /// It grows from its lower edge. The formula for the way to the side is the integral of the one for the size.
-    pub fn attach_dock(&self, v: &Visual, reach: f32, max: f32) -> Result<()> {
-        self.near(v, "v.Offset.X + v.Size.X / 2", reach)?;
+    /// It grows from the ground, `room` before its edge. The formula for the way to the side is the integral of the one
+    /// for the size.
+    pub fn attach_dock(&self, v: &Visual, stands: Stand, room: f32, reach: f32, max: f32) -> Result<()> {
+        let mid = if stands == Stand::Bottom { "v.Offset.X + v.Size.X / 2" } else { "v.Offset.Y + v.Size.Y / 2" };
+        self.near(v, mid, reach)?;
         self.bind(&v.Properties()?, v, h!("size"), "1 + l.k * m * p.near * p.near * (3 - 2 * p.near)", reach, max)?;
-        let e = format!(
-            "Matrix4x4.CreateScale(Vector3(p.size, p.size, 1)) * Matrix4x4.CreateTranslation(Vector3(v.Size.X / 2 * (1 - p.size) + {}, v.Size.Y * (1 - p.size), 0))",
-            Self::way("v.Offset.X + v.Size.X / 2")
-        );
+        let way = Self::way(mid);
+        let by = match stands {
+            Stand::Bottom => format!("v.Size.X / 2 * (1 - p.size) + {way}, (v.Size.Y - {room}) * (1 - p.size)"),
+            Stand::Left => format!("{room} * (1 - p.size), v.Size.Y / 2 * (1 - p.size) + {way}"),
+            Stand::Right => format!("(v.Size.X - {room}) * (1 - p.size), v.Size.Y / 2 * (1 - p.size) + {way}"),
+        };
+        let e = format!("Matrix4x4.CreateScale(Vector3(p.size, p.size, 1)) * Matrix4x4.CreateTranslation(Vector3({by}, 0))");
         self.bind(v, v, h!("TransformMatrix"), &e, reach, max)
     }
-    /// What only moves aside with them; its middle is at `x`.
-    pub fn attach_beside(&self, v: &Visual, x: f32, reach: f32, max: f32) -> Result<()> {
+    /// What only moves aside with them; its middle is at `x` of the way along the dock.
+    pub fn attach_beside(&self, v: &Visual, stands: Stand, x: f32, reach: f32, max: f32) -> Result<()> {
         self.near(v, &format!("{x}"), reach)?;
-        self.bind(v, v, h!("TransformMatrix"), &format!("Matrix4x4.CreateTranslation(Vector3({}, 0, 0))", Self::way(&format!("{x}"))), reach, max)
+        let way = Self::way(&format!("{x}"));
+        self.bind(v, v, h!("TransformMatrix"), &format!("Matrix4x4.CreateTranslation(Vector3({}))", if stands == Stand::Bottom { format!("{way}, 0, 0") } else { format!("0, {way}, 0") }), reach, max)
     }
     /// How near the pointer is, from 0 to 1. A formula may not be long, so it is kept with the visual.
     fn near(&self, v: &Visual, mid: &str, reach: f32) -> Result<()> {
@@ -487,15 +507,32 @@ impl Lens {
         on.cast::<CompositionObject>()?.StartAnimation(what, &e)
     }
     pub fn follow(&self, x: f32) -> Result<()> {
+        self.x.set(x);
         self.props.InsertScalar(h!("x"), x)
     }
     /// 1 while the pointer is over the bar, 0 otherwise.
     pub fn strength(&self, k: f32, time: Duration) -> Result<()> {
+        let was = self.now(Instant::now()).1;
         let c = self.props.Compositor()?;
         let a = c.CreateScalarKeyFrameAnimation()?;
-        a.InsertKeyFrame(1.0, k)?;
-        a.SetDuration(span(time.max(Duration::from_millis(1))))?;
+        let time = time.max(Duration::from_millis(1));
+        // Straight pieces, so that `now` can say exactly what the compositor shows.
+        const N: usize = 8;
+        let straight = c.CreateLinearEasingFunction()?;
+        a.InsertKeyFrame(0.0, was)?;
+        for i in 1..=N {
+            let t = i as f32 / N as f32;
+            a.InsertKeyFrameWithEasingFunction(t, was + (k - was) * slow_down(t), &straight)?;
+        }
+        a.SetDuration(span(time))?;
+        self.run.set((was, k, Instant::now(), time));
         self.props.StartAnimation(h!("k"), &a)
+    }
+    /// Where the pointer is, how strong the lens is just now, and whether that is still changing.
+    pub fn now(&self, at: Instant) -> (f32, f32, bool) {
+        let (from, to, since, time) = self.run.get();
+        let t = if time.is_zero() { 1.0 } else { (at.saturating_duration_since(since).as_secs_f32() / time.as_secs_f32()).min(1.0) };
+        (self.x.get(), from + (to - from) * slow_down(t), t < 1.0)
     }
 }
 
@@ -514,7 +551,9 @@ mod tests {
         let lens = Lens::new(&gfx).unwrap();
         let v = || gfx.compositor.CreateContainerVisual().unwrap().cast::<Visual>().unwrap();
         lens.attach(&v(), 92.0, 1.4).unwrap();
-        lens.attach_beside(&v(), 40.0, 120.0, 1.55).unwrap();
-        lens.attach_dock(&v(), 120.0, 1.55).unwrap();
+        for s in [Stand::Bottom, Stand::Left, Stand::Right] {
+            lens.attach_beside(&v(), s, 40.5, 120.0, 1.55).unwrap();
+            lens.attach_dock(&v(), s, 8.75, 120.0, 1.55).unwrap();
+        }
     }
 }
