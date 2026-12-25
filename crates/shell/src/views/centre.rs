@@ -211,7 +211,7 @@ pub fn body(ui: &mut Ui) {
             Block::Name(i) => {
                 let mut a = r.inset(4.0, 0.0);
                 let who = sender(&st.notes[i]).to_string();
-                ui.icon_button(a.cut_right(28.0).center(26.0, 26.0), g::CLOSE, tr("Clear"), Act::NotesOf(who.clone()));
+                ui.icon_button(a.cut_right(28.0).center(26.0, 26.0), g::CLOSE, tr("Clear these"), Act::NotesOf(who.clone()));
                 ui.button(a.cut_right(92.0).center(88.0, 24.0), None, tr("Show less"), Kind::Quiet, Act::Spread(who));
                 ui.text(&st.notes[i].app, a, 13.5, 600, ui.c.text);
             }

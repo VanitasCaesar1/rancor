@@ -81,8 +81,8 @@ pub fn draw(ui: &mut Ui, step: u8) {
             a.cut_top(16.0);
             let v = (st.cfg.look.tint - TINT.0) / (TINT.1 - TINT.0);
             let mut row = a.cut_top(36.0);
-            ui.text(tr("Clear"), row.cut_left(64.0), 14.0, 600, c.text);
-            ui.right(tr("Tinted"), row.cut_right(74.0), 14.0, 600, c.text);
+            ui.text(tr("See-through"), row.cut_left(92.0), 14.0, 600, c.text);
+            ui.right(tr("Tinted"), row.cut_right(70.0), 14.0, 600, c.text);
             ui.slider(row, v, None, tr("Tint"), Slide::Tint);
             a.cut_top(16.0);
             let t = st.cfg.look.theme;
