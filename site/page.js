@@ -138,6 +138,26 @@ pen.addEventListener('pointermove', e => { if (drawing) { lines.at(-1).push(spot
 for (const t of ['pointerup', 'pointercancel']) pen.addEventListener(t, () => drawing = false);
 undo.addEventListener('click', () => { lines.pop(); redraw(); });
 
+/* ---- Getting it ---- */
+const film = $('#film'), clip = film.querySelector('video'), got = $('#got');
+// Nobody sees the desktop behind these, so it need not be drawn.
+const top = d => { if (d.open) return; d.showModal(); seen = false; };
+for (const d of [film, got]) {
+  d.addEventListener('close', () => { clip.pause(); seen = true; wake(); if (location.hash === '#film') history.replaceState(null, '', location.pathname); });
+  d.addEventListener('click', e => { if (e.target === d) d.close(); });
+}
+function play() { if (!clip.src) clip.src = 'film.mp4'; top(film); clip.play().catch(() => {}); }
+$$('[data-film]').forEach(a => a.addEventListener('click', e => { if (e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); play(); }));
+$$('a.button[href$="rancor-setup.exe"]').forEach(a => a.addEventListener('click', () => setTimeout(top, 500, got)));
+$$('[data-copy]').forEach(b => b.addEventListener('click', async () => {
+  let ok = true;
+  try { await navigator.clipboard.writeText(b.dataset.copy); } catch { ok = false; getSelection().selectAllChildren(b.previousElementSibling); }
+  $('#said').textContent = b.textContent = ok ? 'Copied' : 'Ctrl+C';
+  clearTimeout(b.t); b.t = setTimeout(() => { b.textContent = 'Copy'; }, 2200);
+}));
+if (location.hash === '#film') { clip.src = 'film.mp4'; top(film); }
+addEventListener('hashchange', () => { if (location.hash === '#film') play(); });
+
 /* ---- Claws ---- */
 const mask = document.createElement('canvas'), mc = mask.getContext('2d');
 const scars = [], rnd = (a, b) => a + Math.random() * (b - a);
@@ -354,7 +374,7 @@ async function start() {
   // Scratching.
   let scar = null;
   desk.addEventListener('pointerdown', e => {
-    if (e.button || !born || ripping || e.target.closest('a, button, input, label, .pane, .win, .paper, .dock, .bar')) return;
+    if (e.button || !born || ripping || e.target.closest('a, button, input, label, .pane, .win, .paper, .dock, .bar, .line')) return;
     e.preventDefault(); document.activeElement?.blur?.();
     // What shows through is any world but this one, at its brightest.
     if (!scars.length) { const w = [REEF, COBALT, ORCHID, HONEY].filter(v => v !== shown); next = w[Math.random() * w.length | 0]; }
