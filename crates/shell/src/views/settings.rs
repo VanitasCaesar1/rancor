@@ -3,21 +3,48 @@ use super::bar::{limit, utc};
 use super::welcome::mark;
 use crate::state::*;
 use crate::ui::*;
-use rancor_core::color::TINT;
+use rancor_core::color::{rgb, Color, TINT};
 use rancor_core::config::*;
 use rancor_core::date::minutes;
 use rancor_core::i18n::{plural, tr};
 use rancor_core::release::Version;
 use rancor_core::usage::seats;
 use rancor_core::{rect, Rect};
+use rancor_platform::system::Do;
 use std::rc::Rc;
 
-pub const W: f32 = 880.0;
-pub const H: f32 = 620.0;
-const NAV: f32 = 216.0;
+pub const W: f32 = 920.0;
+pub const H: f32 = 730.0;
+const NAV: f32 = 222.0;
 
+/// The colour of the tile of a page.
+fn tint(p: Page) -> Color {
+    rgb(match p {
+        Page::Wifi | Page::Bluetooth | Page::Display | Page::Input => 0x0a84ff,
+        Page::Sound | Page::Alerts => 0xff375f,
+        Page::Wallpaper | Page::Feeds => 0x32ade6,
+        Page::Power => 0x30d158,
+        Page::Storage | Page::General | Page::Computer | Page::About | Page::Keys => 0x8e8e93,
+        Page::Startup => 0xff9f0a,
+        Page::Look => 0x5e5ce6,
+        Page::Bar | Page::Home => 0x3a3a3c,
+        Page::Search => 0x64748b,
+        Page::Ai => 0xbf5af2,
+        Page::Privacy => 0x0a84ff,
+    })
+}
 fn page(p: Page) -> (char, &'static str) {
     match p {
+        Page::Wifi => (g::WIFI[4], "Wi-Fi"),
+        Page::Bluetooth => (g::BLUETOOTH, "Bluetooth"),
+        Page::Sound => (g::SPEAKER, tr("Sound")),
+        Page::Display => (g::SUN, tr("Screens")),
+        Page::Wallpaper => (g::PICTURE, tr("Wallpaper")),
+        Page::Power => (g::BATTERY[8], tr("Battery and power")),
+        Page::Storage => (g::DISK, tr("Storage")),
+        Page::Startup => (g::OPEN, tr("Start with Windows")),
+        Page::Input => (g::MOUSE, tr("Mouse and keyboard")),
+        Page::Computer => (g::SCREEN, tr("This computer")),
         Page::General => (g::SETTINGS, tr("General")),
         Page::Look => (g::BRUSH, tr("Appearance")),
         Page::Bar => (g::APPS, tr("Bar")),
@@ -41,21 +68,53 @@ pub fn draw(ui: &mut Ui, p: Page) {
     mark(ui, top.cut_left(22.0).center(20.0, 20.0));
     top.cut_left(10.0);
     ui.text(rancor_core::APP, top, 15.0, 600, c.text);
-    nav.cut_top(6.0);
-    for x in Page::ALL {
-        let r = nav.cut_top(40.0).inset(0.0, 1.5);
-        let on = x == p;
-        let (gl, name) = page(x);
-        if on {
-            ui.out.ring = Some((r, 12.0));
+    ui.field(nav.cut_top(32.0), Field::Settings, tr("Search"), Some(g::SEARCH), 12.5);
+    nav.cut_top(8.0);
+    let wanted = ui.st.draft(Field::Settings).trim().to_lowercase();
+    if wanted.is_empty() {
+        const APART: f32 = 11.0;
+        let high = ((nav.h - APART) / Page::ALL.len() as f32).min(32.0);
+        for x in Page::ALL {
+            if x == Page::General {
+                let r = nav.cut_top(APART);
+                ui.p.fill(rect(r.x + 8.0, r.cy() - 0.5, r.w - 16.0, 1.0), 0.0, c.line);
+            }
+            let r = nav.cut_top(high).inset(0.0, 0.5);
+            let on = x == p;
+            let (gl, name) = page(x);
+            if on {
+                ui.out.choice = Some((r, 9.0));
+            }
+            ui.spot(r, name, 9.0, Act::Open(What::Settings(x))).role = Role::Radio(on);
+            let mut q = r.inset(8.0, 0.0);
+            tile(ui, q.cut_left(20.0).center(20.0, 20.0), if x == Page::Wifi { super::system::net(ui.st) } else { gl }, tint(x));
+            q.cut_left(9.0);
+            ui.text(name, q, 12.5, if on { 600 } else { 400 }, c.text);
+            if x == Page::About && ui.st.update.newer().is_some() {
+                ui.p.circle(r.right() - 14.0, r.cy(), 3.5, c.accent);
+            }
         }
-        ui.spot(r, name, 12.0, Act::Open(What::Settings(x))).role = Role::Radio(on);
-        let mut q = r.inset(11.0, 0.0);
-        ui.p.icon(gl, q.cut_left(18.0), 15.0, if on { c.accent } else { c.dim });
-        q.cut_left(11.0);
-        ui.text(name, q, 13.0, if on { 600 } else { 400 }, c.text);
-        if x == Page::About && ui.st.update.newer().is_some() {
-            ui.p.circle(r.right() - 14.0, r.cy(), 3.5, c.accent);
+    } else {
+        let found = find(ui, &wanted);
+        if found.is_empty() {
+            ui.center(tr("Nothing found"), nav.cut_top(60.0), 12.5, 400, c.faint);
+        }
+        for (x, what) in found {
+            if nav.h < 40.0 {
+                break;
+            }
+            let r = nav.cut_top(42.0).inset(0.0, 1.0);
+            let (gl, name) = page(x);
+            ui.spot(r, &format!("{what}, {name}"), 9.0, Act::Open(What::Settings(x)));
+            let mut q = r.inset(8.0, 0.0);
+            tile(ui, q.cut_left(20.0).center(20.0, 20.0), gl, tint(x));
+            q.cut_left(9.0);
+            if what.is_empty() {
+                ui.text(name, q, 12.5, 400, c.text);
+            } else {
+                ui.text(&what, rect(q.x, q.y + 4.0, q.w, 17.0), 12.5, 400, c.text);
+                ui.text(name, rect(q.x, q.y + 20.0, q.w, 15.0), 11.0, 400, c.faint);
+            }
         }
     }
     ui.p.fill(rect(a.x, a.y + 16.0, 1.0, a.h - 32.0), 0.0, c.line);
@@ -66,28 +125,47 @@ pub fn draw(ui: &mut Ui, p: Page) {
     a.cut_top(8.0);
     // Measure the page by laying it out without painting.
     let h = {
-        let mut l = List { ui, a: rect(0.0, 0.0, a.w, 1e5), dry: true };
+        let mut l = List { ui, a: rect(0.0, 0.0, a.w, 1e5), dry: true, names: None };
         rows(&mut l, p);
         1e5 - l.a.h
     };
     ui.out.body = Some((a, h + 12.0));
 }
+/// A glyph on a small coloured tile.
+fn tile(ui: &Ui, r: Rect, glyph: char, col: Color) {
+    ui.p.fill_gradient(r, r.h * 0.27, &[(0.0, col.mix(Color::WHITE, 0.16)), (1.0, col.mix(Color::BLACK, 0.06))], false);
+    ui.p.icon(glyph, r, r.h * 0.6, Color::WHITE);
+}
+
+/// Pages and settings with these letters in their names.
+pub fn find(ui: &mut Ui, wanted: &str) -> Vec<(Page, String)> {
+    let mut out: Vec<(Page, String)> = Page::ALL.into_iter().filter(|p| page(*p).1.to_lowercase().contains(wanted)).map(|p| (p, String::new())).collect();
+    for p in Page::ALL {
+        let mut l = List { ui, a: rect(0.0, 0.0, 600.0, 1e5), dry: true, names: Some(vec![]) };
+        rows(&mut l, p);
+        out.extend(l.names.unwrap_or_default().into_iter().filter(|n| n.to_lowercase().contains(wanted)).map(|n| (p, n)));
+    }
+    out.truncate(16);
+    out
+}
 
 pub fn body(ui: &mut Ui, p: Page) {
     let a = ui.p.area();
-    rows(&mut List { ui, a, dry: false }, p);
+    rows(&mut List { ui, a, dry: false, names: None }, p);
 }
 
-struct List<'u, 'a, 'p> {
-    ui: &'u mut Ui<'a, 'p>,
+pub(super) struct List<'u, 'a, 'p> {
+    pub ui: &'u mut Ui<'a, 'p>,
     a: Rect,
     dry: bool,
+    /// The titles of the rows, when somebody searches.
+    names: Option<Vec<String>>,
 }
 
 type Pick<'x> = (&'x str, bool, Change);
 
 impl List<'_, '_, '_> {
-    fn section(&mut self, s: &str) {
+    pub fn section(&mut self, s: &str) {
         self.a.cut_top(8.0);
         let r = self.a.cut_top(28.0);
         if !self.dry {
@@ -95,10 +173,17 @@ impl List<'_, '_, '_> {
         }
     }
     /// The frame of one setting, with a control of width `ctl`; returns the place for it.
-    fn row(&mut self, title: &str, sub: &str, ctl: f32) -> Option<Rect> {
+    pub fn row(&mut self, title: &str, sub: &str, ctl: f32) -> Option<Rect> {
         let r = self.a.cut_top(if sub.is_empty() { 50.0 } else { 62.0 }).inset(0.0, 3.0);
         if self.dry {
+            if let Some(n) = &mut self.names {
+                n.push(title.into());
+            }
             return None;
+        }
+        // A long page is painted in pieces; most of it is not in this one.
+        if !self.ui.p.sees(r) {
+            return Some(r.inset(16.0, 0.0));
         }
         let c = self.ui.c;
         self.ui.p.fill(r, 14.0, c.card);
@@ -112,33 +197,145 @@ impl List<'_, '_, '_> {
         }
         Some(q)
     }
-    fn toggle(&mut self, title: &str, sub: &str, on: bool, f: fn(&mut Config)) {
+    /// Room for something else.
+    pub fn block(&mut self, h: f32) -> Option<Rect> {
+        let r = self.a.cut_top(h);
+        (!self.dry).then_some(r)
+    }
+    /// Something with a picture in front.
+    fn led(&mut self, title: &str, sub: &str, ctl: f32) -> Option<(Rect, Rect)> {
+        // The words of the frame begin further in, so it is drawn without them.
+        let r = self.a.cut_top(if sub.is_empty() { 50.0 } else { 58.0 }).inset(0.0, 3.0);
+        if self.dry {
+            if let Some(n) = &mut self.names {
+                n.push(title.into());
+            }
+            return None;
+        }
+        let c = self.ui.c;
+        self.ui.p.fill(r, 14.0, c.card);
+        let mut q = r.inset(16.0, 0.0);
+        let i = q.cut_left(26.0);
+        q.cut_left(12.0);
+        let w = q.w - ctl - 14.0;
+        if sub.is_empty() {
+            self.ui.text(title, rect(q.x, q.y, w, q.h), 13.5, 400, c.text);
+        } else {
+            self.ui.text(title, rect(q.x, q.y + 7.0, w, 20.0), 13.5, 400, c.text);
+            self.ui.text(sub, rect(q.x, q.y + 27.0, w, 18.0), 12.0, 400, c.faint);
+        }
+        Some((i, q))
+    }
+    pub fn item(&mut self, glyph: char, on: bool, title: &str, sub: &str, label: &str, act: Act) {
+        let w = if label.is_empty() { 0.0 } else { self.ui.p.measure(label, 13.0, 600) + 32.0 };
+        let Some((i, q)) = self.led(title, sub, w) else { return };
+        self.ui.p.icon(glyph, i, 17.0, if on { self.ui.c.accent } else { self.ui.c.dim });
+        if !label.is_empty() {
+            self.ui.button(rect(q.right() - w, q.cy() - 16.0, w, 32.0), None, label, Kind::Normal, act).detail = title.into();
+        }
+    }
+    /// One of several; the whole row is the button.
+    pub fn choice(&mut self, glyph: char, title: &str, on: bool, act: Act) {
+        let Some((i, q)) = self.led(title, "", 24.0) else { return };
+        let c = self.ui.c;
+        self.ui.p.icon(glyph, i, 16.0, if on { c.accent } else { c.dim });
+        if on {
+            self.ui.p.icon(g::CHECK, rect(q.right() - 20.0, q.y, 20.0, q.h), 13.0, c.accent);
+        }
+        let r = rect(i.x - 16.0, q.y, q.right() + 16.0 - i.x + 16.0, q.h);
+        self.ui.spot(r, title, 14.0, act).role = Role::Radio(on);
+    }
+    pub fn app(&mut self, exe: &str, title: &str, sub: &str, switch: Option<(bool, Act)>) {
+        let Some((i, q)) = self.led(title, sub, 48.0) else { return };
+        self.ui.picture(&IconRef::File(exe.into()), i.center(24.0, 24.0));
+        if let Some((on, act)) = switch {
+            self.ui.toggle(q, on, title, act);
+        }
+    }
+    pub fn value(&mut self, title: &str, value: &str) {
+        let w = (self.a.w - 32.0) * 0.68;
+        if let Some(q) = self.row(title, "", w) {
+            self.ui.right(value, rect(q.right() - w, q.y, w, q.h), 13.0, 400, self.ui.c.dim);
+        }
+    }
+    pub fn slide(&mut self, title: &str, sub: &str, v: f32, glyph: Option<char>, s: Slide) {
+        if let Some(q) = self.row(title, sub, 270.0) {
+            self.ui.slider(rect(q.right() - 260.0, q.cy() - 14.0, 260.0, 28.0), v, glyph, title, s);
+        }
+    }
+    /// How full something is, in parts of different colours.
+    pub fn meter(&mut self, title: &str, sub: &str, value: &str, parts: &[(f32, Color)]) {
+        let r = self.a.cut_top(92.0).inset(0.0, 3.0);
+        if self.dry {
+            return;
+        }
+        let c = self.ui.c;
+        self.ui.p.fill(r, 14.0, c.card);
+        let mut q = r.inset(16.0, 12.0);
+        let mut top = q.cut_top(20.0);
+        self.ui.right(value, top.cut_right(200.0), 12.5, 400, c.dim);
+        self.ui.text(title, top, 13.5, 600, c.text);
+        self.ui.text(sub, q.cut_top(18.0), 12.0, 400, c.faint);
+        q.cut_top(6.0);
+        let b = q.cut_top(14.0);
+        self.ui.p.fill(b, 7.0, c.track);
+        self.ui.p.clip(b);
+        let mut x = b.x;
+        for (i, (v, col)) in parts.iter().enumerate() {
+            let w = b.w * v.clamp(0.0, 1.0);
+            // Round where the bar begins, straight between the parts.
+            self.ui.p.fill(rect(x, b.y, w, b.h), if i == 0 { 7.0 } else { 0.0 }, *col);
+            if i == 0 && w > 14.0 {
+                self.ui.p.fill(rect(x + w / 2.0, b.y, w / 2.0, b.h), 0.0, *col);
+            }
+            x += w;
+            self.ui.p.fill(rect(x - 1.0, b.y, 1.0, b.h), 0.0, Color::BLACK.alpha(0.3));
+        }
+        self.ui.p.unclip();
+    }
+    pub fn legend(&mut self, col: Color, name: &str, value: &str, open: &str) {
+        let r = self.a.cut_top(34.0);
+        if self.dry {
+            return;
+        }
+        let c = self.ui.c;
+        let mut q = r.inset(16.0, 0.0);
+        self.ui.p.circle(q.x + 5.0, q.cy(), 5.0, col);
+        q.cut_left(20.0);
+        if !open.is_empty() {
+            self.ui.spot(r.inset(0.0, 1.0), name, 10.0, Act::Url(open.into())).detail = value.into();
+        }
+        self.ui.right(value, q.cut_right(120.0), 12.5, 400, c.dim);
+        self.ui.text(name, q, 13.0, 400, c.text);
+    }
+    pub fn choose(&mut self, title: &str, sub: &str, items: &[(String, bool, Act)]) {
+        let w = items.iter().map(|i| self.ui.p.measure(&i.0, 12.5, 600)).fold(0.0, f32::max) + 22.0;
+        let w = (w * items.len() as f32).min((self.a.w - 32.0) * 0.66);
+        let Some(q) = self.row(title, sub, w) else { return };
+        let from = self.ui.out.spots.len();
+        self.ui.segments(rect(q.right() - w, q.cy() - 17.0, w, 34.0), items);
+        self.ui.out.spots[from..].iter_mut().for_each(|s| s.detail = title.into());
+    }
+    pub fn toggle(&mut self, title: &str, sub: &str, on: bool, f: fn(&mut Config)) {
         self.switch(title, sub, on, Act::Set(Rc::new(f)));
     }
-    fn switch(&mut self, title: &str, sub: &str, on: bool, act: Act) {
+    pub fn switch(&mut self, title: &str, sub: &str, on: bool, act: Act) {
         if let Some(q) = self.row(title, sub, 44.0) {
             self.ui.toggle(q, on, title, act);
         }
     }
     fn pick(&mut self, title: &str, sub: &str, items: &[Pick]) {
-        let w = items.iter().map(|i| self.ui.p.measure(i.0, 12.5, 600)).fold(0.0, f32::max) + 26.0;
-        let w = (w * items.len() as f32).min((self.a.w - 32.0) * 0.62);
-        let Some(q) = self.row(title, sub, w) else { return };
-        let r = rect(q.right() - w, q.cy() - 17.0, w, 34.0);
         let v: Vec<_> = items.iter().map(|(l, on, f)| (l.to_string(), *on, Act::Set(f.clone()))).collect();
-        let from = self.ui.out.spots.len();
-        self.ui.segments(r, &v);
-        // Whoever cannot see the row hears which one it is.
-        self.ui.out.spots[from..].iter_mut().for_each(|s| s.detail = title.into());
+        self.choose(title, sub, &v);
     }
-    fn button(&mut self, title: &str, sub: &str, label: &str, act: Act) {
+    pub fn button(&mut self, title: &str, sub: &str, label: &str, act: Act) {
         let w = self.ui.p.measure(label, 13.0, 600) + 32.0;
         if let Some(q) = self.row(title, sub, w) {
             self.ui.button(rect(q.right() - w, q.cy() - 16.0, w, 32.0), None, label, Kind::Normal, act).detail =
                 [title, sub].iter().filter(|s| !s.is_empty()).map(|s| s.to_string()).collect::<Vec<_>>().join(", ");
         }
     }
-    fn field(&mut self, title: &str, sub: &str, f: Field, hint: &str) {
+    pub fn field(&mut self, title: &str, sub: &str, f: Field, hint: &str) {
         let w = (self.a.w - 32.0) * 0.36;
         if let Some(q) = self.row(title, sub, w) {
             self.ui.field(rect(q.right() - w, q.cy() - 17.0, w, 34.0), f, hint, None, 13.0);
@@ -147,7 +344,7 @@ impl List<'_, '_, '_> {
             }
         }
     }
-    fn note(&mut self, s: &str) {
+    pub fn note(&mut self, s: &str) {
         let w = self.a.w - 8.0;
         let h = self.ui.p.shared().measure(s, 12.5, 400, Some(w)).1;
         let r = self.a.cut_top(h + 12.0);
@@ -185,6 +382,7 @@ fn rows(l: &mut List, p: Page) {
     let st = l.ui.st;
     let cfg = &st.cfg;
     match p {
+        p if p.of_windows() => super::system::rows(l, p),
         Page::General => {
             l.section(tr("Basics"));
             l.pick(tr("Language"), "", picks!(cfg.general.language, general.language; tr("Automatic") => Lang::Auto, "English" => Lang::En, "Polski" => Lang::Pl));
@@ -219,6 +417,10 @@ fn rows(l: &mut List, p: Page) {
             if !st.look.animations {
                 l.note(tr("Animation effects are switched off in Windows, so everything appears at once here too."));
             }
+            l.section("Windows");
+            l.switch(tr("Dark programs"), tr("The Windows theme, which most programs follow"), st.sys.dark_apps, Act::System(Do::Dark(!st.sys.dark_apps)));
+            l.switch(tr("Transparency"), "", st.look.transparency, Act::System(Do::Transparency(!st.look.transparency)));
+            l.switch(tr("Animations"), "", st.look.animations, Act::System(Do::Animations(!st.look.animations)));
         }
         Page::Bar => {
             let mac = st.mac();
@@ -471,6 +673,7 @@ fn rows(l: &mut List, p: Page) {
             l.note(tr("Built on Smooth by fursonek and contributors."));
             l.button(tr("Quit"), tr("The Windows taskbar comes back at once"), tr("Quit"), Act::Quit);
         }
+        _ => {}
     }
 }
 

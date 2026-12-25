@@ -569,12 +569,24 @@ impl App {
                 }
             }
             Slide::Tint => self.set(|c| c.look.tint = TINT.0 + (TINT.1 - TINT.0) * v),
+            Slide::Pointer => self.st.sys.input.speed = 1 + (v * 19.0).round() as u32,
+            Slide::Repeat => self.st.sys.input.repeat = (v * 31.0).round() as u32,
+        }
+        if matches!(s, Slide::Pointer | Slide::Repeat) {
+            self.dirty |= topic::VIEW;
+            // With the keyboard there is no button to let go of.
+            if !matches!(self.grab, Grab::Slide(..)) {
+                self.slide_end(s);
+            }
         }
     }
     fn slide_end(&mut self, s: &Slide) {
         // A song is moved once, when the finger lifts.
         if let (Slide::Seek, Some(t)) = (s, &self.st.track) {
             let _ = self.to.media.send(rancor_platform::media::Cmd::Seek(t.position));
+        }
+        if matches!(s, Slide::Pointer | Slide::Repeat) && !self.run.hands_off {
+            crate::jobs::system(&self.link, Some(rancor_platform::system::Do::Input(self.st.sys.input.clone())));
         }
     }
 
@@ -665,6 +677,7 @@ impl App {
         match self.panel()? {
             What::Start => Some(Field::Search),
             What::Clips => Some(Field::Clips),
+            What::Settings(_) => Some(Field::Settings),
             _ => None,
         }
     }

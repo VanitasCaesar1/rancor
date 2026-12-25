@@ -7,6 +7,7 @@ use rancor_core::i18n::tr;
 use rancor_core::rect;
 use rancor_core::removal::{self, Remove};
 use rancor_core::stash::StashKind;
+use rancor_platform::system::Do;
 use rancor_platform::wins::Spot as To;
 use windows::Win32::UI::Input::KeyboardAndMouse::*;
 
@@ -40,9 +41,9 @@ fn items(st: &State, m: &Menu) -> Vec<Option<Item>> {
     let k = |glyph, label: &str, with, key, keys| Some(Item { glyph, label: label.into(), act: Act::Press(with, key), bad: false, keys });
     match m {
         Menu::System => vec![
-            i(g::INFO, tr("About this PC"), Act::Url("ms-settings:about".into())),
+            i(g::INFO, tr("About this PC"), Act::Open(What::Settings(Page::Computer))),
             None,
-            i(g::SETTINGS, tr("System settings…"), Act::Url("ms-settings:".into())),
+            i(g::SETTINGS, tr("System settings…"), Act::Open(What::Settings(Page::Display))),
             i(g::APPS, tr("Rancor settings…"), Act::Open(What::Settings(Page::General))),
             None,
             i(g::SPEED, tr("Task Manager"), Act::Url("taskmgr.exe".into())),
@@ -58,7 +59,7 @@ fn items(st: &State, m: &Menu) -> Vec<Option<Item>> {
             let Some(id) = st.front().map(String::from) else {
                 return vec![
                     i(g::BRUSH, tr("Change the wallpaper"), Act::Open(What::Widget(rancor_core::config::Island::Wallpaper))),
-                    i(g::SCREEN, tr("Screen settings"), Act::Url("ms-settings:display".into())),
+                    i(g::SCREEN, tr("Screen settings"), Act::Open(What::Settings(Page::Display))),
                 ];
             };
             let mut v = vec![
@@ -130,6 +131,14 @@ fn items(st: &State, m: &Menu) -> Vec<Option<Item>> {
                 v.extend([None, i(g::DELETE, tr("Empty the Recycle Bin…"), Act::Open(What::Menu(Menu::EmptyBin)))]);
             }
             v
+        }
+        Menu::Sizes(n) | Menu::Rates(n) => {
+            let Some(d) = st.sys.displays.get(*n) else { return vec![] };
+            let to = |s: (u32, u32), hz: u32, on: bool, label: String| i(if on { g::CHECK } else { ' ' }, &label, Act::System(Do::Mode(d.id.clone(), s.0, s.1, hz)));
+            match m {
+                Menu::Sizes(_) => d.sizes.iter().take(14).map(|s| to(*s, d.hz, *s == d.size, super::system::size_name(*s))).collect(),
+                _ => d.rates.iter().map(|r| to(d.size, *r, *r == d.hz, format!("{r} Hz"))).collect(),
+            }
         }
         Menu::EmptyBin => {
             let first = Item { glyph: QUESTION, label: tr("Delete everything in it for good?").into(), act: Act::None, bad: false, keys: "" };

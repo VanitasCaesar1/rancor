@@ -8,6 +8,7 @@ pub mod quick;
 pub mod settings;
 pub mod start;
 pub mod switcher;
+pub mod system;
 pub mod update;
 pub mod welcome;
 pub mod widgets;
@@ -99,6 +100,8 @@ pub fn topics(w: &What) -> u32 {
         What::Windows(_) | What::Carried(_) => APPS | ICONS,
         What::Menu(_) => VIEW,
         What::Tip(_) => 0,
+        What::Settings(Page::Wallpaper) => VIEW | EDIT | ICONS | WALL,
+        What::Settings(p) if p.of_windows() => VIEW | EDIT | ICONS | NET | SOUND | POWER,
         What::Settings(_) | What::Welcome(_) => VIEW | EDIT | ICONS | UPDATE,
     }
 }

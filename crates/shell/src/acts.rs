@@ -363,6 +363,35 @@ impl App {
                     });
                 }
             }
+            Act::System(d) => {
+                use rancor_platform::system::Do;
+                let menu = self.shown.menu.is_some();
+                if menu {
+                    self.close_menu();
+                }
+                if self.run.hands_off {
+                    return;
+                }
+                let sys = &mut self.st.sys;
+                // What is certain to work shows at once; Windows takes a moment to confirm it.
+                match &d {
+                    Do::Mode(id, ..) => {
+                        self.st.testing = Some(id.clone());
+                        self.after(Tick::Revert, 15_000);
+                    }
+                    Do::Keep(_) | Do::Back(_) => {
+                        self.st.testing = None;
+                        self.cancel(Tick::Revert);
+                    }
+                    Do::Startup(s, on) => sys.startup.iter_mut().filter(|x| *x == s).for_each(|x| x.on = *on),
+                    Do::Rest(battery, r) => sys.rest[*battery as usize] = *r,
+                    Do::Input(i) => sys.input = i.clone(),
+                    Do::Dark(on) => sys.dark_apps = *on,
+                    _ => {}
+                }
+                jobs::system(&self.link, Some(d));
+                self.dirty |= topic::VIEW;
+            }
             Act::Url(u) => {
                 self.expect();
                 self.close(false);
@@ -559,7 +588,7 @@ impl App {
             a.dirty |= topic::EDIT;
         };
         match f {
-            Field::Search | Field::Filter | Field::Clips => {}
+            Field::Search | Field::Filter | Field::Clips | Field::Settings => {}
             Field::Todo | Field::Agenda => {
                 let today = self.st.today();
                 let Some(e) = quickadd::parse(&text, today) else { return };

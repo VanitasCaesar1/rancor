@@ -96,6 +96,35 @@ pub fn reg_keys(root: HKEY, path: &str) -> Vec<String> {
     }
     out
 }
+/// The names of the values in a key.
+pub fn reg_values(root: HKEY, path: &str) -> Vec<String> {
+    let mut out = vec![];
+    unsafe {
+        let mut k = HKEY::default();
+        if RegOpenKeyExW(root, &HSTRING::from(path), None, KEY_READ, &mut k).is_ok() {
+            let (mut b, mut n) = (vec![0u16; 1024], 1024);
+            while RegEnumValueW(k, out.len() as u32, Some(PWSTR(b.as_mut_ptr())), &mut n, None, None, None, None).is_ok() {
+                out.push(String::from_utf16_lossy(&b[..n as usize]));
+                n = 1024;
+            }
+            let _ = RegCloseKey(k);
+        }
+    }
+    out
+}
+pub fn reg_set_bytes(root: HKEY, path: &str, name: &str, value: &[u8]) -> Result<()> {
+    unsafe { RegSetKeyValueW(root, &HSTRING::from(path), &HSTRING::from(name), REG_BINARY.0, Some(value.as_ptr() as _), value.len() as u32).ok() }
+}
+/// With what stands for `%NAMES%` in it.
+pub fn expand(s: &str) -> String {
+    let mut b = vec![0u16; 4096];
+    let n = unsafe { windows::Win32::System::Environment::ExpandEnvironmentStringsW(&HSTRING::from(s), Some(&mut b)) } as usize;
+    if n == 0 || n > b.len() {
+        s.into()
+    } else {
+        text(&b[..n])
+    }
+}
 pub fn reg_text(root: HKEY, path: &str, name: &str) -> Option<String> {
     let b = reg_bytes(root, path, name)?;
     Some(text(&b.as_chunks::<2>().0.iter().map(|c| u16::from_le_bytes(*c)).collect::<Vec<_>>()))

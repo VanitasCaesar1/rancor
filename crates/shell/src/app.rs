@@ -83,6 +83,8 @@ pub enum Tick {
     Trim,
     /// The second click of a double click on a tray icon did not come.
     TrayClick,
+    /// Nobody has said that the new resolution can be seen.
+    Revert,
 }
 
 /// After this many failures the taskbar comes back while we keep trying.
@@ -465,7 +467,7 @@ impl App {
         } else if !stats {
             self.cancel(Tick::Stats);
         }
-        let switches = matches!(self.shown.panel.as_ref().map(|p| &p.what), Some(What::Quick(_)));
+        let switches = matches!(self.shown.panel.as_ref().map(|p| &p.what), Some(What::Quick(_) | What::Settings(Page::Wifi | Page::Bluetooth)));
         if self.switches != Some(switches) {
             self.switches = Some(switches);
             let _ = self.to.net.send(net::Cmd::Watch(switches));
@@ -595,7 +597,7 @@ impl App {
                 }
             }
             Tick::Rescan => {
-                if matches!(self.panel(), Some(What::Quick(Quick::Wifi | Quick::Bluetooth))) {
+                if matches!(self.panel(), Some(What::Quick(Quick::Wifi | Quick::Bluetooth) | What::Settings(Page::Wifi | Page::Bluetooth))) {
                     let _ = self.to.net.send(net::Cmd::Scan);
                     self.after(Tick::Rescan, 10_000);
                 }
@@ -656,6 +658,12 @@ impl App {
                 }
             }
             Tick::TrayClick => self.tray_click = None,
+            Tick::Revert => {
+                if let Some(id) = self.st.testing.take() {
+                    jobs::system(&self.link, Some(os::system::Do::Back(id)));
+                    self.dirty |= topic::VIEW;
+                }
+            }
         }
     }
 
@@ -954,6 +962,22 @@ impl App {
                     self.dirty |= topic::APPS;
                 }
             }
+            Msg::System(s, ok) => {
+                if st.sys != *s {
+                    st.sys = *s;
+                    self.dirty |= topic::VIEW;
+                }
+                if !ok {
+                    self.say(tr("Windows did not take that"), "");
+                }
+            }
+            Msg::Part(p) => {
+                match p {
+                    Some(p) => st.parts.push(p),
+                    None => st.weighing = false,
+                }
+                self.dirty |= topic::VIEW;
+            }
             Msg::Recent(v) => {
                 st.recent = v;
                 self.dirty |= topic::SEARCH;
@@ -1126,8 +1150,13 @@ impl App {
             }
             return;
         }
+        let open = self.panel().cloned().filter(|w| matches!(w, What::Settings(_)));
         self.start_over();
         let _ = self.to.light.send(power::Cmd::Refresh);
+        // Whoever has just changed the screen has to see the question about it.
+        if let Some(w) = open.or(self.st.testing.is_some().then_some(What::Settings(Page::Display))) {
+            self.open(w, None, None);
+        }
     }
     pub fn start_over(&mut self) {
         (self.shown, self.hover, self.pointer, self.focus) = (Shown::default(), None, None, None);
@@ -1464,8 +1493,12 @@ impl App {
     }
     /// Have ready what a panel is going to show.
     fn prepare(&mut self, w: &What) {
-        let watch = matches!(w, What::Quick(Quick::Sound));
+        let watch = matches!(w, What::Quick(Quick::Sound) | What::Settings(Page::Sound));
         let _ = self.to.audio.send(audio::Cmd::Watch(watch));
+        if !matches!(w, What::Settings(Page::Storage)) {
+            jobs::stop_weighing();
+            self.st.weighing = false;
+        }
         match w {
             What::Start => {
                 self.st.drafts.insert(Field::Search, TextBox::default());
@@ -1508,7 +1541,27 @@ impl App {
                 self.st.top.clear();
                 self.later(Tick::Stats, 0);
             }
-            What::Settings(_) => {
+            What::Settings(p) => {
+                match p {
+                    Page::Wifi | Page::Bluetooth => {
+                        self.forget_password();
+                        self.after(Tick::Rescan, 0);
+                    }
+                    Page::Wallpaper => jobs::wallpapers(&self.link),
+                    Page::Display => {
+                        let _ = self.to.light.send(power::Cmd::Refresh);
+                    }
+                    Page::Power => (self.st.mode, self.st.plans) = (power::mode(), power::plans()),
+                    Page::Storage => {
+                        self.st.drives = os::stats::disks();
+                        (self.st.parts, self.st.weighing) = (vec![], true);
+                        jobs::weigh(&self.link);
+                    }
+                    _ => {}
+                }
+                if p.of_windows() || *p == Page::Look {
+                    jobs::system(&self.link, None);
+                }
                 let c = &self.st.cfg;
                 for (f, t) in [(Field::Name, &c.general.name), (Field::Font, &c.look.font), (Field::Github, &c.feeds.github)] {
                     self.st.drafts.insert(f, TextBox::new(t));
@@ -1527,6 +1580,10 @@ impl App {
         self.commit_field();
         self.set_field(None);
         self.forget_password();
+        self.st.drafts.remove(&Field::Settings);
+        if std::mem::take(&mut self.st.weighing) {
+            jobs::stop_weighing();
+        }
         if matches!(p.what, What::Welcome(_)) && !self.st.cfg.general.welcomed {
             self.set(|c| c.general.welcomed = true);
         }

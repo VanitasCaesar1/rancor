@@ -1,4 +1,5 @@
 //! Work done away from the interface: files, network, pictures. Each job sends its result back.
+use crate::state::Part;
 use rancor_core::agents::Agent;
 use rancor_core::color::Color;
 use rancor_core::date::{self, Date};
@@ -64,6 +65,10 @@ pub enum Msg {
     Wallpapers(Vec<String>),
     /// Whether there is anything in the recycle bin.
     Bin(bool),
+    /// What Windows' settings say now; `false`: a change was not taken.
+    System(Box<os::system::System>, bool),
+    /// How much of the disk something takes; `None`: that was all.
+    Part(Option<(Part, u64)>),
     ChosenIcon(String, String),
     /// Colour under the pointer while picking; `true` when it was clicked.
     Picked(Option<(Color, i32, i32, bool)>),
@@ -272,6 +277,46 @@ pub fn recent(link: &Link) {
 pub fn wallpapers(link: &Link) {
     let link = link.clone();
     thread("wallpapers", move || link.send(Msg::Wallpapers(os::wallpaper::choices(60))));
+}
+
+/// Change something in Windows, if there is something, and look how it is set now.
+pub fn system(link: &Link, change: Option<os::system::Do>) {
+    let link = link.clone();
+    thread("system", move || {
+        let ok = change.is_none_or(|c| os::system::change(&c));
+        link.send(Msg::System(Box::new(os::system::look()), ok));
+    });
+}
+
+static WEIGHING: AtomicU64 = AtomicU64::new(0);
+pub fn stop_weighing() {
+    WEIGHING.fetch_add(1, SeqCst);
+}
+/// Adds up what fills the disk, one part after the other, until nobody looks any more.
+pub fn weigh(link: &Link) {
+    let turn = WEIGHING.fetch_add(1, SeqCst) + 1;
+    let link = link.clone();
+    thread("weigh", move || {
+        let on = || WEIGHING.load(SeqCst) == turn;
+        let dir = |var: &str, rest: &str| std::env::var_os(var).map(|v| PathBuf::from(v).join(rest));
+        let home = |s: &str| dir("USERPROFILE", s);
+        for (part, dirs) in [
+            (Part::Documents, vec![home("Documents"), home("Desktop")]),
+            (Part::Downloads, vec![home("Downloads")]),
+            (Part::Pictures, vec![home("Pictures")]),
+            (Part::Media, vec![home("Music"), home("Videos")]),
+            (Part::Apps, vec![dir("ProgramFiles", ""), dir("ProgramFiles(x86)", "")]),
+            (Part::Data, vec![home("AppData"), dir("ProgramData", "")]),
+        ] {
+            let mut sum = 0;
+            for d in dirs.into_iter().flatten() {
+                let Some(n) = os::system::weigh(&d, &on) else { return };
+                sum += n;
+            }
+            link.send(Msg::Part(Some((part, sum))));
+        }
+        link.send(Msg::Part(None));
+    });
 }
 
 static QUERY: AtomicU64 = AtomicU64::new(0);

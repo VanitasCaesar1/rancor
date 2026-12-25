@@ -79,6 +79,9 @@ pub enum Menu {
     /// The recycle bin, and the question before it is emptied.
     Bin,
     EmptyBin,
+    /// How large and how often the screen with this number can be drawn.
+    Sizes(usize),
+    Rates(usize),
 }
 impl Menu {
     /// Does it hang from the menu bar?
@@ -89,6 +92,16 @@ impl Menu {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Page {
+    Wifi,
+    Bluetooth,
+    Sound,
+    Display,
+    Wallpaper,
+    Power,
+    Storage,
+    Startup,
+    Input,
+    Computer,
     General,
     Look,
     Bar,
@@ -102,7 +115,57 @@ pub enum Page {
     About,
 }
 impl Page {
-    pub const ALL: [Page; 11] = [Page::General, Page::Look, Page::Bar, Page::Home, Page::Search, Page::Alerts, Page::Keys, Page::Ai, Page::Feeds, Page::Privacy, Page::About];
+    pub const ALL: [Page; 21] = [
+        Page::Wifi,
+        Page::Bluetooth,
+        Page::Sound,
+        Page::Display,
+        Page::Wallpaper,
+        Page::Power,
+        Page::Storage,
+        Page::Startup,
+        Page::Input,
+        Page::Computer,
+        Page::General,
+        Page::Look,
+        Page::Bar,
+        Page::Home,
+        Page::Search,
+        Page::Alerts,
+        Page::Keys,
+        Page::Ai,
+        Page::Feeds,
+        Page::Privacy,
+        Page::About,
+    ];
+    /// About Windows and the computer, not about the bar.
+    pub fn of_windows(self) -> bool {
+        (self as usize) < Page::General as usize
+    }
+}
+
+/// What the space on a disk is used for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Part {
+    Apps,
+    Data,
+    Documents,
+    Downloads,
+    Pictures,
+    Media,
+    Rest,
+}
+impl Part {
+    /// What to open to see it.
+    pub fn folder(self) -> &'static str {
+        match self {
+            Part::Documents => "shell:Personal",
+            Part::Downloads => "shell:Downloads",
+            Part::Pictures => "shell:My Pictures",
+            Part::Media => "shell:My Video",
+            _ => "",
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -134,6 +197,8 @@ pub enum Field {
     Filter,
     /// The search in what was copied.
     Clips,
+    /// The one in the settings.
+    Settings,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -143,6 +208,9 @@ pub enum Slide {
     App(String),
     Seek,
     Tint,
+    /// How fast the pointer is, and how fast a held key repeats.
+    Pointer,
+    Repeat,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -233,6 +301,8 @@ pub enum Act {
     Hide(String),
     HideOthers(String),
     EmptyBin,
+    /// Change something in Windows.
+    System(os::system::Do),
     Url(String),
     Reveal(String),
     Copy(String),
@@ -444,6 +514,14 @@ pub struct State {
     pub claude_ready: bool,
     pub autostart: bool,
     pub bin_full: bool,
+
+    // For the pages about Windows.
+    pub sys: os::system::System,
+    pub drives: Vec<os::stats::Disk>,
+    pub parts: Vec<(Part, u64)>,
+    pub weighing: bool,
+    /// The screen that shows something new on trial.
+    pub testing: Option<String>,
 }
 
 impl State {
@@ -522,6 +600,11 @@ impl State {
             claude_ready: false,
             autostart: false,
             bin_full: false,
+            sys: Default::default(),
+            drives: vec![],
+            parts: vec![],
+            weighing: false,
+            testing: None,
         }
     }
     /// A menu bar and a dock instead of the row of islands?

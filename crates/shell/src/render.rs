@@ -174,6 +174,11 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
         "welcome0" => What::Welcome(0),
         "welcome1" => What::Welcome(1),
         "welcome2" => What::Welcome(2),
+        "settings-find" => {
+            st.drafts.insert(Field::Settings, TextBox::new("batt"));
+            st.field = Some(Field::Settings);
+            What::Settings(Page::Power)
+        }
         _ => match name.split_once('-') {
             Some(("settings", p)) => What::Settings(page(p)?),
             Some(("widget", i)) => What::Widget(island(i)?),
@@ -595,6 +600,42 @@ fn demo(dark: bool, wall: Option<&str>, accent: Option<Color>) -> State {
         devices: vec![bt("Headphones", true, Some(80)), bt("Keyboard", false, None)],
     };
     st.wifi_ask = Some("Library".into());
+    {
+        use os::system::*;
+        let screen = |id: &str, name: &str, primary| Display {
+            id: id.into(),
+            name: name.into(),
+            primary,
+            size: (1920, 1080),
+            hz: 144,
+            sizes: vec![(1920, 1080), (1680, 1050), (1600, 900), (1280, 720)],
+            rates: vec![144, 60],
+            scale: 125,
+            scales: vec![100, 125, 150, 175],
+            best: 125,
+        };
+        let starts = |name: &str, on, shared| Startup { name: name.into(), exe: name.into(), on, shared, ..Default::default() };
+        st.sys = System {
+            displays: vec![screen(r"\\.\DISPLAY1", "", true), screen(r"\\.\DISPLAY2", "Studio 27", false)],
+            startup: vec![starts("Notes", true, false), starts("Player", false, false), starts("Terminal", true, true)],
+            rest: [Rest { screen: 10, sleep: 30 }, Rest { screen: 5, sleep: 15 }],
+            input: Input { speed: 10, acceleration: true, lines: 3, left_handed: false, repeat: 31, delay: 1 },
+            computer: Computer {
+                name: "LIGHTHOUSE".into(),
+                model: "Framework 13".into(),
+                processor: "AMD Ryzen 7 7840U".into(),
+                graphics: vec!["Radeon 780M".into()],
+                memory: 32 << 30,
+                windows: "Windows 11 Home 25H2".into(),
+                build: "26200.1".into(),
+                up: 93_000,
+            },
+            dark_apps: dark,
+        };
+        const G: u64 = 1 << 30;
+        st.drives = vec![os::stats::Disk { letter: 'C', label: "Windows".into(), free: 182 * G, total: 476 * G }];
+        st.parts = vec![(Part::Documents, 21 * G), (Part::Downloads, 44 * G), (Part::Pictures, 18 * G), (Part::Media, 37 * G), (Part::Apps, 71 * G), (Part::Data, 52 * G)];
+    }
     st.battery = Some(os::power::Battery { percent: 78, charging: false, plugged: false, saver: false, minutes: Some(312) });
     st.screens = vec![os::power::Screen { monitor: 1, level: 0.7 }];
     st.mode = Some(os::power::Mode::Balanced);
