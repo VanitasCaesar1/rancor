@@ -144,6 +144,37 @@ impl Lister {
     }
 }
 
+/// The windows that are on other desktops than the one on the screens.
+pub fn elsewhere() -> Vec<isize> {
+    unsafe extern "system" fn add(h: HWND, l: LPARAM) -> BOOL {
+        unsafe { (*(l.0 as *mut Vec<HWND>)).push(h) };
+        true.into()
+    }
+    let mut all: Vec<HWND> = Vec::with_capacity(256);
+    unsafe {
+        let _ = EnumWindows(Some(add), LPARAM(&mut all as *mut _ as isize));
+        all.retain(|h| {
+            let mut v = 0u32;
+            let _ = DwmGetWindowAttribute(*h, DWMWA_CLOAKED, &mut v as *mut _ as _, 4);
+            let ex = WINDOW_EX_STYLE(GetWindowLongW(*h, GWL_EXSTYLE) as u32);
+            v == DWM_CLOAKED_SHELL && IsWindowVisible(*h).as_bool() && !ex.contains(WS_EX_TOOLWINDOW) && !IsIconic(*h).as_bool() && !title(id(*h)).is_empty()
+        });
+    }
+    all.into_iter().map(id).collect()
+}
+/// What can be seen of a window, on the desktop: without the invisible edges that are there to be grabbed.
+pub fn seen(h: isize) -> Option<Rect> {
+    unsafe {
+        let mut q = RECT::default();
+        DwmGetWindowAttribute(hwnd(h), DWMWA_EXTENDED_FRAME_BOUNDS, &mut q as *mut _ as _, size_of::<RECT>() as u32).ok()?;
+        (q.right > q.left && q.bottom > q.top).then(|| from(q))
+    }
+}
+/// The window that is the desktop: its picture and the icons on it.
+pub fn desktop() -> isize {
+    unsafe { FindWindowW(w!("Progman"), None).map(id).unwrap_or(0) }
+}
+
 pub fn foreground() -> isize {
     unsafe { id(GetForegroundWindow()) }
 }

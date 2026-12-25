@@ -744,3 +744,4 @@ Lower left = Lewy dolny
 Lower right = Prawy dolny
 Nothing = Nic
 {} more in Files = Jeszcze {} w Plikach
+All windows next to each other, and the desktops above them = Wszystkie okna obok siebie, a nad nimi pulpity

@@ -22,6 +22,9 @@ The first version of Rancor.
 - *Settings* has become an app: Wi-Fi, Bluetooth, displays, sound, power, startup apps and more of Windows next to Rancor's own.
 - **Files** and **Preview**, two apps in the same program. Files has icons and a list, search, undo, zip and drag and
   drop, and the space bar for a quick look. Preview shows pictures, film, sound, PDF, Markdown, code and text.
+- **All windows at once**, with Win+Tab, from a corner of the screen, or for one app from its menu in the dock. The windows lift off
+  from where they are and find a place next to each other, live. Click one, or use the arrows and Enter; Space takes a closer look,
+  and the button on its corner closes it. At the top are the desktops: go to one, add one, drag a window onto one.
 - The words of a song in the pill as they are sung. They come from [LRCLIB](https://lrclib.net), which is asked by title and artist,
   so this is off until you turn it on.
 - The battery of headphones when they connect.

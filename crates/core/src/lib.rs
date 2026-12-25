@@ -14,6 +14,7 @@ pub mod layout;
 pub mod listing;
 pub mod lyrics;
 pub mod markdown;
+pub mod mission;
 pub mod quickadd;
 pub mod release;
 pub mod removal;

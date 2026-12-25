@@ -202,6 +202,22 @@ What stands in it and in which order is decided in `core/dock.rs`; where each th
 
 What Windows does not tell: progress on the icon of another program, and what another program would put into its menu in the dock.
 
+## All windows
+
+- `mission.rs` makes one window per screen, right below the bar. It first shows exactly what is there: the live picture of the
+  desktop window (`Progman`) and of every other window at its own place. Only when that has been on the screen for a frame does
+  anything move, so nothing jumps. On the way back the chosen window comes to the front below the pictures.
+- `compose/stage.rs` hands every flight to the compositor as a curve of cubic pieces taken from the spring. The program sleeps
+  meanwhile. A flight that is interrupted goes on from where it is, with the speed it has.
+- `core/mission.rs` decides the places. The windows are split into rows by their height on the desktop, sorted from the left, and
+  the split that leaves them largest wins. When the strip of desktops opens they only move closer and keep their order.
+- Pictures of other windows without square corners need `DwmpCreateSharedThumbnailVisual`, which is not documented. Without it
+  Windows' own view opens instead.
+- Virtual desktops (`platform/desks.rs`): only the question which desktop a window is on is documented. The rest uses interfaces of
+  the shell, asked for by the id of the version we know. Windows changes the id with every change of the interface, so a version
+  we do not know gives nothing, and then the shortcuts of Windows are pressed and windows cannot be moved. Explorer is another
+  process, so all of it runs on a thread of its own, started when it is first wanted.
+
 ## Files and Preview
 
 Both are windows of their own in a process of their own (`shell/files`), with the same painter and the same springs. Content that is higher

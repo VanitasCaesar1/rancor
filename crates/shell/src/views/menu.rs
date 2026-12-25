@@ -179,7 +179,7 @@ fn items(st: &State, m: &Menu) -> Vec<Option<Item>> {
             v.push(i(g::MORE, tr("Options"), Act::Open(What::Menu(Menu::Options(id.clone())))));
             if !wins.is_empty() {
                 v.push(None);
-                v.push(i(g::APPS, tr("Show all windows"), Act::Windows(id.clone())));
+                v.push(i(g::APPS, tr("Show all windows"), Act::Overview(Some(id.clone()))));
                 v.push(i(g::HIDE, tr("Hide"), if st.more { Act::HideOthers(id.clone()) } else { Act::Hide(id.clone()) }));
                 if st.more {
                     if let Some(Some(l)) = v.last_mut() {

@@ -12,6 +12,7 @@ use windows::Win32::Graphics::Dxgi::Common::*;
 use windows::Win32::System::LibraryLoader::*;
 use windows_numerics::Matrix3x2;
 
+const ENABLE_3D: u32 = 0x400_0000;
 type Shared = unsafe extern "system" fn(HWND, HWND, u32, *const DWM_THUMBNAIL_PROPERTIES, *mut c_void, *mut *mut c_void, *mut isize) -> HRESULT;
 
 /// Not in the documentation, but what the system's own window switcher is made of. Without it
@@ -20,6 +21,39 @@ fn shared() -> Option<Shared> {
     unsafe {
         let f = GetProcAddress(GetModuleHandleW(w!("dwmapi.dll")).ok()?, PCSTR(147 as _))?;
         Some(std::mem::transmute::<unsafe extern "system" fn() -> isize, Shared>(f))
+    }
+}
+
+/// A live picture of a window as something to be put anywhere, its number, and how large the window is.
+pub(crate) fn live(win: HWND, source: HWND, dev: &IDCompositionDesktopDevice) -> Result<(isize, IDCompositionVisual2, (f32, f32))> {
+    unsafe {
+        let f = shared().ok_or(E_NOTIMPL)?;
+        // Only the plain kind says how large the window is.
+        let plain = DwmRegisterThumbnail(win, source)?;
+        let size = DwmQueryThumbnailSourceSize(plain);
+        let _ = DwmUnregisterThumbnail(plain);
+        let size = size?;
+        if size.cx <= 0 || size.cy <= 0 {
+            return Err(E_INVALIDARG.into());
+        }
+        let whole = RECT { left: 0, top: 0, right: size.cx, bottom: size.cy };
+        let p = DWM_THUMBNAIL_PROPERTIES {
+            dwFlags: DWM_TNP_VISIBLE | DWM_TNP_RECTDESTINATION | DWM_TNP_RECTSOURCE | DWM_TNP_OPACITY | ENABLE_3D,
+            rcDestination: whole,
+            rcSource: whole,
+            opacity: 255,
+            fVisible: true.into(),
+            ..Default::default()
+        };
+        let (mut v, mut id) = (std::ptr::null_mut(), 0isize);
+        f(win, source, 2, &p, dev.as_raw(), &mut v, &mut id).ok()?;
+        if v.is_null() {
+            return Err(E_POINTER.into());
+        }
+        let v = IUnknown::from_raw(v).cast().inspect_err(|_| {
+            let _ = DwmUnregisterThumbnail(id);
+        })?;
+        Ok((id, v, (size.cx as f32, size.cy as f32)))
     }
 }
 
@@ -142,7 +176,6 @@ impl Thumbs {
             let mut pic = Pic { is: is.clone(), size: (size.cx as f32, size.cy as f32), id: plain, page: None, mark: None };
             let whole = RECT { left: 0, top: 0, right: size.cx, bottom: size.cy };
             if let (Some(f), Some(t)) = (shared(), self.tree()) {
-                const ENABLE_3D: u32 = 0x400_0000;
                 let p = DWM_THUMBNAIL_PROPERTIES {
                     dwFlags: DWM_TNP_VISIBLE | DWM_TNP_RECTDESTINATION | DWM_TNP_RECTSOURCE | DWM_TNP_OPACITY | ENABLE_3D,
                     rcDestination: whole,

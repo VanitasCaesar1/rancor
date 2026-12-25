@@ -317,6 +317,32 @@ pub fn pair(x: i32, y: i32, w: i32, h: i32) -> Result<(isize, isize)> {
         Ok((id(show), id(input)))
     }
 }
+/// A window over a whole screen that shows something of its own and takes every click. Not visible yet.
+pub fn board(x: i32, y: i32, w: i32, h: i32) -> Result<isize> {
+    unsafe {
+        let hi = GetModuleHandleW(None)?;
+        let style = WS_EX_NOREDIRECTIONBITMAP | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE | WS_EX_TOPMOST;
+        let win = CreateWindowExW(style, CLASS, &HSTRING::from(rancor_core::APP), WS_POPUP, x, y, w, h, None, None, Some(hi.into()), None)?;
+        let off = BOOL(1);
+        use windows::Win32::Graphics::Dwm::*;
+        // It is there and gone, without the fading of other windows.
+        let _ = DwmSetWindowAttribute(win, DWMWA_TRANSITIONS_FORCEDISABLED, &off as *const _ as _, 4);
+        let _ = DwmSetWindowAttribute(win, DWMWA_EXCLUDED_FROM_PEEK, &off as *const _ as _, 4);
+        Ok(id(win))
+    }
+}
+/// Show it right below another one.
+pub fn under(h: isize, other: isize) {
+    unsafe {
+        let _ = SetWindowPos(hwnd(h), Some(hwnd(other)), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOOWNERZORDER | SWP_SHOWWINDOW);
+    }
+}
+/// Wait until everything that was sent off is on the screen.
+pub fn next_frame() {
+    unsafe {
+        let _ = windows::Win32::Graphics::Dwm::DwmFlush();
+    }
+}
 /// Let the window take clicks in these rounded boxes (`left, top, right, bottom, radius`) only.
 pub fn region(input: isize, boxes: &[(i32, i32, i32, i32, i32)]) {
     unsafe {

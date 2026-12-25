@@ -75,6 +75,8 @@ pub enum Tick {
     /// Papers on their way out of a folder in the dock.
     Peek,
     Switcher,
+    /// The windows are back at their places.
+    Mission,
     /// Pictures have arrived.
     Icons,
     /// The pointer has rested on a result.
@@ -144,6 +146,8 @@ pub struct Services {
     pub light: Sender<power::Cmd>,
     pub stats: Sender<jobs::Measure>,
     pub clips: Sender<()>,
+    /// Started when it is wanted for the first time.
+    pub desks: Option<Sender<os::desks::Cmd>>,
     pub loader: Loader,
 }
 
@@ -169,6 +173,8 @@ pub struct App {
     pub to: Services,
     pub screens: Vec<Overlay>,
     pub shown: Shown,
+    pub mission: Option<crate::mission::Mission>,
+    pub desks: os::desks::Desks,
     pub dirty: u32,
     timers: Vec<(Tick, Instant)>,
     pub unsaved: Unsaved,
@@ -277,6 +283,7 @@ impl App {
             light: power::brightness(link.post(Msg::Screens)),
             stats: jobs::stats(&link),
             clips: jobs::clips(&link),
+            desks: None,
             loader: Loader::new(&link),
         };
         let mut a = App {
@@ -290,6 +297,8 @@ impl App {
             to,
             screens: vec![],
             shown: Shown::default(),
+            mission: None,
+            desks: Default::default(),
             dirty: topic::ALL,
             timers: vec![],
             unsaved: Unsaved::default(),
@@ -601,8 +610,10 @@ impl App {
             Tick::Level => self.level(),
             Tick::Windows => {
                 self.windows();
+                self.mission_windows();
                 self.look_around();
             }
+            Tick::Mission => self.drop_mission(),
             Tick::Passing => {
                 if let Some(p) = self.passing.take() {
                     let ours = self.screens.iter().any(|s| s.input == p.holder);
@@ -758,6 +769,9 @@ impl App {
     // What the system says.
 
     fn event(&mut self, e: Ev) {
+        if self.mission_event(&e) {
+            return;
+        }
         match e {
             Ev::Active(h, on) => {
                 if !self.screens.iter().any(|s| s.input == h) {
@@ -1019,6 +1033,14 @@ impl App {
             }
             Msg::Notes(e) => self.notes(e),
             Msg::Tray(e) => self.tray(e),
+            Msg::Desks(d) => {
+                if d != self.desks {
+                    self.desks = d;
+                    self.windows();
+                    self.mission_windows();
+                    self.mission_desks();
+                }
+            }
             Msg::Windows(wins::Change::List) => self.after(Tick::Windows, 40),
             Msg::Windows(wins::Change::Moved) => self.after(Tick::Look, 60),
             Msg::Windows(wins::Change::Taskbar) => {
@@ -1347,11 +1369,12 @@ impl App {
         let on = !self.run.trial;
         keys::WIN.store(on && g.win_key, Relaxed);
         keys::ALT_TAB.store(on && g.alt_tab, Relaxed);
+        keys::OVERVIEW.store(on && g.overview, Relaxed);
         keys::VOLUME.store(on && g.media_keys, Relaxed);
         // The list of Windows does the job when ours has nothing to show.
         let clips = g.clips_key && self.st.cfg.feeds.clipboard;
         keys::CLIPS.store(on && clips, Relaxed);
-        if on && !self.game && (g.win_key || g.alt_tab || g.media_keys || clips) {
+        if on && !self.game && (g.win_key || g.alt_tab || g.overview || g.media_keys || clips) {
             keys::start(self.link.post(Msg::Key));
         } else {
             keys::stop();
@@ -1702,6 +1725,7 @@ impl App {
 
     /// Open a panel. `from`: what it belongs to; found out when not given.
     pub fn open(&mut self, what: What, monitor: Option<isize>, from: Option<Rect>) {
+        self.end_mission(None);
         self.close_menu();
         self.cancel(Tick::Unhover);
         let monitor = monitor.unwrap_or_else(|| match &self.shown.panel {
@@ -2157,7 +2181,7 @@ impl App {
         }
         let g = |c: &Config| {
             let g = &c.general;
-            (g.replace_taskbar, g.win_key, g.alt_tab, g.media_keys, g.clips_key && c.feeds.clipboard, c.bar.reserve_space, c.bar.hide)
+            (g.replace_taskbar, g.win_key, (g.alt_tab, g.overview), g.media_keys, g.clips_key && c.feeds.clipboard, c.bar.reserve_space, c.bar.hide)
         };
         if g(&was) != g(&now) {
             self.take_over();

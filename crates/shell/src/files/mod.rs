@@ -4,7 +4,7 @@
 mod art;
 mod browser;
 mod drag;
-mod kit;
+pub mod kit;
 mod look;
 mod scroll;
 mod win;

@@ -187,6 +187,8 @@ pub struct General {
     pub replace_taskbar: bool,
     pub win_key: bool,
     pub alt_tab: bool,
+    /// Win+Tab shows all windows next to each other.
+    pub overview: bool,
     pub media_keys: bool,
     /// Folders open in Files instead of Explorer, when it is we who open them.
     pub files: bool,
@@ -359,6 +361,7 @@ impl Default for General {
             replace_taskbar: true,
             win_key: true,
             alt_tab: true,
+            overview: true,
             media_keys: true,
             files: true,
             clips_key: true,

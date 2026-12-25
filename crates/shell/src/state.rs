@@ -247,6 +247,8 @@ pub enum Act {
     Close,
     App(String),
     Windows(String),
+    /// All windows next to each other, or those of one app.
+    Overview(Option<String>),
     Launch(String),
     Admin(String),
     NewWindow(String),

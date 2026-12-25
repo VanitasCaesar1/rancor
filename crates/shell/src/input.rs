@@ -150,8 +150,8 @@ impl App {
             Search => toggle(self, What::Start),
             Home => toggle(self, What::Home),
             Quick => toggle(self, What::Quick(crate::state::Quick::Main)),
+            Windows => self.toggle_mission(None),
             _ if self.run.hands_off => {}
-            Windows => keys::send(&[VK_LWIN], VK_TAB),
             Desktop => keys::send(&[VK_LWIN], VK_D),
             Lock => util::session::lock(),
         }
@@ -431,7 +431,7 @@ impl App {
             self.after(Tick::Tip, rest);
         }
     }
-    fn hide_tip(&mut self) {
+    pub fn hide_tip(&mut self) {
         self.cancel(Tick::Tip);
         if self.shown.tip.take().is_some() {
             self.dirty |= topic::VIEW;
@@ -1393,6 +1393,7 @@ impl App {
             Key::Clips => toggle(self, What::Clips),
             Key::Quick => toggle(self, What::Quick(Quick::Main)),
             Key::Dock => self.dock_focus(),
+            Key::Overview => self.toggle_mission(None),
             Key::Tray => {
                 self.open(What::Quick(Quick::Main), Some(self.here()), None);
                 // The icons only have places once Quick settings has been painted.
