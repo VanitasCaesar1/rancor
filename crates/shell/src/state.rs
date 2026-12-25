@@ -7,6 +7,7 @@ use rancor_core::date::Date;
 use rancor_core::edit::TextBox;
 use rancor_core::feeds::{Town, Weather};
 use rancor_core::ics::Event;
+use rancor_core::lyrics::Lyrics;
 use rancor_core::release::{Release, Version};
 use rancor_core::stash::{Sort, Stash};
 use rancor_core::store::{OwnEvent, ScreenTime, Todo};
@@ -423,6 +424,8 @@ pub enum Pill {
     /// Agents that wait or work, when there is nothing else to tell.
     Agents,
     Volume,
+    /// Headphones that have just connected.
+    Phones,
     Toast,
     Shot,
     Code,
@@ -459,6 +462,10 @@ pub struct State {
 
     pub track: Option<os::media::Track>,
     pub cover: Option<(Arc<Pixels>, Rc<Bitmap>, Option<Color>)>,
+    /// The words of songs that were played, by `State::song`.
+    pub lyrics: HashMap<String, Option<Lyrics>>,
+    /// The name of what connected, how full its battery is, and until when to say so.
+    pub phones: Option<(String, Option<u8>, Instant)>,
     pub levels: [f32; os::audio::BANDS],
     pub sound: os::audio::Sound,
     pub net: os::net::Net,
@@ -578,6 +585,8 @@ impl State {
             code: None,
             shot: None,
             volume_until: None,
+            lyrics: Default::default(),
+            phones: None,
             tray: vec![],
             weather: None,
             towns: vec![],
@@ -693,12 +702,31 @@ impl State {
     pub fn pins(&self) -> &[String] {
         self.cfg.bar.pins.as_deref().unwrap_or(&self.taskbar_pins)
     }
+    /// What tells this song from others.
+    pub fn song(&self) -> Option<String> {
+        self.track.as_ref().filter(|t| t.duration > 0.0).map(|t| format!("{}\n{}\n{}", t.title, t.artist, t.duration.round()))
+    }
+    fn words(&self) -> Option<(&Lyrics, f64)> {
+        let t = self.track.as_ref().filter(|t| t.playing && self.cfg.home.lyrics)?;
+        // Said a little early, the words are read when they are sung.
+        Some((self.lyrics.get(&self.song()?)?.as_ref()?, t.now() + 0.25))
+    }
+    /// What is being sung.
+    pub fn line(&self) -> Option<&str> {
+        self.words().and_then(|(l, t)| l.at(t))
+    }
+    /// In how many milliseconds something else is.
+    pub fn next_line(&self) -> Option<u64> {
+        self.words().and_then(|(l, t)| Some(((l.next(t)? - t) * 1000.0) as u64 + 15))
+    }
     pub fn pill(&self) -> Pill {
         let now = Instant::now();
         let toast = self.toast.as_ref().map(|t| t.until).filter(|t| *t > now);
         let shot = self.shot.map(|s| s.until).filter(|t| *t > now);
         if self.volume_until.is_some_and(|t| t > now) {
             Pill::Volume
+        } else if self.phones.as_ref().is_some_and(|p| p.2 > now) {
+            Pill::Phones
         } else if shot.is_some() && shot > toast {
             // Of these two whichever came last.
             Pill::Shot

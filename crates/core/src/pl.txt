@@ -320,7 +320,7 @@ There is no account and no tracking. Notes, codes, clipboard and screen time liv
 Remember what I copy = Zapamiętuj, co kopiuję
 Passwords from password managers are always skipped = Hasła z menedżerów haseł są zawsze pomijane
 What goes online = Co łączy się z internetem
-Nothing, until you switch it on: weather (Open-Meteo), calendars at the addresses you add, public contributions from GitHub. Web searches open in your browser. = Nic, dopóki tego nie włączysz: pogoda (Open-Meteo), kalendarze spod dodanych adresów, publiczna aktywność z GitHuba. Szukanie w internecie otwiera Twoją przeglądarkę.
+Nothing, until you switch it on: weather (Open-Meteo), lyrics (LRCLIB gets the title and artist of the song), calendars at the addresses you add, public contributions from GitHub. Web searches open in your browser. = Nic, dopóki tego nie włączysz: pogoda (Open-Meteo), teksty piosenek (LRCLIB dostaje tytuł i wykonawcę), kalendarze spod dodanych adresów, publiczna aktywność z GitHuba. Szukanie w internecie otwiera Twoją przeglądarkę.
 Your data = Twoje dane
 Open folder = Otwórz folder
 Version = Wersja
@@ -633,3 +633,5 @@ Permissions of apps = Uprawnienia aplikacji
 Recovery = Odzyskiwanie
 Everything else = Cała reszta
 Forward = Dalej
+Lyrics = Tekst piosenki
+The line being sung, instead of the title. Asks LRCLIB for them by the title of the song = Śpiewany właśnie wers zamiast tytułu. Szuka go w LRCLIB po tytule piosenki

@@ -190,6 +190,8 @@ pub struct Mover {
     pub label: Option<(Rect, String, TextStyle)>,
     /// A finger is on it, so it follows at once.
     pub held: bool,
+    /// New words push the old ones up and out.
+    pub rolls: bool,
 }
 impl Mover {
     pub fn paint(&self, p: &Painter) {
@@ -345,7 +347,12 @@ impl<'a, 'p> Ui<'a, 'p> {
         // Two with the same name are told apart by their order.
         let n = self.out.movers.iter().filter(|m| m.key.trim_end_matches('\'') == name).count();
         let key = format!("{name}{}", "'".repeat(n));
-        self.out.movers.push(Mover { key, r, boxes, label, held });
+        self.out.movers.push(Mover { key, r, boxes, label, held, rolls: false });
+    }
+    /// A line of text that rolls on to the next one when it changes.
+    pub fn words(&mut self, name: &str, r: Rect, s: &str, style: TextStyle) {
+        self.mover(name, r, vec![], Some((r, s.into(), style)), false);
+        self.out.movers.last_mut().unwrap().rolls = true;
     }
     /// A thin line with a knob, for a value among others. `r` is 28 high.
     pub fn knob(&mut self, r: Rect, value: f32, label: &str, slide: Slide) {

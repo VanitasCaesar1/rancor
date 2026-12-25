@@ -6,6 +6,7 @@ use rancor_core::date::{self, Date};
 use rancor_core::feeds::{self, Town, Weather};
 use rancor_core::i18n::tr;
 use rancor_core::ics::{self, Event};
+use rancor_core::lyrics::Lyrics;
 use rancor_core::removal::Remove;
 use rancor_core::stash::{is_shot, Picture, StashKind};
 use rancor_core::usage::{self, Plan};
@@ -48,6 +49,8 @@ pub enum Msg {
     Name(String, String),
     Recent(Vec<(String, String)>),
     Files(String, Vec<os::files::Hit>),
+    /// The words of the song with this name, if there are any.
+    Lyrics(String, Option<Lyrics>),
     Weather(Option<Weather>),
     Towns(Vec<Town>),
     Events(Vec<Event>),
@@ -339,6 +342,17 @@ pub fn weather(link: &Link, t: &Town) {
     );
     let link = link.clone();
     thread("weather", move || link.send(Msg::Weather(os::web::get(&url).ok().and_then(|j| feeds::weather(&j)))));
+}
+/// The words of a song. `name` comes back with them.
+pub fn lyrics(link: &Link, name: String, t: &os::media::Track) {
+    let (song, singer) = rancor_core::lyrics::clean(&t.title, &t.artist);
+    let (url, seconds) = (rancor_core::lyrics::address(&song, &singer), t.duration);
+    let link = link.clone();
+    thread("lyrics", move || {
+        if let Ok(j) = os::web::get(&url) {
+            link.send(Msg::Lyrics(name, rancor_core::lyrics::pick(&j, seconds)));
+        }
+    });
 }
 pub fn towns(link: &Link, name: &str) {
     let lang = if rancor_core::i18n::polish() { "pl" } else { "en" };

@@ -625,7 +625,11 @@ fn pill(f: &mut Flow, st: &State) {
             });
             f.gap(10.0);
             // Always as wide, so that the bar stands still from one song to the next.
-            f.add(208.0, |ui, r| {
+            f.add(if st.cfg.home.lyrics { 264.0 } else { 208.0 }, |ui, r| {
+                if let Some(l) = st.line() {
+                    let w = ui.p.measure(l, 12.5, 600).max(1.0);
+                    return ui.words("lyrics", r.center(r.w, 18.0), l, Ui::style((12.5 * r.w / w).clamp(10.0, 12.5), 600, c.text, Align::Left));
+                }
                 let full = ui.p.measure(&t.title, 12.5, 600).ceil() + 1.0;
                 let style = Ui::style(12.5, 600, c.text, Align::Left);
                 if full > r.w && st.cfg.look.marquee && st.look.animations {
@@ -742,6 +746,25 @@ fn pill(f: &mut Flow, st: &State) {
             f.gap(12.0);
             f.sized(&percent(v), "100%", 13.0, 600, c.text);
             f.gap(16.0);
+        }
+        Pill::Phones => {
+            let Some((name, level, _)) = &st.phones else { return };
+            f.gap(16.0);
+            f.icon(g::HEADPHONES, 17.0, c.text);
+            f.gap(12.0);
+            let w = f.sh.measure(name, 13.0, 600, None).0.min(210.0).ceil() + 1.0;
+            f.add(w, |ui, r| ui.text(name, r, 13.0, 600, c.text));
+            if let Some(v) = *level {
+                let col = if v <= 20 { c.bad } else { c.good };
+                f.gap(16.0);
+                f.text(&format!("{v}%"), 13.0, 600, col);
+                f.gap(8.0);
+                f.add(22.0, |ui, r| ui.p.ring(r.cx(), r.cy(), 9.0, 3.0, v as f32 / 100.0, col, c.track));
+            } else {
+                f.gap(10.0);
+                f.text(tr("Connected"), 12.5, 400, c.dim);
+            }
+            f.gap(14.0);
         }
         Pill::Next(i) => {
             let e = &st.events[i];

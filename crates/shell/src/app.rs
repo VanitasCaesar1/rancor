@@ -67,6 +67,12 @@ pub enum Tick {
     Aim,
     Files,
     Towns,
+    /// A song has been playing for a moment: what are its words?
+    Song,
+    /// The next line of it.
+    Line,
+    /// Something to listen with has connected; its battery can be asked by now.
+    Phones,
     Rescan,
     Weather,
     Calendars,
@@ -168,6 +174,8 @@ pub struct App {
     /// Parts of a wheel step not used yet.
     pub turned: i32,
     pub grab: crate::input::Grab,
+    /// What has just appeared among the sound devices, and how often its battery will still be asked for.
+    phones: Option<(String, u8)>,
     pub focus_tray: bool,
     pub focus: Option<(isize, Slot, Place)>,
     /// The panel was opened by pointing, so it leaves with the pointer and never takes the keyboard.
@@ -270,6 +278,7 @@ impl App {
             last: (0, 0),
             turned: 0,
             grab: crate::input::Grab::None,
+            phones: None,
             focus_tray: false,
             focus: None,
             soft: false,
@@ -484,7 +493,7 @@ impl App {
         }
         // When does what the pill shows run out?
         let now = Instant::now();
-        let ends = [self.st.volume_until, self.st.toast.as_ref().map(|t| t.until), self.st.code.as_ref().map(|c| c.until), self.st.shot.map(|s| s.until)];
+        let ends = [self.st.phones.as_ref().map(|p| p.2), self.st.volume_until, self.st.toast.as_ref().map(|t| t.until), self.st.code.as_ref().map(|c| c.until), self.st.shot.map(|s| s.until)];
         if let Some(t) = ends.into_iter().flatten().filter(|t| *t > now).min() {
             self.cancel(Tick::Pill);
             self.at(Tick::Pill, t);
@@ -543,6 +552,9 @@ impl App {
                     if self.soft && self.panel() == Some(&What::Code) {
                         self.close(false);
                     }
+                }
+                if self.st.phones.as_ref().is_some_and(|p| p.2 <= now) {
+                    self.st.phones = None;
                 }
                 self.shot_expires();
                 self.dirty |= topic::PILL | topic::NOTES;
@@ -613,6 +625,25 @@ impl App {
                 if !urls.is_empty() {
                     jobs::calendars(&self.link, urls);
                     self.after(Tick::Calendars, 30 * 60_000);
+                }
+            }
+            Tick::Song => {
+                if let (Some(k), Some(t)) = (self.st.song(), &self.st.track) {
+                    if !self.st.lyrics.contains_key(&k) {
+                        jobs::lyrics(&self.link, k, t);
+                    }
+                }
+            }
+            Tick::Line => {
+                self.dirty |= topic::MEDIA;
+                self.lyrics();
+            }
+            Tick::Phones => {
+                let _ = self.to.net.send(net::Cmd::Devices);
+                // The first answer often comes before the battery has said anything.
+                if let Some((_, left)) = self.phones.as_mut().filter(|p| p.1 > 0) {
+                    *left -= 1;
+                    self.after(Tick::Phones, 2500);
                 }
             }
             Tick::Github => {
@@ -834,6 +865,19 @@ impl App {
         self.used.0 = self.st.owner.get(&h).cloned().unwrap_or_default();
     }
 
+    /// Have the words of what is playing, and be back for the next line.
+    fn lyrics(&mut self) {
+        self.cancel(Tick::Line);
+        let Some(k) = self.st.song().filter(|_| self.st.cfg.home.lyrics && self.st.track.as_ref().is_some_and(|t| t.playing)) else { return };
+        if !self.st.lyrics.contains_key(&k) {
+            // Not for those that are only skipped.
+            return self.later(Tick::Song, 1500);
+        }
+        if let Some(ms) = self.st.next_line() {
+            self.after(Tick::Line, ms);
+        }
+    }
+
     pub fn message(&mut self, m: Msg) {
         let st = &mut self.st;
         match m {
@@ -851,6 +895,16 @@ impl App {
                 }
                 st.track = t;
                 self.dirty |= topic::MEDIA;
+                self.lyrics();
+            }
+            Msg::Lyrics(song, l) => {
+                // Those of the songs before are soon wanted again, those of last week are not.
+                if st.lyrics.len() > 40 {
+                    st.lyrics.clear();
+                }
+                st.lyrics.insert(song, l);
+                self.dirty |= topic::MEDIA;
+                self.lyrics();
             }
             Msg::Levels(v) => {
                 st.levels = v;
@@ -862,11 +916,27 @@ impl App {
                 // While a slider is being dragged it knows better.
                 let mine = matches!(&self.grab, crate::input::Grab::Slide(Slide::Volume | Slide::App(_), ..));
                 if !mine && st.sound != s {
+                    let new = |d: &&audio::Device| !st.sound.devices.iter().any(|x| x.id == d.id);
+                    if let Some(d) = s.devices.iter().find(new).filter(|_| !st.sound.devices.is_empty() && st.cfg.alerts.headphones) {
+                        self.phones = Some((d.name.clone(), 2));
+                        self.timers.retain(|t| t.0 != Tick::Phones);
+                        self.timers.push((Tick::Phones, Instant::now() + Duration::from_millis(1200)));
+                    }
                     st.sound = s;
                     self.dirty |= topic::SOUND;
                 }
             }
             Msg::Net(n) => {
+                if let Some((name, _)) = &self.phones {
+                    // Windows calls the sound of it `Headphones (Name)`. What has a cable is not in this list.
+                    if let Some(d) = n.devices.iter().find(|d| d.connected && name.contains(&d.name)) {
+                        if d.battery.is_some() || !self.timers.iter().any(|t| t.0 == Tick::Phones) {
+                            st.phones = Some((d.name.clone(), d.battery, Instant::now() + Duration::from_millis(4500)));
+                            self.phones = None;
+                            self.dirty |= topic::PILL;
+                        }
+                    }
+                }
                 if st.net != n {
                     st.net = n;
                     self.dirty |= topic::NET;
@@ -1376,7 +1446,7 @@ impl App {
         // A code is offered for longer than anyone wants the pill in the way.
         let code = st.code.as_ref().is_some_and(|c| c.until > now && (c.copied || c.until - now + secs > CODE));
         let shot = st.shot.is_some_and(|s| s.until > now);
-        st.volume_until.is_some_and(|t| t > now) || !full && (shot || st.toast.as_ref().is_some_and(|t| t.until > now) || code)
+        st.volume_until.is_some_and(|t| t > now) || !full && (shot || st.phones.as_ref().is_some_and(|p| p.2 > now) || st.toast.as_ref().is_some_and(|t| t.until > now) || code)
     }
     /// Where the pointer is on the desktop. Automatic checks only pretend to have one.
     pub fn pointer(&self) -> (i32, i32) {
@@ -1911,6 +1981,10 @@ impl App {
         if was.feeds.calendars != now.feeds.calendars {
             self.st.events.clear();
             self.later(Tick::Calendars, 0);
+        }
+        if was.home.lyrics != now.home.lyrics {
+            self.dirty |= topic::MEDIA;
+            self.lyrics();
         }
         if was.alerts.agents != now.alerts.agents {
             self.after(Tick::Agents, 0);

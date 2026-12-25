@@ -54,6 +54,8 @@ pub enum Cmd {
     Scan,
     WifiPower(bool),
     BluetoothPower(bool),
+    /// Look at the paired devices, even though nobody has the switches open.
+    Devices,
     Connect(String, Option<String>),
     /// See whether joining this network has worked; so many looks are left.
     Check(String, u8),
@@ -258,6 +260,7 @@ pub fn start(post: Post<Net>) -> Sender<Cmd> {
         let mut cmd = Cmd::Watch(true);
         loop {
             let scan = matches!(cmd, Cmd::Scan);
+            let devices = matches!(cmd, Cmd::Devices);
             match cmd {
                 Cmd::Watch(true) if radios.is_empty() => {
                     for r in [RadioKind::WiFi, RadioKind::Bluetooth].into_iter().filter_map(radio) {
@@ -316,7 +319,10 @@ pub fn start(post: Post<Net>) -> Sender<Cmd> {
                 }
                 net.devices = if net.bluetooth == Some(true) { paired() } else { vec![] };
             }
-            if last.as_ref() != Some(&net) {
+            if devices {
+                net.devices = paired();
+            }
+            if devices || last.as_ref() != Some(&net) {
                 last = Some(net.clone());
                 post(net.clone());
             }

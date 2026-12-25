@@ -53,6 +53,8 @@ struct Moving {
     holder: ContainerVisual,
     boxes: Boxes,
     label: Option<Layer>,
+    /// The words before, on their way out or gone from sight.
+    past: Option<Layer>,
     /// It fades at the edges of what is scrolled.
     soft: bool,
 }
@@ -82,7 +84,7 @@ impl Movers {
                     let b = Boxes::new(cx.gfx, (r.w, r.h), &boxes)?;
                     holder.Children()?.InsertAtTop(&b.visual)?;
                     kids.InsertAtTop(&holder)?;
-                    Moving { is: m.clone(), holder, boxes: b, label: None, soft: false }
+                    Moving { is: m.clone(), holder, boxes: b, label: None, past: None, soft: false }
                 }
             };
             // When the whole control moved, its parts go along at once.
@@ -94,6 +96,18 @@ impl Movers {
             o.boxes.go(&boxes, on, cx.motion.content_in())?;
             if let Some((a, s, t)) = &m.label {
                 let a = local(*a);
+                let other = o.is.label.as_ref().is_some_and(|w| w.1 != *s);
+                let roll = (m.rolls && other && !cx.motion.reduced).then_some((a.h * 0.7).round());
+                if let Some(by) = roll {
+                    if let Some(p) = o.past.take() {
+                        o.holder.Children()?.Remove(&p.visual)?;
+                    }
+                    if let Some(l) = o.label.take() {
+                        fade(&l.visual, None, 0.0, cx.motion.content_in(), Duration::ZERO)?;
+                        glide(&l.visual, a.x, a.y - by, cx.motion.retreat())?;
+                        o.past = Some(l);
+                    }
+                }
                 let new = o.label.is_none();
                 if new {
                     o.label = Some(cx.gfx.layer()?);
@@ -105,8 +119,11 @@ impl Movers {
                 }
                 glide(&l.visual, a.x, a.y, None)?;
                 // The words do not travel; they light up where the box is going.
-                if !new && o.is.label.as_ref().is_some_and(|w| w.1 != *s) {
-                    fade(&l.visual, Some(0.0), 1.0, cx.motion.content_in(), Duration::ZERO)?;
+                if other {
+                    fade(&l.visual, Some(0.0), 1.0, if roll.is_some() { cx.motion.content_in() * 2 } else { cx.motion.content_in() }, Duration::ZERO)?;
+                }
+                if let Some(by) = roll {
+                    go(&l.visual, h!("Offset.Y"), Some(a.y + by), a.y, cx.motion.retreat(), Duration::ZERO)?;
                 }
             }
             match scrolled {

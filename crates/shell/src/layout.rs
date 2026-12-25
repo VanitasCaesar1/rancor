@@ -59,7 +59,7 @@ pub fn dock(st: &State, w: f32) -> Dock {
 }
 /// Does the pill hang below the menu bar, because it says more than fits in there?
 pub fn banner(st: &State) -> bool {
-    st.mac() && matches!(st.pill(), Pill::Toast | Pill::Volume | Pill::Code | Pill::Shot)
+    st.mac() && matches!(st.pill(), Pill::Toast | Pill::Volume | Pill::Phones | Pill::Code | Pill::Shot)
 }
 
 fn mac(st: &State, sh: &Shared, ctx: &mut Ctx) -> Vec<(Island, Rect)> {
