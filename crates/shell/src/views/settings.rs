@@ -492,9 +492,15 @@ fn rows(l: &mut List, p: Page) {
             l.section(tr("Glass"));
             l.pick(tr("Theme"), "", picks!(cfg.look.theme, look.theme; tr("Dark") => Theme::Dark, tr("Light") => Theme::Light, tr("Like Windows") => Theme::Auto));
             l.pick(
-                tr("Background"),
-                tr("Live blurs what is behind; wallpaper costs less"),
-                picks!(cfg.look.glass, look.glass; tr("Live") => Glass::Live, tr("Wallpaper") => Glass::Wallpaper, tr("Solid") => Glass::Solid),
+                tr("Material"),
+                match (cfg.look.glass, st.glass) {
+                    (Glass::Auto, Glass::Live) => tr("Liquid Glass: this computer is fast enough for it"),
+                    (Glass::Auto, _) => tr("Frosted, to go easy on this computer"),
+                    (Glass::Live, _) => tr("Everything behind it shines through, as it moves"),
+                    (Glass::Wallpaper, _) => tr("The wallpaper shines through. Light work for any computer"),
+                    _ => tr("One colour, the least work of all"),
+                },
+                picks!(cfg.look.glass, look.glass; tr("Automatic") => Glass::Auto, "Liquid Glass" => Glass::Live, tr("Frosted") => Glass::Wallpaper, tr("Solid") => Glass::Solid),
             );
             l.slide(tr("Tint"), tr("From clear to tinted; text stays readable"), (cfg.look.tint - TINT.0) / (TINT.1 - TINT.0), None, Slide::Tint);
             accent(l);
@@ -523,8 +529,11 @@ fn rows(l: &mut List, p: Page) {
             if mac {
                 l.section(tr("Dock"));
                 l.pick(tr("Icons"), tr("Clear ones are glass without colour"), picks!(cfg.bar.look, bar.look; tr("Colour") => Icons::Colour, tr("Clear glass") => Icons::Clear));
-                l.pick(tr("Size"), "", picks!(cfg.bar.dock, bar.dock; tr("Small") => Size::Small, tr("Normal") => Size::Normal, tr("Large") => Size::Large, tr("Larger") => Size::Larger));
+                l.slide(tr("Size"), "", (cfg.bar.size - ICON.0) / (ICON.1 - ICON.0), None, Slide::Dock);
                 l.toggle(tr("Magnify icons"), "", cfg.bar.magnify, |c| c.bar.magnify ^= true);
+                if cfg.bar.magnify {
+                    l.slide(tr("How much"), "", (cfg.bar.growth - GROWTH.0) / (GROWTH.1 - GROWTH.0), None, Slide::Growth);
+                }
                 l.toggle(tr("Downloads and Recycle Bin"), "", cfg.bar.places, |c| c.bar.places ^= true);
             }
             l.section(tr("Position"));

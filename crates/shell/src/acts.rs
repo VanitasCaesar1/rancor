@@ -3,7 +3,6 @@ use crate::app::{App, Tick};
 use crate::jobs;
 use crate::overlay::{grows_from, Slot};
 use crate::state::*;
-use crate::surface::{Poke, STEP};
 use crate::views::topic;
 use rancor_core::config::Island;
 use rancor_core::edit::TextBox;
@@ -31,6 +30,7 @@ impl App {
         // A menu is gone once something was chosen from it.
         if at.slot == Slot::Menu {
             self.close_menu();
+            self.shown.chosen = true;
         }
         match a {
             Act::None | Act::Slide(_) => {}
@@ -525,18 +525,15 @@ impl App {
         match front.filter(|_| !away) {
             Some(i) if w.len() == 1 => {
                 self.close(false);
-                self.poke(id, Poke::Dip);
                 wins::minimize(w[i]);
             }
             Some(_) => {
                 self.close(false);
-                self.poke(id, Poke::Hop(STEP));
                 // The one at the very back comes next, so clicking again goes through all of them.
                 wins::activate(*w.last().unwrap());
             }
             None => {
                 self.close(false);
-                self.poke(id, Poke::Hop(STEP));
                 wins::activate(first);
             }
         }
@@ -548,7 +545,6 @@ impl App {
             return self.launch(id, false);
         };
         self.close(false);
-        self.poke(&id, Poke::Hop(STEP));
         wins::activate(first);
     }
     fn launch(&mut self, id: String, admin: bool) {

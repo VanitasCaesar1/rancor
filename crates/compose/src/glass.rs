@@ -42,6 +42,10 @@ pub struct GlassStyle {
     pub shadow: CompositionNineGridBrush,
     pub shadow_reach: f32,
     pub scale: f32,
+    /// Effects are translated for the graphics card when they are made, which costs frames. So all
+    /// glass of a kind shares them: what is behind, for a palette, and what lies below in the same window.
+    behind: RefCell<Option<(Palette, CompositionBrush)>>,
+    below: RefCell<Option<CompositionBrush>>,
 }
 
 impl GlassStyle {
@@ -56,12 +60,37 @@ impl GlassStyle {
         let nine = gfx.compositor.CreateNineGridBrush()?;
         nine.SetInsets(inset)?;
         nine.SetSource(layer.brush())?;
-        Ok(GlassStyle { backdrop, shadow: nine, shadow_reach: reach, scale })
+        Ok(GlassStyle { backdrop, shadow: nine, shadow_reach: reach, scale, behind: Default::default(), below: Default::default() })
     }
-}
-
-fn tone(source: windows::Graphics::Effects::IGraphicsEffect, p: &Palette) -> Result<windows::Graphics::Effects::IGraphicsEffect> {
-    Ok(Effect::tone(source.cast()?, p.tone.low, p.tone.high, p.tone.bend))
+    fn behind(&self, c: &Compositor, p: &Palette) -> Result<CompositionBrush> {
+        if let Some((_, b)) = self.behind.borrow().as_ref().filter(|b| b.0 == *p) {
+            return Ok(b.clone());
+        }
+        let brush: CompositionBrush = match &self.backdrop {
+            Backdrop::Live => {
+                let src = CompositionEffectSourceParameter::Create(h!("behind"))?;
+                // Raw blur washes colours out; put some life back.
+                let brush = c.CreateEffectFactory(&Effect::tone(src.cast()?, if p.dark { 1.6 } else { 1.4 }, p.tone.low, p.tone.high))?.CreateBrush()?;
+                brush.SetSourceParameter(h!("behind"), &c.CreateHostBackdropBrush()?)?;
+                brush.cast()?
+            }
+            Backdrop::Wallpaper(b) => b.clone(),
+            Backdrop::Solid => c.CreateColorBrushWithColor(ui_color(p.solid))?.cast()?,
+        };
+        self.behind.replace(Some((*p, brush.clone())));
+        Ok(brush)
+    }
+    fn below(&self, c: &Compositor) -> Result<CompositionBrush> {
+        if let Some(b) = &*self.below.borrow() {
+            return Ok(b.clone());
+        }
+        let src = CompositionEffectSourceParameter::Create(h!("below"))?;
+        let b = c.CreateEffectFactory(&Effect::blur(src.cast::<IGraphicsEffectSource>()?, self.shadow_reach * 0.6))?.CreateBrush()?;
+        b.SetSourceParameter(h!("below"), &c.CreateBackdropBrush()?)?;
+        let b: CompositionBrush = b.cast()?;
+        self.below.replace(Some(b.clone()));
+        Ok(b)
+    }
 }
 
 /// A line along the edge of the glass. `inset`: how far its middle is from the edge.
@@ -144,8 +173,11 @@ pub struct Glass {
     fade_until: Cell<Option<Instant>>,
     /// Blurs what other glass of the same window shows underneath.
     frost: RefCell<Option<SpriteVisual>>,
+    on_glass: Cell<bool>,
 }
 
+/// Room around the glass for the lines outside its edge.
+const RIM: f32 = 4.0;
 const NAMES: [&HSTRING; 5] = [h!("px"), h!("py"), h!("w"), h!("h"), h!("r")];
 
 impl Glass {
@@ -186,8 +218,11 @@ impl Glass {
         body.Children()?.InsertAtTop(&content)?;
         let above = c.CreateContainerVisual()?;
 
+        // Only as large as the glass: it is a picture of its own while it fades, and one as large as
+        // the screen takes longer than a frame.
         let rim = c.CreateShapeVisual()?;
-        rim.SetSize(Vector2 { X: overlay.0, Y: overlay.1 })?;
+        rim.StartAnimation(h!("Offset"), &expr(&HSTRING::from(format!("Vector3(g.px - g.w * g.ax - {RIM}, g.py - g.h * g.ay - {RIM}, 0)")))?)?;
+        rim.StartAnimation(h!("Size"), &expr(&HSTRING::from(format!("Vector2(g.w + {}, g.h + {})", RIM * 2.0, RIM * 2.0)))?)?;
 
         let kids = root.Children()?;
         kids.InsertAtTop(&shadow)?;
@@ -213,6 +248,7 @@ impl Glass {
             coat: Cell::new(Coat::Full),
             fade_until: Cell::new(None),
             frost: RefCell::new(None),
+            on_glass: Cell::new(true),
         })
     }
 
@@ -236,13 +272,22 @@ impl Glass {
         self.frost.replace(Some(v));
         Ok(())
     }
+    /// Whether there is other glass underneath right now. That blur costs as much as all the rest.
+    pub fn on_glass(&self, on: bool, s: &GlassStyle) -> Result<()> {
+        if self.on_glass.replace(on) != on {
+            if let Some(f) = &*self.frost.borrow() {
+                f.SetIsVisible(on && matches!(s.backdrop, Backdrop::Live))?;
+            }
+        }
+        Ok(())
+    }
     /// One of the lines light draws along the edge.
     fn line(&self, l: &Line, scale: f32) -> Result<CompositionSpriteShape> {
         let c = &self.gfx.compositor;
         // Hairlines stay hairlines on a sharper screen, only the soft bands grow.
         let (w, i) = if l.width > 1.0 { (l.width * scale, l.inset * scale) } else { (l.width, l.inset) };
         let geo = c.CreateRoundedRectangleGeometry()?;
-        geo.StartAnimation(h!("Offset"), &self.expr(&HSTRING::from(format!("Vector2(g.px - g.w * g.ax + ({i}), g.py - g.h * g.ay + ({i}))")))?)?;
+        geo.StartAnimation(h!("Offset"), &self.expr(&HSTRING::from(format!("Vector2({0}, {0})", RIM + i)))?)?;
         geo.StartAnimation(h!("Size"), &self.expr(&HSTRING::from(format!("Vector2(Max(g.w - 2 * ({i}), 0), Max(g.h - 2 * ({i}), 0))")))?)?;
         geo.StartAnimation(h!("CornerRadius"), &self.expr(&HSTRING::from(format!("Vector2(Max(Min(g.r, g.h / 2) - ({i}), 0), Max(Min(g.r, g.h / 2) - ({i}), 0))")))?)?;
         let shape = c.CreateSpriteShapeWithGeometry(&geo)?;
@@ -265,32 +310,13 @@ impl Glass {
 
     pub fn style(&self, s: &GlassStyle, p: &Palette) -> Result<()> {
         let c = &self.gfx.compositor;
-        match &s.backdrop {
-            Backdrop::Live => {
-                // Raw blur washes colours out; put some life back.
-                let src = CompositionEffectSourceParameter::Create(h!("behind"))?;
-                let fx = Effect::saturation(src.cast::<IGraphicsEffectSource>()?, if p.dark { 1.6 } else { 1.4 });
-                let brush = c.CreateEffectFactory(&tone(fx, p)?)?.CreateBrush()?;
-                brush.SetSourceParameter(h!("behind"), &c.CreateHostBackdropBrush()?)?;
-                self.backdrop.SetBrush(&brush)?;
-            }
-            Backdrop::Wallpaper(b) => {
-                let src = CompositionEffectSourceParameter::Create(h!("behind"))?;
-                let brush = c.CreateEffectFactory(&tone(src.cast()?, p)?)?.CreateBrush()?;
-                brush.SetSourceParameter(h!("behind"), b)?;
-                self.backdrop.SetBrush(&brush)?;
-            }
-            Backdrop::Solid => self.backdrop.SetBrush(&c.CreateColorBrushWithColor(ui_color(p.solid))?)?,
-        }
+        self.backdrop.SetBrush(&s.behind(c, p)?)?;
         if let Some(f) = &*self.frost.borrow() {
             let live = matches!(s.backdrop, Backdrop::Live);
             if live {
-                let src = CompositionEffectSourceParameter::Create(h!("below"))?;
-                let brush = c.CreateEffectFactory(&Effect::blur(src.cast::<IGraphicsEffectSource>()?, s.shadow_reach * 0.6))?.CreateBrush()?;
-                brush.SetSourceParameter(h!("below"), &c.CreateBackdropBrush()?)?;
-                f.SetBrush(&brush)?;
+                f.SetBrush(&s.below(c)?)?;
             }
-            f.SetIsVisible(live)?;
+            f.SetIsVisible(live && self.on_glass.get())?;
         }
         // The wallpaper is drawn as if the sprite were the whole screen.
         let expr = |e: &HSTRING| self.expr(e);
@@ -298,7 +324,7 @@ impl Glass {
             self.backdrop.StopAnimation(h!("Offset"))?;
             self.backdrop.StopAnimation(h!("Size"))?;
             self.backdrop.SetOffset(Vector3::default())?;
-            self.backdrop.SetSize(self.rim.Size()?)?;
+            self.backdrop.SetSize(self.content.Parent()?.cast::<Visual>()?.Size()?)?;
         } else {
             self.backdrop.StartAnimation(h!("Offset"), &expr(h!("Vector3(g.px - g.w * g.ax, g.py - g.h * g.ay, 0)"))?)?;
             self.backdrop.StartAnimation(h!("Size"), &expr(h!("Vector2(g.w, g.h)"))?)?;
@@ -312,7 +338,9 @@ impl Glass {
 
         let lines = self.rim.Shapes()?;
         lines.Clear()?;
-        for l in edge(p) {
+        // The soft bands are light in moving glass; on a still picture the two hairlines are enough.
+        let still = !matches!(s.backdrop, Backdrop::Live);
+        for l in edge(p).into_iter().filter(|l| !still || l.width <= 1.0) {
             lines.Append(&self.line(&l, s.scale)?)?;
         }
 
@@ -324,7 +352,6 @@ impl Glass {
 
     pub fn resize_overlay(&self, w: f32, h: f32) -> Result<()> {
         let s = Vector2 { X: w, Y: h };
-        self.rim.SetSize(s)?;
         self.content.Parent()?.cast::<Visual>()?.SetSize(s)
     }
 
@@ -391,8 +418,18 @@ impl Glass {
         self.visible.set(true);
         self.fade_until.set(None);
         self.root.SetIsVisible(true)?;
-        fade(&self.root, None, 1.0, Duration::ZERO, Duration::ZERO)?;
+        self.fade_parts(None, 1.0, Duration::ZERO, Duration::ZERO)?;
         scale(&self.root, None, 1.0, None, Duration::ZERO)
+    }
+    /// Each part fades by itself. Faded together they would first be drawn into a picture of their own, in which
+    /// there is nothing behind the glass to blur: it would turn from clear to frosted when the fade ends.
+    fn fade_parts(&self, from: Option<f32>, to: f32, time: Duration, after: Duration) -> Result<()> {
+        for v in [&self.backdrop, &self.tint, &self.shadow].into_iter().chain(&*self.frost.borrow()) {
+            fade(v, from, to, time, after)?;
+        }
+        fade(&self.rim, from, to, time, after)?;
+        fade(&self.content, from, to, time, after)?;
+        fade(&self.above, from, to, time, after)
     }
     pub fn hide(&self) -> Result<()> {
         self.visible.set(false);
@@ -425,23 +462,30 @@ impl Glass {
         self.anchor.get()
     }
     /// Fade and scale in from the point nearest its owner.
-    pub fn pop_in(&self, from: (f32, f32), time: Duration) -> Result<()> {
+    /// `small` is how much of its size it starts with; 1 only fades.
+    pub fn pop_in(&self, from: (f32, f32), small: f32, time: Duration) -> Result<()> {
         self.show()?;
         if time.is_zero() {
             return Ok(());
         }
         self.root.SetCenterPoint(Vector3 { X: from.0, Y: from.1, Z: 0.0 })?;
-        fade(&self.root, Some(0.0), 1.0, time, Duration::ZERO)?;
-        zoom(&self.root, Some(0.93), 1.0, time)
+        // It can be read before it has come to rest.
+        self.fade_parts(Some(0.0), 1.0, time.mul_f32(0.65), Duration::ZERO)?;
+        let quick = 0.14 / time.as_secs_f32();
+        scale(&self.root, Some(small), 1.0, Some(Spring::new(26.0 * quick, 0.88)).filter(|_| small < 1.0), Duration::ZERO)
     }
     pub fn pop_out(&self, time: Duration) -> Result<()> {
+        self.pop_out_after(time, Duration::ZERO)
+    }
+    /// The same, a moment later.
+    pub fn pop_out_after(&self, time: Duration, after: Duration) -> Result<()> {
         if time.is_zero() || !self.visible() {
             return self.hide();
         }
         self.visible.set(false);
-        self.fade_until.set(Some(Instant::now() + time));
-        fade(&self.root, None, 0.0, time, Duration::ZERO)?;
-        zoom(&self.root, None, 0.96, time)
+        self.fade_until.set(Some(Instant::now() + after + time));
+        // It only fades. Shrinking on the way out draws the eye to what is over.
+        self.fade_parts(None, 0.0, time, after)
     }
     /// On its way out, but still to be seen.
     pub fn leaving(&self) -> bool {
@@ -488,11 +532,15 @@ pub fn fade(v: &impl Interface, from: Option<f32>, to: f32, time: Duration, dela
     if let Some(f) = from {
         a.InsertKeyFrame(0.0, f)?;
     }
-    a.InsertKeyFrameWithEasingFunction(1.0, to, &ease(&c)?)?;
+    // Evenly, with soft ends: with the curve of movements half of a short fade would be over in one frame.
+    let soft = c.CreateCubicBezierEasingFunction(Vector2 { X: 0.3, Y: 0.1 }, Vector2 { X: 0.4, Y: 1.0 })?;
+    a.InsertKeyFrameWithEasingFunction(1.0, to, &soft)?;
     a.SetDuration(span(time))?;
     if !delay.is_zero() {
         a.SetDelayTime(span(delay))?;
-        a.SetDelayBehavior(AnimationDelayBehavior::SetInitialValueBeforeDelay)?;
+        if from.is_some() {
+            a.SetDelayBehavior(AnimationDelayBehavior::SetInitialValueBeforeDelay)?;
+        }
     }
     v.StartAnimation(h!("Opacity"), &a)
 }

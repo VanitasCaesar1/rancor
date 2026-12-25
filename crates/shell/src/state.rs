@@ -209,6 +209,9 @@ pub enum Slide {
     App(String),
     Seek,
     Tint,
+    /// How large the icons in the dock are, and how much they grow under the pointer.
+    Dock,
+    Growth,
     /// How fast the pointer is, and how fast a held key repeats.
     Pointer,
     Repeat,
@@ -470,6 +473,8 @@ pub struct State {
     pub sound: os::audio::Sound,
     pub net: os::net::Net,
     pub battery: Option<os::power::Battery>,
+    /// What the glass is made of just now, never `Auto`.
+    pub glass: rancor_core::config::Glass,
     pub screens: Vec<os::power::Screen>,
     pub mode: Option<os::power::Mode>,
     pub plans: Vec<os::power::Plan>,
@@ -571,6 +576,7 @@ impl State {
             sound: Default::default(),
             net: Default::default(),
             battery: None,
+            glass: rancor_core::config::Glass::Live,
             screens: vec![],
             mode: None,
             plans: vec![],

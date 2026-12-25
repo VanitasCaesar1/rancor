@@ -10,6 +10,7 @@ use crate::views::topic;
 use crate::win::{self, Button, Ev};
 use rancor_core::color::TINT;
 use rancor_core::config::Island;
+use rancor_core::config::{GROWTH, ICON};
 use rancor_core::edit::{Move, TextBox};
 use rancor_core::i18n::tr;
 use rancor_core::layout::{drop_index, move_item};
@@ -570,6 +571,8 @@ impl App {
                 }
             }
             Slide::Tint => self.set(|c| c.look.tint = TINT.0 + (TINT.1 - TINT.0) * v),
+            Slide::Dock => self.set(|c| c.bar.size = (ICON.0 + (ICON.1 - ICON.0) * v).round()),
+            Slide::Growth => self.set(|c| c.bar.growth = GROWTH.0 + (GROWTH.1 - GROWTH.0) * v),
             Slide::Pointer => self.st.sys.input.speed = 1 + (v * 19.0).round() as u32,
             Slide::Repeat => self.st.sys.input.repeat = (v * 31.0).round() as u32,
         }
@@ -583,6 +586,10 @@ impl App {
     }
     fn slide_end(&mut self, s: &Slide) {
         self.st.sliding = None;
+        if matches!(s, Slide::Dock | Slide::Growth) {
+            // Pictures as sharp as the new size needs.
+            self.after(Tick::Restyle, 0);
+        }
         // A song is moved once, when the finger lifts.
         if let (Slide::Seek, Some(t)) = (s, &self.st.track) {
             let _ = self.to.media.send(rancor_platform::media::Cmd::Seek(t.position));

@@ -11,6 +11,7 @@ pub enum Value {
     F32(f32),
     U32(u32),
     Bool(bool),
+    Many(Vec<f32>),
 }
 
 #[implement(IGraphicsEffect, IGraphicsEffectSource, IGraphicsEffectD2D1Interop)]
@@ -21,19 +22,22 @@ pub struct Effect {
 }
 
 impl Effect {
-    pub fn saturation(source: IGraphicsEffectSource, amount: f32) -> IGraphicsEffect {
-        Effect { id: CLSID_D2D1Saturation, values: vec![Value::F32(amount)], source }.into()
-    }
-    /// `low + (high - low) * value ^ bend` for every colour; what is transparent stays so.
-    pub fn tone(source: IGraphicsEffectSource, low: f32, high: f32, bend: f32) -> IGraphicsEffect {
-        let one = |a: f32, e: f32, o: f32| [Value::F32(a), Value::F32(e), Value::F32(o), Value::Bool(false)];
-        let mut values = vec![];
-        for _ in 0..3 {
-            values.extend(one(high - low, bend, low));
+    /// More or less colour, and then `low + (high - low) * value`. In one step: on a large piece of glass every
+    /// further one costs a good part of a frame.
+    pub fn tone(source: IGraphicsEffectSource, colour: f32, low: f32, high: f32) -> IGraphicsEffect {
+        /// D2D1_COLORMATRIX_ALPHA_MODE_STRAIGHT
+        const STRAIGHT: u32 = 2;
+        // How much of the brightness each colour makes up.
+        const PART: [f32; 3] = [0.213, 0.715, 0.072];
+        let k = high - low;
+        let mut m = vec![];
+        for (from, part) in PART.into_iter().enumerate() {
+            m.extend((0..3).map(|to| k * (part * (1.0 - colour) + if from == to { colour } else { 0.0 })));
+            m.push(0.0);
         }
-        values.extend(one(1.0, 1.0, 0.0));
-        values.push(Value::Bool(true));
-        Effect { id: CLSID_D2D1GammaTransfer, values, source }.into()
+        m.extend([0.0, 0.0, 0.0, 1.0, low, low, low, 0.0]);
+        // What is behind is never transparent, so there is no need to take the opacity out and put it back.
+        Effect { id: CLSID_D2D1ColorMatrix, values: vec![Value::Many(m), Value::U32(STRAIGHT), Value::Bool(true)], source }.into()
     }
     pub fn blur(source: IGraphicsEffectSource, sigma: f32) -> IGraphicsEffect {
         // Deviation, optimisation (balanced), border (hard: no transparent edge creeping in).
@@ -65,6 +69,7 @@ impl IGraphicsEffectD2D1Interop_Impl for Effect_Impl {
             Some(Value::F32(v)) => PropertyValue::CreateSingle(*v)?.cast(),
             Some(Value::U32(v)) => PropertyValue::CreateUInt32(*v)?.cast(),
             Some(Value::Bool(v)) => PropertyValue::CreateBoolean(*v)?.cast(),
+            Some(Value::Many(v)) => PropertyValue::CreateSingleArray(v)?.cast(),
             None => Err(E_INVALIDARG.into()),
         }
     }

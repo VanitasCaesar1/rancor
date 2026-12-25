@@ -35,6 +35,8 @@ use windows::Win32::UI::WindowsAndMessaging::*;
 /// Things that happen at a time.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Tick {
+    /// What was opened gets the keyboard. Windows takes several frames for that, so it is shown first.
+    Keyboard,
     Minute,
     Second,
     Stats,
@@ -200,6 +202,8 @@ pub struct App {
     said: (String, Instant),
     /// How many times in a row the screens could not be set up.
     failed: u32,
+    /// The graphics are not made for a lot of blurring.
+    modest: bool,
     pub tray_click: Option<(usize, Instant)>,
     /// Apps being started, how many windows each had before, and how many hops are left.
     starting: Vec<(String, usize, u32)>,
@@ -295,6 +299,7 @@ impl App {
             used: (String::new(), util::now()),
             said: (String::new(), Instant::now()),
             failed: 0,
+            modest: false,
             tray_click: None,
             starting: vec![],
             switch_all: vec![],
@@ -421,6 +426,7 @@ impl App {
         for s in &mut self.screens {
             failed |= s.refresh(&self.st, self.motion, &self.shown, dirty).is_err();
         }
+        self.shown.chosen = false;
         // The graphics device can be taken away at any time: a driver update, a crash, sleep.
         if failed && self.gfx.recover() {
             self.restyle();
@@ -677,8 +683,18 @@ impl App {
             Tick::Clean if self.st.update.busy() => {}
             Tick::Clean => crate::update::clean(),
             Tick::Save => self.save(),
-            Tick::Restyle => self.restyle(),
+            Tick::Restyle => {
+                self.sharpen();
+                self.reserve();
+                self.restyle()
+            }
             Tick::Display => self.rebuild(),
+            Tick::Keyboard => {
+                let on = self.shown.menu.as_ref().or(self.shown.panel.as_ref().filter(|_| !self.soft)).map(|p| p.monitor);
+                if let Some(h) = on.and_then(|m| self.screen(m)).map(|s| s.input) {
+                    win::focus(h);
+                }
+            }
             Tick::Trim => {
                 if self.shown.panel.is_none() {
                     self.thin_out();
@@ -1164,22 +1180,23 @@ impl App {
             },
             reduced: !sys.animations,
         };
+        self.st.glass = cfg.look.glass.settled(self.modest || self.st.battery.is_some_and(|b| b.saver));
         self.st.pal = Palette::new(dark, accent, cfg.look.tint);
     }
     /// Without transparency in Windows there is nothing to blur.
     fn solid(&self) -> bool {
-        !self.st.look.transparency || self.st.cfg.look.glass == Glass::Solid
+        !self.st.look.transparency || self.st.glass == Glass::Solid
     }
     pub fn restyle(&mut self) {
         let solid = self.solid();
         for s in &mut self.screens {
-            let wall = self.walls.get(&s.m.id).filter(|_| self.st.cfg.look.glass == Glass::Wallpaper);
+            let wall = self.walls.get(&s.m.id).filter(|_| self.st.glass == Glass::Wallpaper);
             let _ = s.restyle(&self.st, self.motion, solid, wall);
         }
         self.dirty = topic::ALL;
     }
     pub fn wallpaper(&self) {
-        let v = if self.st.cfg.look.glass == Glass::Wallpaper { self.screens.iter().map(|s| (s.m.id, s.m.x, s.m.y, s.m.w, s.m.h)).collect() } else { vec![] };
+        let v = if self.st.glass == Glass::Wallpaper { self.screens.iter().map(|s| (s.m.id, s.m.x, s.m.y, s.m.w, s.m.h)).collect() } else { vec![] };
         let main = self.screens.first().map_or((0, 0), |s| (s.m.x + s.m.w / 2, s.m.y + s.m.h / 2));
         jobs::wallpaper(&self.link, main, v);
     }
@@ -1193,6 +1210,8 @@ impl App {
         }
     }
     fn build(&mut self) -> Result<()> {
+        self.modest = rancor_platform::system::modest();
+        self.look();
         self.screens.clear();
         for m in self.monitors() {
             self.screens.push(Overlay::new(&self.gfx, &self.st, &m)?);
@@ -1201,16 +1220,20 @@ impl App {
             crate::drop::accept(s.input);
         }
         self.st.monitor = self.screens.first().map_or(0, |s| s.m.id);
+        self.sharpen();
+        self.restyle();
+        self.reserve();
+        Ok(())
+    }
+    /// Pictures of apps as large as they get, and no larger.
+    fn sharpen(&mut self) {
         let px = if self.screens.iter().any(|s| s.scale > 1.55) { 96 } else { 64 };
         // As large as they get under the pointer.
-        let most = self.screens.iter().map(|s| s.scale).fold(1.0, f32::max) * 50.0 * self.st.cfg.bar.dock.factor() * crate::layout::Dock::GROWTH;
+        let most = self.screens.iter().map(|s| s.scale).fold(1.0, f32::max) * self.st.cfg.bar.size * if self.st.cfg.bar.magnify { self.st.cfg.bar.growth } else { 1.0 };
         let tile = ((most / 16.0).ceil() as i32 * 16).clamp(64, 224);
         if crate::icons::SIZE.swap(px, Relaxed) != px || crate::icons::TILE_SIZE.swap(tile, Relaxed) != tile {
             self.st.icons.borrow_mut().retain(|k, _| k.starts_with("tray:"));
         }
-        self.restyle();
-        self.reserve();
-        Ok(())
     }
     /// Screens came, went or changed size.
     fn rebuild(&mut self) {
@@ -1480,6 +1503,12 @@ impl App {
         if b != self.st.battery {
             self.st.battery = b;
             self.dirty |= topic::POWER;
+            let was = self.st.glass;
+            self.look();
+            if was != self.st.glass {
+                self.wallpaper();
+                self.after(Tick::Restyle, 25);
+            }
         }
     }
     /// Give the time since the last look to the app that was in front, unless nobody was there.
@@ -1563,7 +1592,7 @@ impl App {
                     if !self.screens.iter().any(|s| s.input == front) {
                         self.before = front;
                     }
-                    win::focus(h);
+                    self.later(Tick::Keyboard, 1);
                 }
             }
         }
@@ -1702,7 +1731,7 @@ impl App {
             if let Some(h) = self.screen(monitor).map(|s| s.input) {
                 if wins::foreground() != h {
                     self.before = wins::foreground();
-                    win::focus(h);
+                    self.later(Tick::Keyboard, 1);
                 }
             }
         }
@@ -1956,7 +1985,7 @@ impl App {
             }
             self.after(Tick::Restyle, 25);
         }
-        let place = |c: &Config| (c.general.size, c.bar.edge, c.bar.all_screens, c.bar.style, c.bar.dock);
+        let place = |c: &Config| (c.general.size, c.bar.edge, c.bar.all_screens, c.bar.style);
         if place(&was) != place(&now) {
             if was.bar.style != now.bar.style {
                 self.windows();
@@ -2012,7 +2041,7 @@ impl App {
         if was.bar.places != now.bar.places {
             self.after(Tick::Minute, 0);
         }
-        if was.bar.icons != now.bar.icons || was.bar.magnify != now.bar.magnify {
+        if was.bar.icons != now.bar.icons || was.bar.magnify != now.bar.magnify || was.bar.growth != now.bar.growth {
             self.after(Tick::Restyle, 0);
         }
         self.dirty = topic::ALL;

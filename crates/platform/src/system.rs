@@ -219,6 +219,30 @@ fn set_scale(id: &str, to: u32) -> bool {
     let set = SetScale { header: p.head(-4, size_of::<SetScale>()), to: i as i32 + s.least };
     unsafe { DisplayConfigSetDeviceInfo(&set.header) == 0 }
 }
+/// Would glass that blurs everything behind it, at every frame, be too much to ask of this computer?
+/// Graphics that share the memory of the processor manage a normal screen, but not one with many or fast pixels.
+pub fn modest() -> bool {
+    use windows::Win32::Graphics::Dxgi::*;
+    use windows::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};
+    const GB: u64 = 1 << 30;
+    let mut m = MEMORYSTATUSEX { dwLength: size_of::<MEMORYSTATUSEX>() as u32, ..Default::default() };
+    if unsafe { GlobalMemoryStatusEx(&mut m) }.is_ok() && m.ullTotalPhys < 7 * GB {
+        return true;
+    }
+    let Ok(all) = (unsafe { CreateDXGIFactory1::<IDXGIFactory1>() }) else { return false };
+    (0..).map_while(|i| unsafe { all.EnumAdapters1(i) }.ok()).any(|a| {
+        // Only the one the screen is connected to counts: that is where the desktop is put together.
+        let own = unsafe { a.GetDesc1() }.map_or(0, |d| d.DedicatedVideoMemory as u64);
+        let pixels = |o: IDXGIOutput| {
+            let d = unsafe { o.GetDesc() }.ok()?;
+            let m = current(&String::from_utf16_lossy(&d.DeviceName).trim_end_matches('\0'))?;
+            Some(m.dmPelsWidth as u64 * m.dmPelsHeight as u64 * m.dmDisplayFrequency as u64)
+        };
+        let most: u64 = (0..).map_while(|i| unsafe { a.EnumOutputs(i) }.ok()).filter_map(pixels).sum();
+        // 1920 by 1080 at 100 times a second.
+        own < GB && most > 1920 * 1080 * 100
+    })
+}
 fn current(id: &str) -> Option<DEVMODEW> {
     let mut m = DEVMODEW { dmSize: size_of::<DEVMODEW>() as u16, ..Default::default() };
     unsafe { EnumDisplaySettingsW(&HSTRING::from(id), ENUM_CURRENT_SETTINGS, &mut m) }.as_bool().then_some(m)

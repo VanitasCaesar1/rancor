@@ -178,7 +178,7 @@ impl<A: Clone> Menu<A> {
             }
         })?;
         glass.content.Children()?.InsertAtTop(&layer.visual)?;
-        glass.pop_in(((if right { r.right() } else { r.x }) * k, (if y < at.1 { r.bottom() } else { r.y }) * k), e.motion.popover())?;
+        glass.pop_in(((if right { r.right() } else { r.x }) * k, (if y < at.1 { r.bottom() } else { r.y }) * k), 1.0, e.motion.popover().mul_f32(0.6))?;
         let rows = rows.into_iter().map(|(y, high)| rect(r.x + PAD, r.y + y, w - 2.0 * PAD, high)).collect();
         Ok(Menu { glass, _layer: layer, lead, r, rows, entries, at: None, fresh: true })
     }

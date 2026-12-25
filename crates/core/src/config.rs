@@ -48,7 +48,21 @@ choice!(
     /// Where an AI account is shown.
     Seat { Bar, Panel, Hidden }
 );
-choice!(Glass { Live, Wallpaper, Solid });
+choice!(
+    /// What the glass is made of: everything behind it, blurred as it moves; a blurred picture of the
+    /// wallpaper, which costs next to nothing; or one colour. `Auto` goes by what the computer can do.
+    Glass { Auto, Live, Wallpaper, Solid }
+);
+impl Glass {
+    /// `modest`: the graphics are not made for blurring all the time, or the battery is to last.
+    pub fn settled(self, modest: bool) -> Glass {
+        match self {
+            Glass::Auto if modest => Glass::Wallpaper,
+            Glass::Auto => Glass::Live,
+            g => g,
+        }
+    }
+}
 choice!(Theme { Dark, Light, Auto });
 choice!(MotionStyle { Springy, Calm });
 choice!(MotionSpeed { Normal, Relaxed, Snappy });
@@ -183,6 +197,10 @@ pub struct Look {
     pub album_colour: bool,
 }
 
+/// How large the icons in the dock can be, and how much the one under the pointer can grow.
+pub const ICON: (f32, f32) = (28.0, 96.0);
+pub const GROWTH: (f32, f32) = (1.1, 2.0);
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Bar {
@@ -201,7 +219,9 @@ pub struct Bar {
     pub icons: BTreeMap<String, String>,
     pub start_pins: Option<Vec<String>>,
     /// How large the icons in the dock are, and what they look like.
-    pub dock: Size,
+    pub size: f32,
+    /// How much larger the one under the pointer gets.
+    pub growth: f32,
     pub look: Icons,
     /// Downloads and the recycle bin at the end of the dock.
     pub places: bool,
@@ -309,7 +329,7 @@ impl Default for Look {
     fn default() -> Self {
         Self {
             theme: Theme::Auto,
-            glass: Glass::Live,
+            glass: Glass::Auto,
             tint: 0.42,
             accent: String::new(),
             font: String::new(),
@@ -336,7 +356,8 @@ impl Default for Bar {
             hidden_apps: vec![],
             icons: BTreeMap::new(),
             start_pins: None,
-            dock: Size::Normal,
+            size: 50.0,
+            growth: 1.3,
             look: Icons::Colour,
             places: true,
         }
@@ -423,6 +444,9 @@ impl Config {
         c
     }
     pub fn repair(&mut self) {
+        let within = |v: f32, r: (f32, f32), or: f32| if v.is_finite() { v.clamp(r.0, r.1) } else { or };
+        self.bar.size = within(self.bar.size, ICON, 50.0);
+        self.bar.growth = within(self.bar.growth, GROWTH, 1.3);
         let mut seen = std::collections::HashSet::new();
         self.bar.order.retain(|i| *i != Island::Menu && seen.insert(*i));
         for (must, at) in [(Island::Pill, self.bar.order.len() / 2), (Island::Status, 0), (Island::Apps, usize::MAX)] {

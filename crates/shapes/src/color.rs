@@ -123,7 +123,6 @@ pub const TINT: (f32, f32) = (0.10, 0.95);
 pub struct Tone {
     pub low: f32,
     pub high: f32,
-    pub bend: f32,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -151,7 +150,7 @@ pub struct Palette {
     /// The dark line just outside the rim, which sets the glass off from what is behind.
     pub edge: Color,
     /// What is behind the glass is first brought into a range on which text can be read:
-    /// `low + (high - low) * value ^ bend`.
+    /// `low + (high - low) * value`.
     pub tone: Tone,
     pub good: Color,
     pub warn: Color,
@@ -187,7 +186,7 @@ impl Palette {
                 solid: Color::from_hsl(h, 0.10, 0.09),
                 rim: Color::WHITE.alpha(0.46),
                 edge: Color::BLACK.alpha(0.42),
-                tone: Tone { low: 0.0, high, bend: if high < 1.0 { 0.8 } else { 1.0 } },
+                tone: Tone { low: 0.0, high },
                 good: rgb(0x4ade80),
                 warn: rgb(0xfbbf24),
                 bad: rgb(0xf87171),
@@ -218,7 +217,7 @@ impl Palette {
                 solid: Color::from_hsl(h, 0.16, 0.95),
                 rim: Color::WHITE.alpha(0.95),
                 edge: Color::BLACK.alpha(0.13),
-                tone: Tone { low, high: 1.0, bend: 1.0 },
+                tone: Tone { low, high: 1.0 },
                 good: rgb(0x16a34a),
                 warn: rgb(0xb45309),
                 bad: rgb(0xdc2626),

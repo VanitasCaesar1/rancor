@@ -355,7 +355,7 @@ fn look_up(e: &mut Env) {
         },
         reduced: !sys.animations,
     };
-    e.clear = sys.transparency && cfg.look.glass != rancor_core::config::Glass::Solid;
+    e.clear = sys.transparency && cfg.look.glass.settled(rancor_platform::system::modest()) == rancor_core::config::Glass::Live;
     e.h24 = sys.h24;
     e.gfx.shared.set_family(&cfg.look.font);
 }

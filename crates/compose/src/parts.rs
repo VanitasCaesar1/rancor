@@ -112,6 +112,18 @@ impl Frame {
             _ => Ok(()),
         }
     }
+    /// Off and on again, if it can be seen. Returns how long that takes.
+    pub fn blink(&self) -> Result<Duration> {
+        if self.at.get().is_none() {
+            return Ok(Duration::ZERO);
+        }
+        let c = self.visual.Compositor()?;
+        let (a, hold, time) = (c.CreateScalarKeyFrameAnimation()?, c.CreateStepEasingFunction()?, Duration::from_millis(110));
+        [(0.0, 0.0), (0.5, 0.0), (0.51, 1.0), (1.0, 1.0)].iter().try_for_each(|(t, o)| a.InsertKeyFrameWithEasingFunction(*t, *o, &hold))?;
+        a.SetDuration(span(time))?;
+        self.visual.StartAnimation(h!("Opacity"), &a)?;
+        Ok(time)
+    }
     pub fn hide(&self, time: Duration) -> Result<()> {
         if self.at.take().is_some() {
             fade(&self.visual, None, 0.0, time, Duration::ZERO)?;
@@ -383,7 +395,7 @@ pub fn behind(gfx: &Gfx, tint: Color, clear: bool) -> Result<ContainerVisual> {
     };
     if clear {
         let src = CompositionEffectSourceParameter::Create(h!("behind"))?;
-        let brush = c.CreateEffectFactory(&Effect::saturation(src.cast::<IGraphicsEffectSource>()?, 1.5))?.CreateBrush()?;
+        let brush = c.CreateEffectFactory(&Effect::tone(src.cast::<IGraphicsEffectSource>()?, 1.5, 0.0, 1.0))?.CreateBrush()?;
         brush.SetSourceParameter(h!("behind"), &c.CreateHostBackdropBrush()?)?;
         full()?.SetBrush(&brush)?;
     }

@@ -27,19 +27,20 @@ pub struct Dock {
     pub slot: f32,
     pub w: f32,
     pub h: f32,
+    /// How large an icon gets right under the pointer.
+    pub growth: f32,
 }
 impl Dock {
-    /// How far from the pointer icons still grow, and how much under it.
+    /// How far from the pointer icons still grow.
     pub fn reach(&self) -> f32 {
         self.slot * 2.4
     }
-    pub const GROWTH: f32 = 1.55;
     /// What it gets wider by at both ends while the pointer is at `x` of it: as far as the icons there are pushed aside.
     pub fn spread(&self, x: f32) -> (f32, f32) {
         let r = self.reach();
         let end = |far: f32| {
             let n = (1.0 - far.max(0.0) / r).max(0.0);
-            (r * (Self::GROWTH - 1.0) * (0.5 - n * n * n * (1.0 - n / 2.0))).round()
+            (r * (self.growth - 1.0) * (0.5 - n * n * n * (1.0 - n / 2.0))).round()
         };
         (end(x - DOCK_PAD), end(self.w - DOCK_PAD - x))
     }
@@ -52,10 +53,10 @@ pub fn dock(st: &State, w: f32) -> Dock {
     let n = (st.tasks.len() + 1 + 2 * places) as f32;
     let rest = 2.0 * DOCK_PAD + lines as f32 * DOCK_SEP;
     const SPACE: f32 = 1.13;
-    let largest = (50.0 * st.cfg.bar.dock.factor()).round() * SPACE;
+    let largest = st.cfg.bar.size.round() * SPACE;
     let slot = largest.min((w - 60.0 - rest) / n).max(8.0);
     let icon = (slot / SPACE).round();
-    Dock { icon, slot, w: (rest + n * slot).ceil(), h: icon + 20.0 }
+    Dock { icon, slot, w: (rest + n * slot).ceil(), h: icon + 20.0, growth: st.cfg.bar.growth }
 }
 /// Does the pill hang below the menu bar, because it says more than fits in there?
 pub fn banner(st: &State) -> bool {
@@ -171,7 +172,7 @@ pub fn at(st: &State, ctx: Ctx, x: f32, y: f32, s: (f32, f32)) -> Rect {
     if st.mac() {
         if y > ctx.h - DOCK_GAP - dock(st, ctx.w).h {
             let d = dock(st, ctx.w);
-            return above(st, ctx, rect(x, ctx.h - 1.0, 0.0, 0.0), s, if st.cfg.bar.magnify { d.icon * (Dock::GROWTH - 1.0) } else { 8.0 });
+            return above(st, ctx, rect(x, ctx.h - 1.0, 0.0, 0.0), s, if st.cfg.bar.magnify { d.icon * (d.growth - 1.0) } else { 8.0 });
         }
         // Menus hang from their titles.
         let y = if y <= MENU_H { MENU_H + 3.0 } else { y };
@@ -286,11 +287,11 @@ mod tests {
         let (ctx, mut st) = screen(1536.0, 864.0);
         st.tasks = (0..12).map(|i| rancor_core::tasks::Task { id: format!("{i}"), windows: vec![], pinned: false }).collect();
         let d = dock(&st, ctx.w);
-        let full = (d.reach() * (Dock::GROWTH - 1.0) / 2.0).round();
+        let full = (d.reach() * (d.growth - 1.0) / 2.0).round();
         assert_eq!(d.spread(d.w / 2.0), (full, full));
         assert_eq!(d.spread(DOCK_PAD), (0.0, full));
         // The first icon grows by as much to its left as the glass does.
-        let (left, grown) = (d.spread(DOCK_PAD + d.slot / 2.0).0, d.icon * (Dock::GROWTH - 1.0) / 2.0);
+        let (left, grown) = (d.spread(DOCK_PAD + d.slot / 2.0).0, d.icon * (d.growth - 1.0) / 2.0);
         assert!((left - grown).abs() < 3.0, "{left} for {grown}");
     }
     #[test]

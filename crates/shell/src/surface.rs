@@ -11,7 +11,7 @@ use rancor_core::color::Color;
 use rancor_core::config::{Edge, Island};
 use rancor_core::{rect, Rect};
 use rancor_motion::{Motion, Spring};
-use std::cell::Cell;
+use std::cell::{Cell, OnceCell};
 use std::collections::{BTreeMap, HashMap};
 use std::rc::Rc;
 use std::time::{Duration, Instant};
@@ -30,8 +30,6 @@ pub struct Cx<'a> {
 }
 
 const TILE: f32 = 480.0;
-/// How much an icon grows right under the pointer.
-const GROWTH: f32 = 1.4;
 
 pub fn px(r: Rect, k: f32) -> Rect {
     let (x, y) = ((r.x * k).round(), (r.y * k).round());
@@ -337,6 +335,7 @@ struct Live {
     sprite: Sprite,
     pic: Option<(ContainerVisual, Layer)>,
     dot: Option<Frame>,
+    shade: OnceCell<SpriteVisual>,
 }
 
 /// What can happen to a picture.
@@ -346,11 +345,9 @@ pub enum Poke {
     Up,
     /// So many units high.
     Hop(f32),
-    Dip,
 }
-/// How far a hop goes when something opens, and when it only comes to the front.
+/// How far a hop goes when something opens, or calls for attention.
 pub const LEAP: f32 = 15.0;
-pub const STEP: f32 = 6.0;
 
 /// One content of the glass. When the content becomes something else, a new page fades in.
 pub struct Page {
@@ -371,6 +368,8 @@ pub struct Page {
     /// On their way out: from where to take them, and when.
     gone: Vec<(ContainerVisual, Visual, Instant)>,
     turned: bool,
+    /// The highlight is where the pointer is, without gliding there.
+    quick: bool,
     /// Follows the pointer, so it is not told where to be.
     pub held: Option<String>,
     pub out: Out,
@@ -401,6 +400,7 @@ impl Page {
             sprites: HashMap::new(),
             gone: vec![],
             turned: false,
+            quick: false,
             held: None,
             out: Out::default(),
         })
@@ -432,6 +432,7 @@ impl Page {
             out = ui.out;
         })?;
         self.out = out;
+        self.quick = matches!(w, What::Menu(_));
         self.movers.sync(cx, &self.root, &self.out.movers, (0.0, at.h), None)?;
         self.parts(cx)?;
         self.sprites(cx)?;
@@ -585,7 +586,7 @@ impl Page {
             let r = px(s.r, k);
             let was = old.remove(&s.key);
             let fresh = was.is_none();
-            let mut live = was.unwrap_or(Live { sprite: s.clone(), pic: None, dot: None });
+            let mut live = was.unwrap_or(Live { sprite: s.clone(), pic: None, dot: None, shade: OnceCell::new() });
             let q = r.h / 2.0;
             match &s.draw {
                 Drawn::Dot(col) => {
@@ -599,7 +600,8 @@ impl Page {
                         d.color(cx.gfx, *col)?;
                     }
                     if cx.st.mac() && (fresh || live.sprite.r != s.r) && cx.st.cfg.bar.magnify && !cx.motion.reduced {
-                        cx.lens.attach_beside(&d.visual.cast()?, r.cx(), crate::layout::dock(cx.st, cx.ctx.w).reach() * k, crate::layout::Dock::GROWTH)?;
+                        let dock = crate::layout::dock(cx.st, cx.ctx.w);
+                        cx.lens.attach_beside(&d.visual.cast()?, r.cx(), dock.reach() * k, dock.growth)?;
                     }
                     d.go(r, q, cx.motion.follow(), cx.motion.content_in())?;
                 }
@@ -631,9 +633,10 @@ impl Page {
                     if fresh && s.magnify {
                         holder.SetCenterPoint(Vector3 { X: r.w / 2.0, Y: self.ground(cx, r.h), Z: 0.0 })?;
                         if cx.st.cfg.bar.magnify && !cx.motion.reduced && cx.st.mac() {
-                            cx.lens.attach_dock(&holder.cast()?, crate::layout::dock(cx.st, cx.ctx.w).reach() * k, crate::layout::Dock::GROWTH)?;
+                            let dock = crate::layout::dock(cx.st, cx.ctx.w);
+                            cx.lens.attach_dock(&holder.cast()?, dock.reach() * k, dock.growth)?;
                         } else if cx.st.cfg.bar.magnify && !cx.motion.reduced {
-                            cx.lens.attach(&holder.cast()?, 92.0 * k, GROWTH)?;
+                            cx.lens.attach(&holder.cast()?, 92.0 * k, 1.0 + (cx.st.cfg.bar.growth - 1.0) * 0.75)?;
                         }
                     }
                     if self.held.as_deref() != Some(&s.key) {
@@ -641,7 +644,7 @@ impl Page {
                     }
                     if fresh && !first {
                         fade(holder, Some(0.0), 1.0, cx.motion.content_in(), Duration::ZERO)?;
-                        scale(&l.visual, Some(0.35), 1.0, cx.motion.bounce(), Duration::ZERO)?;
+                        scale(&l.visual, Some(0.6), 1.0, cx.motion.retreat(), Duration::ZERO)?;
                     }
                 }
             }
@@ -652,7 +655,7 @@ impl Page {
         for (_, l) in old {
             let v: Visual = match (&l.pic, &l.dot) {
                 (Some((holder, l)), _) => {
-                    zoom(&l.visual, None, 0.4, out)?;
+                    zoom(&l.visual, None, 0.6, out)?;
                     holder.cast()?
                 }
                 (_, Some(d)) => d.visual.cast()?,
@@ -682,29 +685,31 @@ impl Page {
     }
     /// Let a picture feel what happened to it.
     pub fn poke(&self, cx: &Cx, key: &str, p: Poke) -> Result<()> {
-        let Some((_, l)) = self.sprites.get(key).and_then(|l| l.pic.as_ref()) else { return Ok(()) };
+        let Some((live, (_, l))) = self.sprites.get(key).and_then(|l| Some((l, l.pic.as_ref()?))) else { return Ok(()) };
         let up = if cx.st.edge(Island::Apps) == Edge::Bottom { cx.scale } else { -cx.scale };
-        let v: Visual = l.visual.cast()?;
         match p {
-            _ if cx.motion.reduced => Ok(()),
-            Poke::Down => scale(&v, None, 0.8, cx.motion.feedback(), Duration::ZERO),
-            Poke::Up => scale(&v, None, 1.0, cx.motion.bounce(), Duration::ZERO),
-            Poke::Hop(_) if cx.motion.hop().is_zero() => scale(&v, None, 1.0, cx.motion.bounce(), Duration::ZERO),
-            // A smaller hop takes less time.
-            Poke::Hop(high) => play::hop(&v, high * up, cx.motion.hop().mul_f32((high / LEAP).sqrt().min(1.0))),
-            Poke::Dip => play::dip(&v, 7.0 * up, cx.motion.bounce()),
+            // It only gets darker: what is pressed in the middle of others should not move.
+            Poke::Down => {
+                if live.shade.get().is_none() {
+                    let _ = live.shade.set(play::shade(l)?);
+                }
+                fade(live.shade.get().unwrap(), None, 0.42, Duration::from_millis(40), Duration::ZERO)
+            }
+            Poke::Up => live.shade.get().map_or(Ok(()), |s| fade(s, None, 0.0, Duration::from_millis(180), Duration::ZERO)),
+            Poke::Hop(_) if cx.motion.reduced => Ok(()),
+            Poke::Hop(high) => play::hop(&l.visual.cast()?, high * up, cx.motion.hop()),
         }
     }
     /// The pictures come out one after another, starting at the pointer. `x` is where that is on the page.
     pub fn emerge(&self, cx: &Cx, x: f32, after: Duration) -> Result<()> {
-        let down = if cx.st.edge(Island::Apps) == Edge::Bottom { 30.0 } else { -30.0 } * cx.scale;
+        let down = if cx.st.edge(Island::Apps) == Edge::Bottom { 18.0 } else { -18.0 } * cx.scale;
         for l in self.sprites.values().filter(|l| l.sprite.magnify) {
             let Some((_, p)) = &l.pic else { continue };
             let far = (l.sprite.r.cx() - x).abs();
             let after = after + cx.motion.wave(far * 2.2);
             let on = cx.motion.emerge((1.0 - far / 400.0).max(0.0));
             go(&p.visual, h!("Offset.Y"), on.map(|_| down), 0.0, on, after)?;
-            scale(&p.visual, on.map(|_| 0.3), 1.0, on, after)?;
+            scale(&p.visual, on.map(|_| 0.7), 1.0, on, after)?;
         }
         Ok(())
     }
@@ -809,10 +814,14 @@ impl Page {
         })
     }
 
+    /// The highlight goes off and on again. Returns how long that takes.
+    pub fn blink(&self) -> Result<Duration> {
+        self.hover.as_ref().map_or(Ok(Duration::ZERO), |f| f.blink())
+    }
     pub fn hover(&mut self, cx: &Cx, p: Option<Place>) -> Result<()> {
         let k = cx.scale;
         let glow = p.and_then(|p| self.spot(p).and_then(|s| Some((p, s.r, s.glow?))));
-        let (time, spring) = (cx.motion.content_in().mul_f32(0.6), cx.motion.feedback());
+        let (time, spring) = if self.quick { (Duration::ZERO, None) } else { (cx.motion.content_in().mul_f32(0.6), cx.motion.feedback()) };
         // Within a list the highlight slides, across the page it does not.
         let near = |f: &Frame, r: Rect| {
             spring.filter(|_| {

@@ -1,7 +1,7 @@
 //! What makes the bar feel alive: coming out from under the pointer, icons that give way and hop,
 //! light spreading from a click. All of it runs in the compositor. Sizes are physical pixels.
-use crate::glass::{fade, go, scale, single, span, ui_color, Glass};
-use crate::{Bitmap, Gfx, Painter};
+use crate::glass::{fade, go, scale, span, ui_color, Glass};
+use crate::{Bitmap, Gfx, Layer, Painter};
 use rancor_motion::Spring;
 use rancor_shapes::color::Color;
 use rancor_shapes::Rect;
@@ -60,37 +60,32 @@ impl Carrier {
     }
 }
 
-/// Leave the ground and land again, `up` pixels high, squashed a little on both occasions.
-/// The centre point of the visual is where it stands.
+/// Leave the ground and land again, `up` pixels high, the way a ball would: nothing bends.
 pub fn hop(v: &Visual, up: f32, time: Duration) -> Result<()> {
     if time.is_zero() {
         return Ok(());
     }
     let c = v.Compositor()?;
-    let rise = c.CreateCubicBezierEasingFunction(Vector2 { X: 0.2, Y: 0.75 }, Vector2 { X: 0.45, Y: 1.0 })?;
-    let fall = c.CreateCubicBezierEasingFunction(Vector2 { X: 0.55, Y: 0.0 }, Vector2 { X: 0.8, Y: 0.25 })?;
-    let move_through = |name: &HSTRING, keys: &[(f32, f32, &CubicBezierEasingFunction)]| -> Result<()> {
-        let a = c.CreateScalarKeyFrameAnimation()?;
-        for (t, x, e) in keys {
-            a.InsertKeyFrameWithEasingFunction(*t, *x, *e)?;
-        }
-        a.SetDuration(span(time))?;
-        v.StartAnimation(name, &a)
-    };
-    move_through(h!("Offset.Y"), &[(0.08, 0.0, &fall), (0.36, -up, &rise), (0.64, 0.0, &fall), (0.80, -up * 0.16, &rise), (1.0, 0.0, &fall)])?;
-    move_through(h!("Scale.X"), &[(0.08, 1.08, &fall), (0.24, 0.95, &rise), (0.60, 0.98, &fall), (0.70, 1.10, &rise), (1.0, 1.0, &rise)])?;
-    move_through(h!("Scale.Y"), &[(0.08, 0.88, &fall), (0.24, 1.07, &rise), (0.60, 1.02, &fall), (0.70, 0.88, &rise), (1.0, 1.0, &rise)])
+    let rise = c.CreateCubicBezierEasingFunction(Vector2 { X: 0.33, Y: 0.67 }, Vector2 { X: 0.67, Y: 1.0 })?;
+    let fall = c.CreateCubicBezierEasingFunction(Vector2 { X: 0.33, Y: 0.0 }, Vector2 { X: 0.67, Y: 0.33 })?;
+    let a = c.CreateScalarKeyFrameAnimation()?;
+    a.InsertKeyFrameWithEasingFunction(0.5, -up, &rise)?;
+    a.InsertKeyFrameWithEasingFunction(1.0, 0.0, &fall)?;
+    a.SetDuration(span(time))?;
+    v.StartAnimation(h!("Offset.Y"), &a)
 }
-/// Sink by about `down` pixels and come back up: what it stands for went away.
-pub fn dip(v: &Visual, down: f32, on: Option<Spring>) -> Result<()> {
-    let Some(s) = on else { return Ok(()) };
-    let a = v.Compositor()?.CreateSpringScalarAnimation()?;
-    a.SetDampingRatio(s.zeta)?;
-    a.SetPeriod(span(s.period()))?;
-    a.SetFinalValue(&single(0.0)?)?;
-    a.SetInitialVelocity(down * s.omega * 1.7)?;
-    v.StartAnimation(h!("Offset.Y"), &a)?;
-    scale(v, None, 1.0, on, Duration::ZERO)
+/// Darkens a picture while it is pressed. It has the shape of the picture and lies on it.
+pub fn shade(l: &Layer) -> Result<SpriteVisual> {
+    let c = l.visual.Compositor()?;
+    let b = c.CreateMaskBrush()?;
+    b.SetSource(&c.CreateColorBrushWithColor(ui_color(Color::BLACK))?)?;
+    b.SetMask(l.brush())?;
+    let v = c.CreateSpriteVisual()?;
+    v.SetRelativeSizeAdjustment(Vector2 { X: 1.0, Y: 1.0 })?;
+    v.SetBrush(&b)?;
+    v.SetOpacity(0.0)?;
+    l.visual.Children()?.InsertAtTop(&v)?;
+    Ok(v)
 }
 
 /// Round light, fading towards its rim.

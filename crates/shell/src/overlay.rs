@@ -9,6 +9,7 @@ use crate::win;
 use rancor_compose::parts::{Frame, Lens};
 use rancor_compose::play::{Away, Carrier, Held, Touch};
 use rancor_compose::{Backdrop, Bitmap, Gfx, GlassStyle, Layer, Thumbs};
+use rancor_core::color::Color;
 use rancor_core::config::{Edge, Island};
 use rancor_core::{rect, Rect};
 use rancor_motion::Motion;
@@ -110,6 +111,8 @@ pub struct Shown {
     /// An island under the pointer while it is being dragged, and the pointer's place.
     pub held: Option<(Island, f32)>,
     pub cargo: Option<Cargo>,
+    /// Something was just chosen from the menu.
+    pub chosen: bool,
 }
 
 /// The layers of a screen, from the top.
@@ -244,7 +247,12 @@ impl Overlay {
             _ if solid => Backdrop::Solid,
             Some(b) => {
                 let l = self.gfx.layer()?;
-                l.paint(b.w as f32, b.h as f32, 1.0, |p| p.image(b, p.area(), 0.0, 1.0))?;
+                let t = st.pal.tone;
+                l.paint(b.w as f32, b.h as f32, 1.0, |p| {
+                    // Into the range on which text can be read, once and for all.
+                    p.fill(p.area(), 0.0, if t.low > 0.0 { Color::WHITE } else { Color::BLACK });
+                    p.image(b, p.area(), 0.0, t.high - t.low)
+                })?;
                 l.stretch()?;
                 let brush = l.brush().cast()?;
                 self.wall = Some(l);
@@ -357,7 +365,7 @@ impl Overlay {
                         c.stow()?;
                         s.glass.show()?;
                     } else {
-                        s.glass.pop_in(px(*r, self.scale).center_point(), motion.popover())?;
+                        s.glass.pop_in(px(*r, self.scale).center_point(), 0.92, motion.popover())?;
                     }
                     self.carriers.push((*i, c));
                     self.bar.push((*i, s));
@@ -387,7 +395,7 @@ impl Overlay {
                 What::Menu(_) => layout::at(st, cx.ctx, p.from.x, p.from.y, s),
                 What::Home | What::Quick(_) if st.mac() => layout::corner(cx.ctx, s),
                 What::Start | What::Clips if st.mac() => layout::spotlight(cx.ctx, s),
-                What::Tip(_) if st.mac() => layout::above(st, cx.ctx, p.from, s, if st.cfg.bar.magnify && p.from.y > cx.ctx.h / 2.0 { dock.icon * (layout::Dock::GROWTH - 1.0) + 3.0 } else { 9.0 }),
+                What::Tip(_) if st.mac() => layout::above(st, cx.ctx, p.from, s, if st.cfg.bar.magnify && p.from.y > cx.ctx.h / 2.0 { dock.icon * (dock.growth - 1.0) + 3.0 } else { 9.0 }),
                 // Magnified apps reach above the bar.
                 What::Tip(_) => layout::above(st, cx.ctx, p.from, s, if apps.is_some_and(|a| a.contains(p.from.cx(), p.from.cy())) { 19.0 } else { 9.0 }),
                 _ => layout::above(st, cx.ctx, p.from, s, 10.0),
@@ -412,16 +420,26 @@ impl Overlay {
                         _ => (p.from.cx(), if bottom { r.bottom() } else { r.y }),
                     };
                     let time = if p.what == What::Switcher { motion.popover().mul_f32(0.6) } else { motion.popover() };
-                    s.glass.pop_in((at.0 * self.scale, at.1 * self.scale), time)?;
+                    // Menus are simply there: whoever opens one is already on the way to a line of it.
+                    // The rest moves by the same distance, however large it is.
+                    let (small, time) = if matches!(p.what, What::Menu(_) | What::Tip(_)) { (1.0, time.mul_f32(0.6)) } else { (1.0 - (16.0 / r.h.max(r.w)).min(0.08), time) };
+                    s.glass.pop_in((at.0 * self.scale, at.1 * self.scale), small, time)?;
                     *slot = Some(s);
                 }
                 (Some(_), None) => {
                     let s = slot.take().unwrap();
-                    s.glass.pop_out(motion.popover().mul_f32(0.8))?;
+                    let chosen = shown.chosen && matches!(s.what, What::Menu(_)) && !motion.reduced;
+                    // The line that was chosen blinks once before the menu goes.
+                    let after = if chosen { s.page.blink()? } else { Duration::ZERO };
+                    s.glass.pop_out_after(motion.popover().mul_f32(0.9), after)?;
                     self.leaving.push((s, None));
                 }
                 (None, None) => {}
             }
+        }
+        if let Some(m) = &self.menu {
+            let under = self.bar.iter().filter(|b| self.side.shows(b.0)).map(|b| &b.1).chain([&self.pop, &self.sheet].into_iter().flatten());
+            m.glass.on_glass(under.into_iter().any(|s| s.rect.meets(&m.rect)), &self.style)?;
         }
         self.haul(st, motion, shown.cargo.as_ref(), dirty)?;
         if self.cargo.is_none() {
