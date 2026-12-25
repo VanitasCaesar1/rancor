@@ -823,6 +823,7 @@ fn rows(l: &mut List, p: Page) {
             }
             l.note(tr("Free software under the GPL 3.0 licence. An independent project, not connected with Microsoft."));
             l.note(tr("Built on Smooth by fursonek and contributors."));
+            l.button(tr("Welcome"), tr("The first minute again, claws and all"), tr("Show"), Act::Open(What::Welcome(0)));
             l.button(tr("Quit"), tr("The Windows taskbar comes back at once"), tr("Quit"), Act::Quit);
         }
         _ => {}

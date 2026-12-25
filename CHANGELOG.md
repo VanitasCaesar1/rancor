@@ -3,6 +3,20 @@
 What is under a version here becomes the text of its release. Everything up to 0.4.0 is the history of
 [Smooth](https://github.com/fursonek/smooth), from which Rancor was made.
 
+## 0.5.1
+
+### New
+
+- **A first minute worth having.** Three claws tear the old desktop open, the name falls into the gap, and the bar arrives on top. Then
+  five short steps: the shape, the glass, what it may take over, and six keys to remember. Whatever you choose is on the screen at
+  once. The claws close again when you are done. You can see it all again under *Settings → About → Welcome*.
+- **One line to install it.** In PowerShell or Terminal: `irm https://vanitascaesar1.github.io/rancor/install.ps1 | iex`. It fetches the latest
+  release from GitHub, checks it against its SHA-256 and sets it up for you only. The setup file is still there for everybody else.
+
+### Better
+
+- With *Reduce motion* in Windows the first minute fades instead of tearing.
+
 ## 0.5.0
 
 The first version of Rancor.

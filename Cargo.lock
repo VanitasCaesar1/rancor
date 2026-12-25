@@ -62,7 +62,7 @@ dependencies = [
 
 [[package]]
 name = "rancor-compose"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "rancor-motion",
  "rancor-shapes",
@@ -73,7 +73,7 @@ dependencies = [
 
 [[package]]
 name = "rancor-core"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "rancor-shapes",
  "serde",
@@ -83,11 +83,11 @@ dependencies = [
 
 [[package]]
 name = "rancor-motion"
-version = "0.5.0"
+version = "0.5.1"
 
 [[package]]
 name = "rancor-platform"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "rancor-core",
  "windows",
@@ -97,14 +97,14 @@ dependencies = [
 
 [[package]]
 name = "rancor-shapes"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "rancor-shell"
-version = "0.5.0"
+version = "0.5.1"
 dependencies = [
  "rancor-compose",
  "rancor-core",

@@ -347,10 +347,23 @@ A running program cannot be overwritten, but it can be renamed. So:
 The other file of a release, `rancor-setup.exe`, is the same program: by its name it knows that it should install itself. Files that a browser fetched
 carry a mark, and a copy inherits it, so Windows would ask about Rancor at every start; installing takes the mark off the copy.
 
+`site/install.ps1` does the same from one line in a terminal: it takes the setup of the latest release, compares its sum, and starts it with `--install`,
+which asks nothing. What PowerShell fetches carries no mark, so Windows does not ask about the publisher there; the sum guards only against a broken download.
+
 So two things have to stay as they are, because older versions rely on them: the name of the file in a release, and the answer to `--version`.
 
 GitHub answers “not found” for a repository that is not public. In that case Rancor asks `gh`, GitHub's own command line tool, if it is installed;
 it signs in by itself, and Rancor never sees a token.
+
+## The first minute
+
+`intro.rs` is one window over the whole screen, below the windows of the bar. It comes up before the taskbar is hidden, so it is the real desktop that gets
+torn. Three ellipses are clips for one picture of a world; they grow until nothing is left between them, and six pictures of letters fall in on
+springs. The pictures were made once by the code behind the website and weigh 260 KB together. The compositor moves all of it.
+
+While it is up, that world counts as the wallpaper: glass bends it, and colours taken from the wallpaper come from it. The questions are an ordinary panel
+(`views/welcome.rs`), so every choice can be seen on the real bar at once. When the panel goes, for whatever reason, the claws close, the pictures are
+dropped, and the old colours come back.
 
 ## Files
 

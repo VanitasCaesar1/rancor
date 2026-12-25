@@ -1,6 +1,7 @@
 //! The program: one thread that waits, hears what happened, changes the state and repaints
 //! what the change touched. Between events it sleeps.
 use crate::icons::FACE;
+use crate::intro::{self, Intro};
 use crate::jobs::{self, Link, Loader, Msg};
 use crate::overlay::{in_the_middle, Ground, Overlay, Panel, Scene, Shown, Side, Slot};
 use crate::state::*;
@@ -79,6 +80,10 @@ pub enum Tick {
     /// Papers on their way out of a folder in the dock.
     Peek,
     Switcher,
+    /// The name stands, now for the questions.
+    Welcome,
+    /// Nothing is left to be seen of the first run.
+    Curtain,
     /// The windows are back at their places.
     Mission,
     /// A second until a picture of the screen is taken.
@@ -266,6 +271,8 @@ pub struct App {
     apps_at: Option<Instant>,
     /// About updates, from one run to the next.
     memory: Memory,
+    /// What lies behind the welcome.
+    intro: Option<Intro>,
     quit: bool,
 }
 
@@ -370,13 +377,23 @@ impl App {
             reveal: false,
             apps_at: None,
             memory: store::load(&crate::update::memory_file()),
+            intro: None,
             quit: false,
         };
         a.tidy();
         a.look();
+        let first = !a.st.cfg.general.welcomed && !run.hands_off;
+        if first {
+            // Before anything else, so that it is the old taskbar that gets torn, and the new bar arrives behind it.
+            a.curtain_up();
+            a.linger(if a.motion.reduced { Duration::from_millis(300) } else { intro::COVERED });
+        }
         a.windows();
         a.shelve();
         a.build()?;
+        if first {
+            a.restyle();
+        }
         a.take_over();
         // Everything else arrives while the bar is already there.
         wins::watch(a.link.post(Msg::Windows));
@@ -391,10 +408,63 @@ impl App {
         // Starting leaves a lot behind that is not needed again.
         a.after(Tick::Trim, 8000);
         a.arrived();
-        if !a.st.cfg.general.welcomed && !run.hands_off {
-            a.open(What::Welcome(0), None, None);
+        if first {
+            a.after(Tick::Welcome, (intro::NAMED - intro::COVERED).as_millis() as u64);
         }
         Ok(a)
+    }
+
+    // The first run.
+
+    /// Put up what lies behind the welcome. Without it there is still the welcome.
+    fn curtain_up(&mut self) {
+        let Some(m) = self.monitors().into_iter().next() else { return };
+        self.cancel(Tick::Curtain);
+        self.intro = Intro::new(&self.gfx, &m, self.motion).ok();
+        self.look();
+        if !self.screens.is_empty() {
+            self.restyle();
+        }
+        if let Some(i) = &self.intro {
+            match self.screens.iter().find(|s| s.m.id == m.id) {
+                Some(s) => win::under(i.win, s.show),
+                None => win::visible(i.win, true),
+            }
+        }
+    }
+    /// Let the compositor work for a while before going on.
+    fn linger(&self, time: Duration) {
+        let end = Instant::now() + time;
+        while let Some(rest) = end.checked_duration_since(Instant::now()).filter(|r| !r.is_zero()) {
+            unsafe {
+                let mut m = MSG::default();
+                SetTimer(Some(util::hwnd(self.host)), 1, rest.as_millis() as u32 + 1, None);
+                if !GetMessageW(&mut m, None, 0, 0).as_bool() {
+                    return;
+                }
+                DispatchMessageW(&m);
+            }
+        }
+    }
+    /// It follows the questions, and goes with them.
+    fn curtain(&mut self) {
+        let step = match self.panel() {
+            Some(What::Welcome(n)) => Some(*n),
+            _ => None,
+        };
+        let waiting = self.waiting(Tick::Welcome);
+        let Some(i) = &mut self.intro else { return };
+        match step {
+            Some(n) => i.at(n),
+            None if !waiting && !i.leaving => {
+                i.leave();
+                self.after(Tick::Curtain, intro::GONE.as_millis() as u64);
+                if !self.st.cfg.general.welcomed {
+                    self.set(|c| c.general.welcomed = true);
+                }
+            }
+            None => {}
+        }
     }
 
     // Time.
@@ -525,6 +595,7 @@ impl App {
         }
         self.check_focus();
         self.demand();
+        self.curtain();
         crate::uia::publish(self);
     }
 
@@ -660,6 +731,12 @@ impl App {
                 self.after(Tick::Look, 2000);
             }
             Tick::Reserve => self.reserve(),
+            Tick::Welcome => self.open(What::Welcome(0), None, None),
+            Tick::Curtain => {
+                self.intro = None;
+                self.look();
+                self.restyle();
+            }
             Tick::Cover => taskbar::cover(),
             Tick::Tip => self.show_tip(),
             Tick::Unhover => {
@@ -1304,7 +1381,9 @@ impl App {
             Theme::Light => false,
             Theme::Auto => sys.dark,
         };
-        let accent = Color::parse(&cfg.look.accent).unwrap_or(self.st.accent);
+        // During the first run there is another picture behind everything.
+        let found = if self.intro.is_some() { intro::EMBER } else { self.st.accent };
+        let accent = Color::parse(&cfg.look.accent).unwrap_or(found);
         self.motion = Motion {
             style: if cfg.look.style == MotionStyle::Calm { Style::Calm } else { Style::Springy },
             speed: match cfg.look.speed {
@@ -1324,7 +1403,8 @@ impl App {
     pub fn restyle(&mut self) {
         let solid = self.solid();
         for s in &mut self.screens {
-            let wall = self.walls.get(&s.m.id).filter(|_| self.st.glass == Glass::Wallpaper);
+            let world = self.intro.as_ref().filter(|i| i.on.id == s.m.id).and_then(|i| i.wall.as_ref());
+            let wall = world.or_else(|| self.walls.get(&s.m.id)).filter(|_| self.st.glass == Glass::Wallpaper);
             let _ = s.restyle(&self.st, self.motion, solid, wall);
         }
         self.dirty = topic::ALL;
@@ -1398,7 +1478,7 @@ impl App {
             }
             return;
         }
-        let open = self.panel().cloned().filter(|w| matches!(w, What::Settings(_)));
+        let open = self.panel().cloned().filter(|w| matches!(w, What::Settings(_) | What::Welcome(_)));
         self.start_over();
         let _ = self.to.light.send(power::Cmd::Refresh);
         // Whoever has just changed the screen has to see the question about it.
@@ -1409,7 +1489,10 @@ impl App {
     pub fn start_over(&mut self) {
         (self.shown, self.hover, self.pointer, self.focus) = (Shown::default(), None, None, None);
         self.grab = crate::input::Grab::None;
-        self.gfx.recover();
+        let lost = self.gfx.recover();
+        // Choosing another style during the first run is no reason to end it.
+        let screens = self.monitors();
+        self.intro.take_if(|i| lost || !screens.contains(&i.on));
         if self.build().is_ok() {
             if self.failed >= GIVE_BACK {
                 self.take_over();
@@ -1794,9 +1877,21 @@ impl App {
     /// Open a panel. `from`: what it belongs to; found out when not given.
     pub fn open(&mut self, what: What, monitor: Option<isize>, from: Option<Rect>) {
         self.end_mission(None);
+        if !matches!(what, What::Welcome(_)) && matches!(self.panel(), Some(What::Welcome(_))) {
+            self.set(|c| c.general.welcomed = true);
+        }
+        if what == What::Welcome(0) && !self.run.hands_off && self.intro.as_ref().is_none_or(|i| i.leaving) {
+            // Somebody wants to see it again.
+            self.close(false);
+            self.curtain_up();
+            if self.intro.is_some() {
+                return self.later(Tick::Welcome, if self.motion.reduced { 300 } else { intro::NAMED.as_millis() as u64 });
+            }
+        }
         self.close_menu();
         self.cancel(Tick::Unhover);
-        let monitor = monitor.unwrap_or_else(|| match &self.shown.panel {
+        let stage = self.intro.as_ref().filter(|_| matches!(what, What::Welcome(_))).map(|i| i.on.id);
+        let monitor = stage.or(monitor).unwrap_or_else(|| match &self.shown.panel {
             Some(p) => p.monitor,
             None => self.here(),
         });
@@ -2356,6 +2451,7 @@ impl App {
         audio::stop_listening();
         keys::stop();
         tray::stop();
+        self.intro = None;
         self.screens.clear();
         if !self.run.trial {
             taskbar::restore();

@@ -8,6 +8,7 @@ mod guard;
 mod icons;
 mod input;
 mod install;
+mod intro;
 mod jobs;
 mod layout;
 mod mission;

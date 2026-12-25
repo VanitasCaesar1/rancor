@@ -11,12 +11,21 @@ and brings its own files, preview and screenshots. One small native program writ
 
 ## Install
 
+Open *Terminal* or *PowerShell* and paste this line:
+
+```powershell
+irm https://vanitascaesar1.github.io/rancor/install.ps1 | iex
+```
+
+It fetches the latest release, compares it with its SHA-256 and installs it. [Read it first](site/install.ps1) if you like; it is short.
+
+Or do it by hand:
+
 1. Get `rancor-setup.exe` from the [latest release](../../releases/latest) and open it.
 2. Windows may say that it does not know the publisher, because the file is not signed. Choose *More info*, then *Run anyway*. If you would rather
    check first, compare the SHA-256 shown next to the file on the release page with `Get-FileHash rancor-setup.exe`.
-3. Choose between the two styles and you are done.
 
-It installs for you only and needs no administrator. To remove it, use *Installed apps* in Windows; the taskbar comes back. Just curious? Download
+Either way it installs for you only and needs no administrator. To remove it, use *Installed apps* in Windows; the taskbar comes back. Just curious? Download
 `rancor.exe` instead and start it with `--try`: it then stands next to the taskbar and takes no keys.
 
 Needs Windows 11 on x64.

@@ -234,6 +234,8 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
         "welcome0" => What::Welcome(0),
         "welcome1" => What::Welcome(1),
         "welcome2" => What::Welcome(2),
+        "welcome3" => What::Welcome(3),
+        "welcome4" => What::Welcome(4),
         "settings-find" => {
             st.drafts.insert(Field::Settings, TextBox::new("batt"));
             st.field = Some(Field::Settings);
