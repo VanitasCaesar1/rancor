@@ -72,6 +72,8 @@ pub enum Tick {
     Spring,
     /// Files waited between two things in the dock: they make room.
     Gap,
+    /// Papers on their way out of a folder in the dock.
+    Peek,
     Switcher,
     /// Pictures have arrived.
     Icons,
@@ -187,6 +189,8 @@ pub struct App {
     pub aim: Option<(usize, f32, f32)>,
     /// Where the last event had it, on the desktop.
     pub last: (i32, i32),
+    /// The corner of the screen the pointer is in.
+    pub corner: Option<usize>,
     /// Parts of a wheel step not used yet.
     pub turned: i32,
     pub grab: crate::input::Grab,
@@ -299,6 +303,7 @@ impl App {
             pointer: None,
             aim: None,
             last: (0, 0),
+            corner: None,
             turned: 0,
             grab: crate::input::Grab::None,
             over: None,
@@ -634,6 +639,7 @@ impl App {
             Tick::Hold => self.held(),
             Tick::Spring => self.spring(),
             Tick::Gap => self.make_room(),
+            Tick::Peek => self.peeking(),
             Tick::Switcher => self.open_switcher(),
             Tick::Files => {
                 let q = self.st.draft(Field::Search).trim().to_string();
@@ -1564,6 +1570,11 @@ impl App {
     }
     /// Show as much of the bar on each screen as is wanted there.
     pub fn aside(&mut self) {
+        let open = if let Some(What::Stack(key, _)) = self.panel() { Some(key.clone()) } else { None };
+        if open != self.st.unfolded {
+            self.st.unfolded = open;
+            self.dirty |= topic::APPS;
+        }
         for n in 0..self.screens.len() {
             let id = self.screens[n].m.id;
             let full = self.covered.contains(&id);

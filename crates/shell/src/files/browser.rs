@@ -1153,9 +1153,7 @@ impl Browser {
                     return self.act(e, Do::Zoom(d.signum()));
                 }
                 self.close_menu(e)?;
-                // Whole notches glide; a touchpad speaks in small steps and is followed at once.
-                let on = e.motion.follow().filter(|_| d % 120 == 0).map(|_| rancor_motion::Spring::new(26.0, 1.0));
-                self.scroll.by(-d as f32 * 0.9, on)?;
+                self.scroll.wheel(d, &e.motion)?;
                 self.scrolled()?;
             }
             Ev::Key(k) => self.key(e, k)?,

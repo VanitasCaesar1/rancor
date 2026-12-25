@@ -35,6 +35,10 @@ choice!(
     Style { Pill, Mac }
 );
 choice!(
+    /// What happens when the pointer goes into a corner of the screen.
+    Corner { Off, Windows, Desktop, Search, Home, Quick, Lock }
+);
+choice!(
     /// What the icons in the dock look like: as they are, or as clear glass.
     Icons { Colour, Clear }
 );
@@ -250,6 +254,8 @@ pub struct Bar {
     /// Icons hop while their app starts.
     pub hops: bool,
     pub stacks: Vec<Stack>,
+    /// Upper left, upper right, lower left, lower right.
+    pub corners: [Corner; 4],
 }
 
 /// A folder or a file in the dock.
@@ -404,6 +410,7 @@ impl Default for Bar {
             dots: true,
             hops: true,
             stacks: vec![Stack { path: DOWNLOADS.into(), ..Default::default() }],
+            corners: [Corner::Off; 4],
         }
     }
 }

@@ -32,7 +32,9 @@ pub fn load(key: &str) -> Option<Pixels> {
         return apps::icon(&std::env::var("SystemRoot").unwrap_or_default(), 128);
     }
     if let Some(p) = key.strip_prefix(SHELF) {
-        return apps::preview(p, 112);
+        // Small icons of programs would come in a white frame.
+        let program = ["exe", "msi", "lnk"].contains(&rancor_core::listing::extension(p).as_str());
+        return if program { apps::icon(p, 112) } else { None }.or_else(|| apps::preview(p, 112));
     }
     if let Some(p) = key.strip_prefix("preview:") {
         return apps::preview(p, 256);

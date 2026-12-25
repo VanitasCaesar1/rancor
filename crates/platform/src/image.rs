@@ -13,6 +13,23 @@ pub struct Pixels {
     pub h: u32,
     pub bgra: Vec<u8>,
 }
+impl Pixels {
+    /// Is this a small icon in the middle of a thin frame? Windows makes such of icons it has in no larger size.
+    pub fn framed(&self) -> bool {
+        let (w, h) = (self.w as usize, self.h as usize);
+        if w < 64 || h < 64 {
+            return false;
+        }
+        let seen = |x: usize, y: usize| self.bgra[(y * w + x) * 4 + 3] > 40;
+        // How much of the ring this far inside the edge can be seen.
+        let ring = |d: usize| {
+            let all = 2 * (w - 2 * d) + 2 * (h - 2 * d);
+            let n = (d..w - d).map(|x| seen(x, d) as usize + seen(x, h - 1 - d) as usize).sum::<usize>() + (d..h - d).map(|y| seen(d, y) as usize + seen(w - 1 - d, y) as usize).sum::<usize>();
+            n * 100 / all
+        };
+        (0..4).any(|d| ring(d) > 90) && (6..10).all(|d| ring(d) == 0)
+    }
+}
 impl std::fmt::Debug for Pixels {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(f, "{}x{}", self.w, self.h)
@@ -280,6 +297,16 @@ pub fn trim(p: Pixels) -> Pixels {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn a_frame_around_a_small_icon_is_noticed() {
+        let make = |f: fn(u32, u32) -> bool| Pixels { w: 100, h: 100, bgra: (0..10000).flat_map(|i| [0, 0, 0, if f(i % 100, i / 100) { 255 } else { 0 }]).collect() };
+        assert!(make(|x, y| {
+            let e = x.min(y).min(99 - x).min(99 - y);
+            !(2..=30).contains(&e)
+        })
+        .framed());
+        assert!(!make(|_, _| true).framed() && !make(|x, y| x.min(y).min(99 - x).min(99 - y) > 30).framed());
+    }
     #[test]
     fn trimming_keeps_the_drawing() {
         let mut p = Pixels { w: 32, h: 32, bgra: vec![0; 32 * 32 * 4] };

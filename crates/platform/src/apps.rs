@@ -222,10 +222,16 @@ pub fn icon(id: &str, px: i32) -> Option<Pixels> {
             return Some(image::trim(p));
         }
         let f: IShellItemImageFactory = it.cast().ok()?;
-        let b = f.GetImage(SIZE { cx: px, cy: px }, SIIGBF_ICONONLY).ok()?;
-        let p = image::from_hbitmap(b);
-        let _ = DeleteObject(b.into());
-        p.map(image::trim)
+        let get = |px: i32| {
+            let b = f.GetImage(SIZE { cx: px, cy: px }, SIIGBF_ICONONLY).ok()?;
+            let p = image::from_hbitmap(b);
+            let _ = DeleteObject(b.into());
+            p
+        };
+        // An icon that only exists small stands in a frame that nobody has asked for.
+        let p = get(px)?;
+        let p = if p.framed() { get(48).unwrap_or(p) } else { p };
+        Some(image::trim(p))
     }
 }
 /// The icon straight from the file it is in. The usual way leaves every icon it has touched in a

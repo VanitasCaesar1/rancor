@@ -182,6 +182,44 @@ reaches it), whether the pointer called it back, whether something of it is open
 - To notice windows that come close, Rancor listens to the end of every move, and to changes of place only from the thread of the window in
   front: listened to globally, they are reported for everything that moves, the pointer included. A look every two seconds catches the rest.
 
+- A corner of the screen that does something keeps two pixels of its own in the input window, so nothing has to follow the pointer.
+
+## Dock
+
+What stands in it and in which order is decided in `core/dock.rs`; where each thing is, on any side of the screen, in `shell/layout.rs`
+(`Dock`, `cells`). A gap for files that are dragged in, and the gap that closes behind something pulled out, are entries of that same list.
+
+- **Growing under the pointer** is a sum the compositor does (`compose/parts.rs`, `Lens`): the program passes on where the pointer is,
+  and every icon finds its size and place by itself. Hits and names use the same sum, in `core`.
+- **Minimised windows** are live pictures from the window manager. Windows asks the shell where a minimised window goes (`HSHELL_GETMINRECT`);
+  the answer is the place in the dock, so its own animation flies there. The way a Mac squeezes them is not possible: the picture of a foreign
+  window can be moved, cut and faded, but not bent.
+- **A fan** follows a curve measured on a Mac: `x = 0.04 i + 0.0104 i²` steps to the right, and each thing leans as the curve does there.
+  It is painted leaning, so it is sharp at rest, and turned back by the compositor only while it comes out. A click is turned back before it is
+  compared with the straight box.
+- **Folders** are watched, not polled. Their pictures are dropped as soon as no folder is open.
+- **Apps without a window** are found by their processes, only every so often, and only for apps that are in the dock.
+
+What Windows does not tell: progress on the icon of another program, and what another program would put into its menu in the dock.
+
+## Files and Preview
+
+Both are windows of their own in a process of their own (`shell/files`), with the same painter and the same springs. Content that is higher
+than the window is painted in bands, and only those near the view exist (`scroll.rs`). Everything slow, such as listing, sizes and pictures, is
+done by workers, and what has been scrolled past is not painted any more.
+
+## Design
+
+- **One accent.** Colour means that something is on, chosen or needs you. All the rest is text in three strengths on glass.
+- **Lists are cards** with a line between rows, titles above them, and what a row does at its right end. Choices of up to four are a
+  row of segments, longer ones are a menu.
+- **Corners belong together:** what lies in something has its radius minus the distance to the edge.
+- **A press answers at once,** in under a frame: it gets darker, it does not wait for the release. Menus open with the press.
+- **Coming is slower than going.** What appears moves by the same small distance, however large it is, and what leaves never swings.
+- **Nothing draws attention without a reason.** Icons hop when an app starts, wants something, or a download is there, and at no other time.
+- **What has an end shows it.** Under a finger the content gives a little beyond it and draws back (`motion::Slack`).
+- Everything can be reached with the keyboard, is named for screen readers, and arrives without movement when Windows is told to animate nothing.
+
 ## Moving windows
 
 A preview dragged out of the bar becomes a card of its own (`Overlay::haul`). It follows the pointer without a spring, on every
@@ -259,6 +297,7 @@ In `%LOCALAPPDATA%\Rancor` (or the folder in `RANCOR_HOME`):
 | `config.toml` | settings; a wrong value falls back alone, an unreadable file is kept as `config.broken.toml` |
 | `todos.json`, `events.json`, `stash.json`, `screen.json` | your data |
 | `stash` | the pictures that were copied |
+| `files.json`, `dock.json` | places and pins of Files; apps used lately |
 | `taskbar.txt` | there only while the taskbar is hidden |
 | `timer.json` | there only during an update: the timer that was running |
 | `update.json` | which version ran last, and which one you have been told about |

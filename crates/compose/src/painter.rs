@@ -493,7 +493,12 @@ impl<'a> Painter<'a> {
             let dc: ID2D1DeviceContext5 = self.dc.cast()?;
             let s = windows::Win32::UI::Shell::SHCreateMemStream(Some(bytes)).ok_or(Error::empty())?;
             let d = dc.CreateSvgDocument(&s, D2D_SIZE_F { width: a.w, height: a.h })?;
+            // It knows only the corner of the paper.
+            let mut here = Matrix3x2::default();
+            dc.GetTransform(&mut here);
+            dc.SetTransform(&(Matrix3x2::translation(a.x, a.y) * here));
             dc.DrawSvgDocument(&d);
+            dc.SetTransform(&here);
             Ok(())
         }
     }
@@ -576,6 +581,14 @@ impl<'a> Painter<'a> {
         p.seen = self.seen.offset(-r.x, -r.y);
         draw(&mut p);
         drop(p);
+        unsafe { self.dc.SetTransform(&self.base) }
+    }
+    /// Draw as if the paper had been turned clockwise around this point.
+    pub fn turned(&self, angle: f32, (x, y): (f32, f32), draw: impl FnOnce(&Painter)) {
+        let (s, c) = angle.sin_cos();
+        let turn = Matrix3x2 { M11: c, M12: s, M21: -s, M22: c, M31: x - x * c + y * s, M32: y - x * s - y * c };
+        unsafe { self.dc.SetTransform(&(turn * self.base)) }
+        draw(self);
         unsafe { self.dc.SetTransform(&self.base) }
     }
     pub fn clip(&mut self, a: Rect) {

@@ -144,6 +144,17 @@ pub struct Spot {
     pub file: Option<String>,
     /// The sprite that gives way when this is pressed.
     pub pic: Option<String>,
+    /// It lies askew: its box before it was turned, around which point, and how far.
+    pub askew: Option<(Rect, (f32, f32), f32)>,
+}
+impl Spot {
+    pub fn contains(&self, x: f32, y: f32) -> bool {
+        self.r.contains(x, y)
+            && self.askew.is_none_or(|(r, (cx, cy), a)| {
+                let ((s, c), (dx, dy)) = (a.sin_cos(), (x - cx, y - cy));
+                r.contains(cx + dx * c + dy * s, cy - dx * s + dy * c)
+            })
+    }
 }
 
 /// A picture that keeps its identity between redraws, so it can glide to its new place.
@@ -174,7 +185,16 @@ pub enum Drawn {
         pic: Option<(Option<Rc<Bitmap>>, bool)>,
         label: String,
         dark: bool,
+        /// How far it is turned, and the middle of its picture, around which that happens.
+        lean: f32,
+        middle: (f32, f32),
+        /// Width of the pill with the name.
+        wide: f32,
+        /// It is a folder, as clear glass or in colour.
+        folder: Option<bool>,
     },
+    /// The point of a name, towards the icon it belongs to.
+    Tail(Color, Color, rancor_core::config::Edge),
 }
 impl PartialEq for Drawn {
     fn eq(&self, o: &Self) -> bool {
@@ -183,9 +203,10 @@ impl PartialEq for Drawn {
             (Drawn::Letter(a), Drawn::Letter(b)) => a == b,
             (Drawn::Dot(a), Drawn::Dot(b)) => a == b,
             (Drawn::Mark, Drawn::Mark) => true,
-            (Drawn::Fan { pic: a, label: s, dark: x }, Drawn::Fan { pic: b, label: t, dark: y }) => {
+            (Drawn::Tail(a, b, c), Drawn::Tail(x, y, z)) => a == x && b == y && c == z,
+            (Drawn::Fan { pic: a, label: s, dark: x, lean: l, folder: f, .. }, Drawn::Fan { pic: b, label: t, dark: y, lean: m, folder: g, .. }) => {
                 let which = |p: &Option<(Option<Rc<Bitmap>>, bool)>| p.as_ref().map(|p| p.0.as_ref().map(Rc::as_ptr));
-                s == t && x == y && which(a) == which(b)
+                s == t && x == y && l == m && f == g && which(a) == which(b)
             }
             (Drawn::Dock { pic: a, clear: x, badge: n }, Drawn::Dock { pic: b, clear: y, badge: m }) => a == b && x == y && n == m,
             _ => false,
@@ -313,6 +334,7 @@ impl<'a, 'p> Ui<'a, 'p> {
             take: None,
             file: None,
             pic: None,
+            askew: None,
         });
         self.out.spots.last_mut().unwrap()
     }
@@ -533,7 +555,11 @@ pub fn draw_sprite(p: &Painter, c: &Palette, d: &Drawn, r: Rect) {
         Drawn::Letter(n) => letter(p, c, n, r),
         Drawn::Dot(col) => p.fill(r, r.h / 2.0, *col),
         Drawn::Mark => mark(p, c, r.center(r.w * 0.8, r.h * 0.8)),
-        Drawn::Fan { pic, label, dark } => crate::views::stack::blade(p, r, pic.as_ref(), label, *dark),
+        Drawn::Fan { pic, label, dark, lean, middle, wide, folder } => {
+            let middle = (r.x + middle.0, r.y + middle.1);
+            p.turned(*lean, middle, |p| crate::views::stack::blade(p, middle, *wide, pic.as_ref(), *folder, label, *dark))
+        }
+        Drawn::Tail(fill, line, to) => crate::views::mac::tail(p, r, *fill, *line, *to),
         Drawn::Dock { pic, clear, badge } => crate::views::mac::draw_pic(p, c, pic, *clear, *badge, r),
     }
 }

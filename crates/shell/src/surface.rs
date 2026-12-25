@@ -10,7 +10,7 @@ use rancor_compose::{Coat, Gfx, Glass, GlassStyle, Layer, Shape};
 use rancor_core::color::Color;
 use rancor_core::config::{Edge, Island, Spread};
 use rancor_core::{rect, Rect};
-use rancor_motion::{Motion, Spring};
+use rancor_motion::{Motion, Slack, Spring};
 use std::cell::{Cell, OnceCell};
 use std::collections::{BTreeMap, HashMap};
 use std::rc::Rc;
@@ -173,6 +173,7 @@ struct Body {
     area: Rect,
     total: f32,
     scroll: f32,
+    slack: Slack,
     out: Out,
 }
 
@@ -208,6 +209,7 @@ impl Body {
             area,
             total,
             scroll: 0.0,
+            slack: Slack::default(),
             out: Out::default(),
         })
     }
@@ -344,7 +346,7 @@ fn ground(cx: &Cx, d: &Drawn, r: Rect) -> (f32, f32) {
     let room = if matches!(d, Drawn::Dock { .. }) { views::mac::ROOM * cx.scale } else { 0.0 };
     match (d, cx.st.edge(Island::Apps)) {
         (Drawn::Mark, _) => (r.w / 2.0, r.h / 2.0),
-        (Drawn::Fan { .. }, _) => (r.w - r.h / 2.0, r.h / 2.0),
+        (Drawn::Fan { middle, .. }, _) => (middle.0 * cx.scale, middle.1 * cx.scale),
         (_, Edge::Bottom) => (r.w / 2.0, r.h - room),
         (_, Edge::Top) => (r.w / 2.0, room),
         (_, Edge::Left) => (room, r.h / 2.0),
@@ -705,6 +707,11 @@ impl Page {
             }
             let (from, to) = way(1.0);
             scale(&p.visual, from.map(|_| 0.45), if to == 0.0 { 1.0 } else { 0.45 }, on, Duration::ZERO)?;
+            // It stands straight in the folder, and leans as it comes out.
+            if let Drawn::Fan { lean, .. } = l.sprite.draw {
+                let (from, to) = way(-lean.to_degrees());
+                go(&p.visual, h!("RotationAngleInDegrees"), from, to, on, Duration::ZERO)?;
+            }
             if out {
                 fade(holder, Some(0.0), 1.0, cx.motion.content_in(), Duration::ZERO)?;
             }
@@ -800,9 +807,9 @@ impl Page {
     pub fn hit(&self, x: f32, y: f32) -> Option<Place> {
         if let Some(b) = self.body.as_ref().filter(|b| b.area.contains(x, y)) {
             let (bx, by) = (x - b.area.x, y - b.area.y + b.scroll);
-            return b.out.spots.iter().rposition(|s| s.r.contains(bx, by)).map(Place::Body);
+            return b.out.spots.iter().rposition(|s| s.contains(bx, by)).map(Place::Body);
         }
-        self.out.spots.iter().rposition(|s| s.r.contains(x, y)).map(Place::Chrome)
+        self.out.spots.iter().rposition(|s| s.contains(x, y)).map(Place::Chrome)
     }
     pub fn spot(&self, p: Place) -> Option<&Spot> {
         match p {
@@ -931,12 +938,25 @@ impl Page {
         }
     }
     /// Returns whether there was anything to scroll. The pointer may be anywhere on the page.
-    pub fn scroll(&mut self, cx: &Cx, w: &What, by: f32) -> Result<bool> {
-        let spring = cx.motion.follow().map(|s| Spring::new(s.omega, 1.0));
-        match self.body.as_mut().filter(|b| b.limit() > 0.0) {
-            Some(b) => b.go(cx, w, b.scroll + by, spring).map(|_| true),
-            None => Ok(false),
+    /// `fine`: a finger on a touchpad. It is followed at once, and can pull the content a little beyond its ends.
+    pub fn scroll(&mut self, cx: &Cx, w: &What, by: f32, fine: bool) -> Result<bool> {
+        let Some(b) = self.body.as_mut().filter(|b| b.limit() > 0.0) else { return Ok(false) };
+        if !fine || cx.motion.reduced {
+            let spring = cx.motion.follow().map(|s| Spring::new(s.omega, 1.0));
+            return b.go(cx, w, b.scroll + by, spring).map(|_| true);
         }
+        let now = Instant::now();
+        let to = b.scroll + by;
+        let past = if b.slack.relaxes(now, by) { by } else { to - to.clamp(0.0, b.limit()) };
+        b.go(cx, w, to - past, None)?;
+        if past == 0.0 {
+            b.slack.rest();
+            return Ok(true);
+        }
+        let x = b.slack.pull(now, past, (b.area.h * 0.22).min(110.0));
+        glide(&b.scroller, 0.0, -((b.scroll + x) * cx.scale).round(), None)?;
+        glide(&b.scroller, 0.0, -(b.scroll * cx.scale).round(), Some(Slack::back()))?;
+        Ok(true)
     }
 
     fn leave(&self, time: Duration) -> Result<()> {

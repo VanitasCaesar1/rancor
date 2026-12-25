@@ -5,7 +5,7 @@ use crate::state::*;
 use crate::ui::*;
 use rancor_compose::{Bitmap, Painter};
 use rancor_core::color::{rgb, Color, Palette};
-use rancor_core::config::Icons;
+use rancor_core::config::{Edge, Icons};
 use rancor_core::date::{minutes, Date};
 use rancor_core::dock::Thing;
 use rancor_core::i18n::{plural, tr, weekday_short};
@@ -106,8 +106,10 @@ pub enum Pic {
     File(Rc<Bitmap>),
     Letter(String),
     Grid,
-    /// A folder with a glyph on it.
-    Folder(char),
+    /// A folder with a glyph on it, the papers in it, and how far those look out, in parts of 24.
+    Folder(char, Vec<Rc<Bitmap>>, i8),
+    /// The way back into the folder that is open.
+    Fold(char),
     /// What came into a folder last, lying on top of each other.
     Pile(Vec<Rc<Bitmap>>),
     Bin(bool),
@@ -120,7 +122,8 @@ impl PartialEq for Pic {
             (Pic::Icon(a), Pic::Icon(b)) | (Pic::File(a), Pic::File(b)) => Rc::ptr_eq(a, b),
             (Pic::Letter(a), Pic::Letter(b)) => a == b,
             (Pic::Bin(a), Pic::Bin(b)) => a == b,
-            (Pic::Folder(a), Pic::Folder(b)) => a == b,
+            (Pic::Folder(a, v, x), Pic::Folder(b, w, y)) => a == b && x == y && (*x == 0 || v.len() == w.len() && v.iter().zip(w).all(|(a, b)| Rc::ptr_eq(a, b))),
+            (Pic::Fold(a), Pic::Fold(b)) => a == b,
             (Pic::Pile(a), Pic::Pile(b)) => a.len() == b.len() && a.iter().zip(b).all(|(a, b)| Rc::ptr_eq(a, b)),
             (Pic::Window(a, x), Pic::Window(b, y)) => a == b && x.as_ref().map(Rc::as_ptr) == y.as_ref().map(Rc::as_ptr),
             (Pic::Grid, Pic::Grid) => true,
@@ -198,6 +201,14 @@ pub fn dock(ui: &mut Ui) {
 }
 fn stack_pic(st: &State, k: &rancor_core::config::Stack) -> Pic {
     let dir = st.folder(&k.path);
+    let papers = |v: &[rancor_core::listing::Item]| -> Vec<_> { v.iter().filter(|i| !i.folder()).take(3).filter_map(|i| st.icon(&format!("preview:{}", i.path))).collect() };
+    if st.unfolded.as_ref() == Some(&k.path) {
+        return Pic::Fold(match st.cfg.bar.side {
+            Edge::Left => g::LEFT,
+            Edge::Right => g::RIGHT,
+            _ => g::DOWN,
+        });
+    }
     match st.shelves.get(&dir) {
         // A file, not a folder.
         Some(None) => match st.icon(&format!("preview:{dir}")) {
@@ -207,12 +218,15 @@ fn stack_pic(st: &State, k: &rancor_core::config::Stack) -> Pic {
         Some(Some(v)) if k.pile && !v.is_empty() => {
             let top: Vec<_> = v.iter().take(3).filter_map(|i| st.icon(&format!("preview:{}", i.path))).collect();
             if top.is_empty() {
-                Pic::Folder(super::stack::glyph(st, &k.path))
+                Pic::Folder(super::stack::glyph(st, &k.path), vec![], 0)
             } else {
                 Pic::Pile(top)
             }
         }
-        _ => Pic::Folder(super::stack::glyph(st, &k.path)),
+        there => {
+            let out = st.peek.iter().find(|p| p.0 == k.path).map_or(0, |p| (p.1.value(std::time::Instant::now()) * 24.0).round() as i8);
+            Pic::Folder(super::stack::glyph(st, &k.path), there.and_then(|v| v.as_ref()).map_or(vec![], |v| papers(v)), out)
+        }
     }
 }
 /// The picture of an app on its tile.
@@ -273,7 +287,11 @@ pub fn draw_pic(p: &Painter, c: &Palette, pic: &Pic, clear: bool, badge: u32, r:
             }
         }
         Pic::File(b) => p.image_fit(b, a, 1.0),
-        Pic::Folder(sign) => folder(p, a, *sign, clear),
+        Pic::Folder(sign, papers, out) => folder(p, a, *sign, clear, papers, *out as f32 / 24.0),
+        Pic::Fold(way) => {
+            plate();
+            p.icon(*way, a, a.h * 0.36, c.text.alpha(0.92));
+        }
         Pic::Pile(v) => {
             // The last one lies on top, the others look out from behind it.
             for (i, b) in v.iter().enumerate().rev() {
@@ -301,12 +319,30 @@ pub fn draw_pic(p: &Painter, c: &Palette, pic: &Pic, clear: bool, badge: u32, r:
         p.text(&t, b, Ui::style(11.0, 600, ink, rancor_compose::Align::Center));
     }
 }
-fn folder(p: &Painter, a: Rect, sign: char, clear: bool) {
+/// The point of a name, towards the icon.
+pub fn tail(p: &Painter, r: Rect, fill: Color, line: Color, to: Edge) {
+    let (tip, a, b) = match to {
+        Edge::Left => ((r.x, r.cy()), (r.right(), r.y), (r.right(), r.bottom())),
+        Edge::Right => ((r.right(), r.cy()), (r.x, r.bottom()), (r.x, r.y)),
+        _ => ((r.cx(), r.bottom()), (r.right(), r.y), (r.x, r.y)),
+    };
+    p.shape(&[a, tip, b], 2.0, &[(0.0, fill), (1.0, fill)], (0.8, line));
+}
+pub fn folder(p: &Painter, a: Rect, sign: char, clear: bool, papers: &[Rc<Bitmap>], out: f32) {
     let part = |x: f32, y: f32, w: f32, h: f32| rect(a.x + a.w * x, a.y + a.h * y, a.w * w, a.h * h);
     let [back, top, low, ink] = if clear { [0x77777b, 0x9d9da1, 0x7f7f83, 0x626266] } else { [0x2f8fd8, 0x7cc8fb, 0x3fa2ec, 0x1f74bd] }.map(rgb);
     let q = a.w * 0.07;
     p.fill(part(0.05, 0.13, 0.42, 0.3), q, back);
     p.fill(part(0.05, 0.2, 0.9, 0.5), q, back);
+    if out > 0.0 {
+        // The first one stands in front, the others look out beside it.
+        for (b, (x, y)) in papers.iter().zip([(0.27, 0.0), (0.47, 0.06), (0.1, 0.09)]).rev() {
+            let q = part(x, 0.34 + (y - 0.3) * out, 0.44, 0.5);
+            p.fill(q, a.w * 0.03, rgb(0xf4f4f6));
+            p.image(b, q.inset(a.w * 0.015, a.w * 0.015), a.w * 0.02, 1.0);
+            p.stroke(q, a.w * 0.03, 0.6, Color::BLACK.alpha(0.22));
+        }
+    }
     let front = part(0.05, 0.29, 0.9, 0.58);
     p.fill_gradient(front, q, &[(0.0, top), (1.0, low)], false);
     p.stroke_gradient(front.inset(0.5, 0.5), q, 1.0, &[(0.0, Color::WHITE.alpha(if clear { 0.3 } else { 0.6 })), (0.4, Color::WHITE.alpha(0.08)), (1.0, Color::WHITE.alpha(0.16))], false);

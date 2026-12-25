@@ -2,7 +2,7 @@
 use crate::state::*;
 use crate::ui::*;
 use rancor_core::color::{rgb, Color};
-use rancor_core::config::{Spread, DOWNLOADS};
+use rancor_core::config::{Icons, Spread, DOWNLOADS};
 use rancor_core::dock::{bend, spread, FAN};
 use rancor_core::i18n::tr;
 use rancor_core::listing::{Item, Kind};
@@ -45,11 +45,11 @@ const CELL: (f32, f32) = (104.0, 106.0);
 const LINE: f32 = 30.0;
 const WIDE: f32 = 300.0;
 /// One of the fan, and the room for its name.
-const STEP: f32 = 56.0;
-const PICTURE: f32 = 46.0;
-const NAME: f32 = 230.0;
-/// How far the end of a fan leans to the right.
-const LEAN: f32 = 74.0;
+const STEP: f32 = 57.0;
+const PICTURE: f32 = 48.0;
+const NAME: f32 = 330.0;
+/// Between the two.
+const APART: f32 = 9.0;
 
 fn items<'a>(st: &'a State, dir: &str) -> &'a [Item] {
     let v = st.shelves.get(dir).and_then(|s| s.as_deref()).unwrap_or_default();
@@ -59,7 +59,7 @@ fn items<'a>(st: &'a State, dir: &str) -> &'a [Item] {
 pub fn way(st: &State, key: &str, dir: &str) -> Spread {
     let view = st.stack(key).map_or(Spread::Auto, |s| s.view);
     let upright = st.cfg.bar.side.upright();
-    match spread(view, items(st, dir).len(), upright) {
+    match spread(view, upright) {
         Spread::Fan if dir != st.folder(key) => Spread::Grid,
         v => v,
     }
@@ -67,10 +67,22 @@ pub fn way(st: &State, key: &str, dir: &str) -> Spread {
 fn columns(n: usize) -> usize {
     ((n as f32 * 1.5).sqrt().ceil() as usize).clamp(3, 7)
 }
+/// How far the last of a fan sticks out above its place, as its name leans to the left.
+fn rise(n: usize) -> f32 {
+    (bend(n).1.sin() * NAME * 0.8).max(6.0)
+}
+/// How much of a folder comes out as a fan. The way to the rest of it stands above that.
+fn blades(st: &State, ctx: Ctx, n: usize) -> usize {
+    let room = ctx.h - crate::layout::MENU_H - crate::layout::dock(st, ctx).h - 26.0;
+    (1..=n.min(FAN)).rev().find(|k| STEP * (k + 1) as f32 + rise(*k) <= room).unwrap_or(0)
+}
 pub fn size(st: &State, ctx: Ctx, key: &str, dir: &str) -> (f32, f32) {
     let n = items(st, dir).len();
     match way(st, key, dir) {
-        Spread::Fan => (NAME + PICTURE + LEAN, STEP * (n.min(FAN) + 1) as f32),
+        Spread::Fan => {
+            let n = blades(st, ctx, n);
+            ((NAME + PICTURE * 1.2 + bend(n).0 * STEP).ceil(), (STEP * (n + 1) as f32 + rise(n)).ceil())
+        }
         Spread::List => (WIDE, HEAD + 16.0 + (n.max(1) as f32 * LINE).min((ctx.h * 0.62).round())),
         _ => {
             let cols = columns(n);
@@ -98,12 +110,7 @@ fn does(key: &str, i: &Item) -> Act {
     }
 }
 fn picture(i: &Item) -> String {
-    if i.folder() {
-        // All of them look alike, so one will do.
-        "folder:".into()
-    } else {
-        format!("{}{}", crate::icons::SHELF, i.path)
-    }
+    format!("{}{}", crate::icons::SHELF, i.path)
 }
 
 pub fn draw(ui: &mut Ui, key: &str, dir: &str) {
@@ -166,6 +173,9 @@ pub fn body(ui: &mut Ui, key: &str, dir: &str) {
     }
 }
 fn show(ui: &Ui, i: &Item, r: Rect) {
+    if i.folder() {
+        return super::mac::folder(ui.p, r, ' ', ui.st.cfg.bar.look == Icons::Clear, &[], 0.0);
+    }
     match ui.st.icon(&picture(i)) {
         Some(b) if matches!(i.kind, Kind::Image | Kind::Video) => {
             let k = (r.w / b.w as f32).min(r.h / b.h as f32);
@@ -178,51 +188,70 @@ fn show(ui: &Ui, i: &Item, r: Rect) {
     }
 }
 
-/// The things stand on the icon they come from and lean to the side, the last one leads to the folder.
+/// The things stand on the icon they come from and lean to the side more and more. The last one leads to the folder.
 fn fan(ui: &mut Ui, key: &str, dir: &str) {
     let st = ui.st;
     let a = ui.p.area();
-    let list = &items(st, dir)[..items(st, dir).len().min(FAN)];
-    let n = list.len() + 1;
-    for k in 0..n {
+    let all = st.shelves.get(dir).and_then(|s| s.as_ref()).map_or(0, |v| v.len());
+    let list = items(st, dir);
+    let list = &list[..blades(st, ui.ctx, list.len())];
+    let rest = match all - list.len() {
+        0 => tr("Open in Files").to_string(),
+        n => tr("{} more in Files").replace("{}", &n.to_string()),
+    };
+    for k in 0..=list.len() {
         let item = list.get(k);
-        let label = item.map_or(tr("Open in Files"), |i| i.shown());
-        let x = NAME + bend(k, FAN + 1, LEAN - 4.0);
-        let y = a.h - STEP * (k + 1) as f32;
-        let wide = ui.p.measure(label, 12.5, 600).min(NAME - 34.0).ceil() + 22.0;
-        let r = rect(x - wide - 8.0, y, wide + 8.0 + PICTURE, STEP);
-        let pic = item.map(|i| (st.icon(&picture(i)), matches!(i.kind, Kind::Image | Kind::Video)));
+        let label = item.map_or(rest.as_str(), |i| i.shown());
+        let (x, lean) = bend(k);
+        let (x, y) = (NAME + PICTURE / 2.0 + x * STEP, a.h - STEP * (k as f32 + 0.5));
+        let wide = ui.p.measure(label, 12.5, 500).min(NAME - 40.0).ceil() + 24.0;
+        let flat = rect(x - PICTURE / 2.0 - APART - wide, y - STEP / 2.0, wide + APART + PICTURE, STEP);
+        // The box around it once it is turned.
+        let (sin, cos) = lean.sin_cos();
+        let (left, right, half) = (flat.x - x, flat.right() - x, PICTURE / 2.0);
+        let (x0, x1) = (left * cos - half * sin, right * cos + half * sin);
+        let (y0, y1) = (left * sin - half * cos, right * sin + half * cos);
+        let r = rect(x + x0 - 1.0, y + y0 - 1.0, x1 - x0 + 2.0, y1 - y0 + 2.0);
+        let folder = item.filter(|i| i.folder()).map(|_| st.cfg.bar.look == Icons::Clear);
+        let pic = item.map(|i| (if i.folder() { None } else { st.icon(&picture(i)) }, matches!(i.kind, Kind::Image | Kind::Video)));
         let id = item.map_or("open:".into(), |i| i.path.clone());
-        ui.out.sprites.push(Sprite { key: id.clone(), r, draw: Drawn::Fan { pic, label: label.into(), dark: ui.c.dark }, magnify: false });
+        let draw = Drawn::Fan { pic, label: label.into(), dark: ui.c.dark, lean, middle: (x - r.x, y - r.y), wide, folder };
+        ui.out.sprites.push(Sprite { key: id.clone(), r, draw, magnify: false });
         let s = ui.spot(r, label, 12.0, item.map_or(Act::Url(dir.into()), |i| does(key, i)));
-        (s.glow, s.pic) = (None, Some(id));
+        (s.glow, s.pic, s.askew) = (None, Some(id), Some((flat, (x, y), lean)));
         if let Some(i) = item {
             s.alt = Act::Open(What::Menu(Menu::File(i.path.clone())));
             s.file = Some(i.path.clone());
         }
     }
 }
-/// One of a fan: the name on a dark pill, and the picture to the right of it.
-pub fn blade(p: &rancor_compose::Painter, r: Rect, pic: Option<&(Option<std::rc::Rc<rancor_compose::Bitmap>>, bool)>, label: &str, dark: bool) {
-    let mut a = r;
-    let q = a.cut_right(PICTURE).center(PICTURE, PICTURE);
-    a.cut_right(8.0);
-    let pill = rect(a.x, a.cy() - 13.0, a.w, 26.0);
-    let (back, ink) = if dark { (rgb(0x1d1d20).alpha(0.86), Color::WHITE) } else { (rgb(0xfafafc).alpha(0.92), rgb(0x1b1b1d)) };
+/// One of a fan: its picture around `(x, y)`, and the name on a dark pill to the left of it.
+#[allow(clippy::type_complexity)]
+pub fn blade(p: &rancor_compose::Painter, (x, y): (f32, f32), wide: f32, pic: Option<&(Option<std::rc::Rc<rancor_compose::Bitmap>>, bool)>, folder: Option<bool>, label: &str, dark: bool) {
+    let q = rect(x - PICTURE / 2.0, y - PICTURE / 2.0, PICTURE, PICTURE);
+    let pill = rect(q.x - APART - wide, y - 13.0, wide, 26.0);
+    let (back, line, ink) = if dark { (rgb(0x37373a).alpha(0.84), Color::WHITE.alpha(0.1), rgb(0xf2f2f4)) } else { (rgb(0xf4f4f6).alpha(0.9), Color::WHITE.alpha(0.6), rgb(0x1b1b1d)) };
     p.fill(pill, 13.0, back);
-    p.stroke(pill.inset(0.5, 0.5), 12.5, 1.0, Color::WHITE.alpha(if dark { 0.14 } else { 0.5 }));
-    p.text(label, pill.inset(10.0, 0.0), Ui::style(12.5, 600, ink, rancor_compose::Align::Center));
+    p.stroke(pill.inset(0.5, 0.5), 12.5, 1.0, line);
+    p.text(label, pill.inset(11.0, 0.0), Ui::style(12.5, 500, ink, rancor_compose::Align::Center));
+    if let Some(clear) = folder {
+        return super::mac::folder(p, q, ' ', clear, &[], 0.0);
+    }
     match pic {
         None => {
-            p.circle(q.cx(), q.cy(), 18.0, back);
-            p.stroke(q.center(36.0, 36.0).inset(0.5, 0.5), 17.5, 1.0, Color::WHITE.alpha(if dark { 0.14 } else { 0.5 }));
-            p.icon(g::RIGHT, q, 14.0, ink);
+            p.circle(x, y, 20.0, back);
+            p.stroke(q.center(40.0, 40.0).inset(0.5, 0.5), 19.5, 1.0, line);
+            let ink = if dark { "#d8d8dc" } else { "#3a3a3e" };
+            let arrow = format!(
+                r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path fill="{ink}" d="M14 4.6 22.4 11.6 14 18.6V14.6C8.4 14.5 4.4 16.2 1.8 20 2.6 13.4 7 8.9 14 8.6Z"/></svg>"##
+            );
+            let _ = p.svg(arrow.as_bytes(), q.center(21.0, 21.0));
         }
         Some((Some(b), true)) => {
             let k = (q.w / b.w as f32).min(q.h / b.h as f32);
             p.image(b, q.center(b.w as f32 * k, b.h as f32 * k), 4.0, 1.0);
         }
         Some((Some(b), _)) => p.image_fit(b, q, 1.0),
-        Some((None, _)) => p.fill(q.inset(5.0, 3.0), 6.0, back),
+        Some((None, _)) => p.fill(q.inset(6.0, 4.0), 6.0, back),
     }
 }

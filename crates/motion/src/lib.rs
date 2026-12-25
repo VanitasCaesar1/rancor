@@ -114,6 +114,49 @@ impl Animated {
     }
 }
 
+/// What gives when it is pulled beyond its end, less and less, and draws back by itself.
+#[derive(Clone, Copy, Debug)]
+pub struct Slack(Animated);
+impl Default for Slack {
+    fn default() -> Self {
+        Self(Animated::new(0.0))
+    }
+}
+impl Slack {
+    pub fn back() -> Spring {
+        Spring::new(12.0, 1.0)
+    }
+    pub fn value(&self, now: Instant) -> f32 {
+        self.0.value(now)
+    }
+    /// Is this a way back from beyond the end?
+    pub fn relaxes(&self, now: Instant, by: f32) -> bool {
+        let x = self.0.value(now);
+        x.abs() > 1.0 && x * by < 0.0
+    }
+    /// Pulled further by `by`. Returns how far it gives now, always less than `room`; from there it draws back.
+    pub fn pull(&mut self, now: Instant, by: f32, room: f32) -> f32 {
+        let x = self.0.value(now);
+        let to = if self.relaxes(now, by) {
+            // Nothing resists on the way back, and it ends there.
+            if x > 0.0 {
+                (x + by).max(0.0)
+            } else {
+                (x + by).min(0.0)
+            }
+        } else {
+            let left = (1.0 - x.abs() / room.max(1.0)).max(0.0);
+            (x + (by * 0.5).clamp(-room / 3.0, room / 3.0) * left * left).clamp(-room, room)
+        };
+        self.0.set(to);
+        self.0.go(now, 0.0, Some(Self::back()));
+        to
+    }
+    pub fn rest(&mut self) {
+        self.0.set(0.0);
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub enum Style {
     #[default]
@@ -231,6 +274,21 @@ impl Motion {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn what_is_pulled_gives_less_and_less_and_draws_back() {
+        let (mut s, mut now) = (Slack::default(), Instant::now());
+        let mut last = (0.0, f32::MAX);
+        for _ in 0..30 {
+            now += Duration::from_millis(8);
+            let x = s.pull(now, 20.0, 100.0);
+            assert!(x > last.0 - 0.5 && x < 100.0 && x - last.0 <= last.1 + 0.01);
+            last = (x, x - last.0);
+        }
+        assert!(last.0 > 50.0 && s.relaxes(now, -1.0) && !s.relaxes(now, 1.0));
+        // The other way it is gone at once, and never comes out on the other side.
+        assert_eq!(Slack(s.0).pull(now, -500.0, 100.0), 0.0);
+        assert!(s.value(now + Duration::from_millis(900)).abs() < 0.5);
+    }
 
     #[test]
     fn arrives_and_overshoots_as_configured() {

@@ -627,7 +627,7 @@ impl Look {
                     let to = *zoom * 1.0015f32.powi(d);
                     return self.zoom(to, at, Some(Spring::new(30.0, 1.0)));
                 }
-                self.scroll.by(-d as f32 * 0.9, e.motion.follow().filter(|_| d % 120 == 0).map(|_| Spring::new(26.0, 1.0)))?;
+                self.scroll.wheel(d, &e.motion)?;
                 self.scroll.show_bar()?;
                 self.s.timer(4, Some(900));
             }

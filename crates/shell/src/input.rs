@@ -47,6 +47,8 @@ pub enum Grab {
         size: f32,
         from: f32,
     },
+    /// A menu opened by pressing. Dragging on to something in it and letting go there chooses that.
+    Menu(Instant, f32, f32),
     /// A window hanging on the pointer by its picture.
     Window,
 }
@@ -91,6 +93,7 @@ impl App {
         match e {
             Ev::Move(h, x, y) => self.moved(h, x, y),
             Ev::Leave(h) => {
+                self.corner = None;
                 // Automatic checks only pretend to have a pointer, so Windows says it is not here.
                 if matches!(self.grab, Grab::None) && !self.run.hands_off {
                     if let Some(n) = self.index(h) {
@@ -127,15 +130,46 @@ impl App {
         self.screens[n].touched(&self.st, self.motion, x, y);
         self.after(Tick::Reveal, 30);
     }
+    /// Does the pointer arrive in a corner that does something?
+    fn in_corner(&mut self, n: usize, x: i32, y: i32) -> bool {
+        let m = &self.screens[n].m;
+        let end = |v: i32, all: i32| if v <= 1 { Some(0) } else { (v >= all - 2).then_some(1) };
+        let at = end(x, m.w).zip(end(y, m.h)).map(|(r, low)| r + 2 * low);
+        let was = std::mem::replace(&mut self.corner, at);
+        let Some(i) = at.filter(|_| at != was && matches!(self.grab, Grab::None) && !self.covered.contains(&m.id)) else { return false };
+        use rancor_core::config::Corner::*;
+        let toggle = |a: &mut App, w: What| {
+            if a.panel() == Some(&w) {
+                a.close(true)
+            } else {
+                a.open(w, Some(a.here()), None)
+            }
+        };
+        match self.st.cfg.bar.corners[i] {
+            Off => return false,
+            Search => toggle(self, What::Start),
+            Home => toggle(self, What::Home),
+            Quick => toggle(self, What::Quick(crate::state::Quick::Main)),
+            _ if self.run.hands_off => {}
+            Windows => keys::send(&[VK_LWIN], VK_TAB),
+            Desktop => keys::send(&[VK_LWIN], VK_D),
+            Lock => util::session::lock(),
+        }
+        true
+    }
     fn moved(&mut self, h: isize, x: i32, y: i32) {
         let Some(n) = self.index(h) else { return };
         self.last = (self.screens[n].m.x + x, self.screens[n].m.y + y);
         if matches!(self.grab, Grab::Window) {
             return self.haul();
         }
+        if self.in_corner(n, x, y) {
+            return;
+        }
         self.at_the_edge(n);
         let (x, y) = self.screens[n].point(x, y);
         match &self.grab {
+            Grab::Menu(..) => self.point(n, Some((x, y))),
             Grab::None => {
                 self.point(n, Some((x, y)));
                 self.point_clip();
@@ -306,6 +340,7 @@ impl App {
             }
             _ => Look::Arrow,
         });
+        self.peek(spot.as_ref().and_then(|s| if let Act::Stack(p) = &s.act { Some(p.clone()) } else { None }));
         // From one open menu to the next, as long as one of them is open.
         if let (Some(Panel { what: What::Menu(open), .. }), Some(Act::Open(What::Menu(m)))) = (&self.shown.menu, spot.as_ref().map(|s| &s.act)) {
             if open.hangs() && m.hangs() && open != m {
@@ -426,7 +461,8 @@ impl App {
             if self.soft {
                 self.close(false);
             }
-            self.shown.tip = Some(Panel { what: What::Tip(t), monitor: mon, from: r });
+            let what = if self.st.mac() && slot == Slot::Bar(Island::Apps) { What::Label(t) } else { What::Tip(t) };
+            self.shown.tip = Some(Panel { what, monitor: mon, from: r });
             self.dirty |= topic::VIEW;
         }
     }
@@ -471,6 +507,19 @@ impl App {
             self.keep_open(h);
         }
         win::capture(Some(h));
+        // What hangs from the menu bar is there as soon as the button is down, and so are the menus of the dock.
+        let at_once = match (button, slot) {
+            _ if !self.st.mac() => None,
+            (Button::Left, Slot::Bar(Island::Menu)) => matches!(spot.act, Act::Open(What::Menu(_))).then_some(&spot.act),
+            (Button::Left, Slot::Bar(Island::Status | Island::Pill)) => matches!(spot.act, Act::Toggle(_)).then_some(&spot.act),
+            (Button::Right, Slot::Bar(Island::Apps)) => matches!(spot.alt, Act::Open(What::Menu(_))).then_some(&spot.alt),
+            _ => None,
+        };
+        if let Some(act) = at_once {
+            self.grab = Grab::Menu(Instant::now(), x, y);
+            self.cancel(Tick::Hold);
+            return self.act(act.clone(), At { monitor: self.screens[n].m.id, slot, from: r, x, y });
+        }
         self.grab = match (&spot.act, button) {
             (Act::Slide(s), Button::Left) => {
                 let thick = spot.r.h > 26.0;
@@ -570,6 +619,17 @@ impl App {
                 self.squeeze(n, slot, false);
                 self.feel(n, slot, place, None);
             }
+            // A click leaves the menu open. Whoever held the button on the way chooses by letting go.
+            Grab::Menu(since, px, py) if since.elapsed() > Duration::from_millis(350) || (x - px).hypot(y - py) > 24.0 => match self.screens[n].hit(&self.st, x, y) {
+                Some((slot @ Slot::Menu, place)) => {
+                    if let Some((spot, from)) = place.and_then(|p| self.screens[n].spot(slot, p)).map(|(s, r)| (s.clone(), r)) {
+                        self.act(spot.act, At { monitor: self.screens[n].m.id, slot, from, x, y });
+                    }
+                }
+                Some((Slot::Bar(_), Some(_))) => {}
+                _ if self.shown.menu.is_some() => self.close_menu(),
+                _ => {}
+            },
             Grab::Slide(s, ..) => self.slide_end(&s),
             Grab::App(id, ..) => self.drop_app(n, &id, Some((x, y))),
             Grab::Edge { .. } => self.after(Tick::Restyle, 0),
@@ -608,7 +668,7 @@ impl App {
                 self.shown.cargo = None;
                 self.dirty |= topic::VIEW;
             }
-            Grab::Text(..) => {}
+            Grab::Text(..) | Grab::Menu(..) => {}
         }
     }
 
@@ -720,7 +780,7 @@ impl App {
             self.dirty |= topic::APPS;
         }
         // Whoever lets go here is told what that does.
-        let word = (deep > GONE && self.removable(id, stays)).then(|| What::Tip(tr("Remove").into()));
+        let word = (deep > GONE && self.removable(id, stays)).then(|| What::Label(tr("Remove").into()));
         if word.is_some() || self.shown.tip.is_some() {
             let monitor = self.screens[n].m.id;
             let half = d.icon / 2.0;
@@ -818,8 +878,8 @@ impl App {
         let (win, slot, place, x, y) = (*win, *slot, *place, *x, *y);
         let Some(n) = self.index(win) else { return };
         let Some((s, from)) = self.screens[n].spot(slot, place).map(|(s, r)| (s.clone(), r)) else { return };
-        self.grab = Grab::None;
-        win::capture(None);
+        // Still held, it can go on to something in the menu.
+        self.grab = Grab::Menu(Instant::now(), x, y);
         self.feel(n, slot, place, None);
         self.act(s.alt, At { monitor: self.screens[n].m.id, slot, from, x, y });
     }
@@ -892,7 +952,7 @@ impl App {
         }
         let _ = self.screens[n].with(&self.st, self.motion, slot, |cx, s| {
             let what = s.what.clone();
-            s.page.scroll(cx, &what, -delta as f32 / 120.0 * NOTCH)
+            s.page.scroll(cx, &what, -delta as f32 / 120.0 * NOTCH, delta % 120 != 0)
         });
         self.hover = None;
         self.point(n, Some((x, y)));
@@ -1115,7 +1175,7 @@ impl App {
     fn dock_go(&mut self, w: isize, p: Place) {
         self.show_focus(Some((w, Slot::Bar(Island::Apps), p)));
         let Some(n) = self.index(w) else { return };
-        let tip = self.screens[n].spot(Slot::Bar(Island::Apps), p).and_then(|(s, r)| Some(Panel { what: What::Tip(s.tip.clone()?), monitor: self.screens[n].m.id, from: r }));
+        let tip = self.screens[n].spot(Slot::Bar(Island::Apps), p).and_then(|(s, r)| Some(Panel { what: What::Label(s.tip.clone()?), monitor: self.screens[n].m.id, from: r }));
         self.shown.tip = tip;
         self.dirty |= topic::VIEW;
     }
@@ -1539,7 +1599,7 @@ impl App {
             // Its place may have moved, as the others make room.
             if let (Some((_, r, label)), Some(tip)) = (now, &mut self.shown.tip) {
                 if tip.from != r {
-                    *tip = Panel { what: What::Tip(label), monitor, from: r };
+                    *tip = Panel { what: What::Label(label), monitor, from: r };
                     self.dirty |= topic::VIEW;
                 }
             }
@@ -1571,12 +1631,37 @@ impl App {
             if matches!(o, Over::NewApp(_) | Over::NewStack(_)) {
                 self.later(Tick::Gap, if open { 0 } else { 160 });
             }
-            self.shown.tip = Some(Panel { what: What::Tip(label), monitor, from: r });
+            self.shown.tip = Some(Panel { what: What::Label(label), monitor, from: r });
             self.over = Some(o);
         } else {
             self.shown.tip = None;
         }
         self.dirty |= topic::VIEW;
+    }
+    /// The papers in this folder look out of it, those of others go back.
+    fn peek(&mut self, at: Option<String>) {
+        if at.is_none() && self.st.peek.is_empty() {
+            return;
+        }
+        if let Some(p) = at.as_ref().filter(|p| !self.st.peek.iter().any(|x| x.0 == **p)) {
+            self.st.peek.push((p.clone(), rancor_motion::Animated::new(0.0)));
+        }
+        let (now, on) = (Instant::now(), self.motion.follow());
+        for (p, v) in &mut self.st.peek {
+            let to = if at.as_ref() == Some(p) { 1.0 } else { 0.0 };
+            if v.target() != to {
+                v.go(now, to, on);
+            }
+        }
+        self.later(Tick::Peek, 0);
+    }
+    pub fn peeking(&mut self) {
+        let now = Instant::now();
+        self.dirty |= topic::APPS;
+        if self.st.peek.iter().any(|p| !p.1.settled(now)) {
+            self.after(Tick::Peek, 12);
+        }
+        self.st.peek.retain(|p| p.1.target() > 0.0 || !p.1.settled(now));
     }
     /// The others move apart where the files are going to be.
     pub fn make_room(&mut self) {

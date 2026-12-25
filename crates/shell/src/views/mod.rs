@@ -15,8 +15,11 @@ pub mod welcome;
 pub mod widgets;
 
 use crate::state::*;
-use crate::ui::{Ctx, Ui};
+use crate::ui::{Ctx, Drawn, Sprite, Ui};
 use rancor_compose::painter::Shared;
+use rancor_core::color::{rgb, Color};
+use rancor_core::config::Edge;
+use rancor_core::rect;
 
 /// Parts of the state. A view is painted again only when one of its parts changed.
 pub mod topic {
@@ -69,7 +72,7 @@ pub fn title(st: &State, w: &What) -> String {
         What::Menu(Menu::Uninstall(id)) => menu::question(st, id),
         What::Menu(Menu::EmptyBin) => tr("Delete everything in it for good?").into(),
         What::Menu(_) => tr("Menu").into(),
-        What::Tip(t) => t.clone(),
+        What::Tip(t) | What::Label(t) => t.clone(),
         What::Island(i) | What::Widget(i) => settings::island_name(*i).into(),
     }
 }
@@ -103,7 +106,7 @@ pub fn topics(w: &What) -> u32 {
         What::Windows(_) | What::Carried(_) => APPS | ICONS,
         What::Stack(..) => SHELVES | ICONS | VIEW,
         What::Menu(_) => VIEW,
-        What::Tip(_) => 0,
+        What::Tip(_) | What::Label(_) => 0,
         What::Settings(Page::Wallpaper) => VIEW | EDIT | ICONS | WALL,
         What::Settings(p) if p.of_windows() => VIEW | EDIT | ICONS | NET | SOUND | POWER,
         What::Settings(_) | What::Welcome(_) => VIEW | EDIT | ICONS | UPDATE,
@@ -147,6 +150,7 @@ pub fn size(st: &State, sh: &Shared, ctx: Ctx, w: &What) -> (f32, f32) {
         What::Carried(_) => widgets::PREVIEW,
         What::Stack(k, d) => stack::size(st, ctx, k, d),
         What::Menu(m) => menu::size(st, sh, m),
+        What::Label(t) => (sh.measure(t, 13.0, 400, None).0.min(420.0).ceil() + 26.0, 30.0),
         What::Tip(t) => (sh.measure(t, 12.5, 400, None).0.min(420.0).ceil() + 22.0 + if swatch(t).is_some() { 22.0 } else { 0.0 }, 30.0),
         What::Settings(_) => (settings::W.min(ctx.w - 24.0), settings::H.min(ctx.h - 90.0)),
         What::Welcome(_) => welcome::SIZE,
@@ -167,7 +171,7 @@ pub fn way(a: &What, b: &What) -> f32 {
 }
 /// Whether one simply takes the place of the other, as colours under a moving pointer do.
 pub fn flows(a: &What, b: &What) -> bool {
-    matches!((a, b), (What::Settings(_), What::Settings(_))) || matches!((a, b), (What::Tip(_), What::Tip(_)))
+    matches!((a, b), (What::Settings(_), What::Settings(_))) || matches!((a, b), (What::Tip(_), What::Tip(_)) | (What::Label(_), What::Label(_)))
 }
 /// A tip that names a colour shows it too.
 fn swatch(t: &str) -> Option<rancor_core::color::Color> {
@@ -183,6 +187,7 @@ pub fn radius(w: &What, h: f32) -> f32 {
         What::Menu(_) => 20.0,
         What::Carried(_) => 15.0,
         What::Tip(_) => 11.0,
+        What::Label(_) => 15.0,
         What::Stack(..) => 26.0,
         What::Widget(_) | What::Weather | What::Windows(_) => 28.0,
         // Runs along the round tiles in its corners.
@@ -205,6 +210,18 @@ pub fn draw(ui: &mut Ui, w: &What) {
         What::Widget(_) | What::Weather | What::Windows(_) | What::Carried(_) => widgets::draw(ui, w),
         What::Menu(m) => menu::draw(ui, m),
         What::Stack(k, d) => stack::draw(ui, k, d),
+        What::Label(t) => {
+            let a = ui.p.area();
+            let to = ui.st.cfg.bar.side;
+            let r = match to {
+                Edge::Left => rect(-6.0, a.cy() - 8.0, 6.5, 16.0),
+                Edge::Right => rect(a.right() - 0.5, a.cy() - 8.0, 6.5, 16.0),
+                _ => rect(a.cx() - 8.0, a.bottom() - 0.5, 16.0, 6.5),
+            };
+            let fill = if ui.c.dark { rgb(0x1d2023).alpha(0.9) } else { rgb(0xf4f4f6).alpha(0.86) };
+            ui.out.sprites.push(Sprite { key: "tail:".into(), r, draw: Drawn::Tail(fill, Color::WHITE.alpha(0.16), to), magnify: false });
+            ui.center(t, a.inset(6.0, 0.0), 13.0, 400, ui.c.text)
+        }
         What::Tip(t) => {
             let mut a = ui.p.area();
             if let Some(c) = swatch(t) {

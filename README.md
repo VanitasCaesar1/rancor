@@ -27,7 +27,12 @@ rancor.exe              the real thing
 rancor.exe --install    copies it to your programs, with a shortcut
 rancor.exe --quit       ends it, the taskbar comes back
 rancor.exe --restore    brings the taskbar back if all else fails
+rancor.exe --files      a window of Files; a folder can follow
+rancor.exe --preview    a file in Preview
 ```
+
+In the dock: Win+T for the keyboard, Ctrl+click shows an app in its folder, Alt+click hides the app in front, Ctrl+Alt+click all
+others, Shift+click opens another window, and the wheel shows its windows.
 
 Settings live in `%LOCALAPPDATA%\Rancor`. Needs Windows 11 on x64.
 

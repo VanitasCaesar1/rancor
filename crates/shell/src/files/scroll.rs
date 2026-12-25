@@ -4,7 +4,7 @@ use rancor_compose::parts::{glide, Frame};
 use rancor_compose::{Gfx, Layer, Painter};
 use rancor_core::color::Color;
 use rancor_core::{rect, Rect};
-use rancor_motion::{Animated, Spring};
+use rancor_motion::{Animated, Slack, Spring};
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::rc::Rc;
@@ -33,6 +33,7 @@ pub struct Scroll {
     pub total: f32,
     scale: f32,
     y: Animated,
+    slack: Slack,
     bar: Frame,
     bar_on: bool,
 }
@@ -57,6 +58,7 @@ impl Scroll {
             total: 0.0,
             scale: 1.0,
             y: Animated::new(0.0),
+            slack: Slack::default(),
             bar,
             bar_on: false,
         })
@@ -120,6 +122,28 @@ impl Scroll {
     }
     pub fn by(&mut self, d: f32, on: Option<Spring>) -> Result<bool> {
         self.to(self.goal() + d, on)
+    }
+    /// The wheel: whole notches glide, but a finger on a touchpad speaks in small steps and is followed at once.
+    /// It can also pull the content a little beyond its ends.
+    pub fn wheel(&mut self, d: i32, motion: &rancor_motion::Motion) -> Result<()> {
+        let by = -d as f32 * 0.9;
+        if d % 120 == 0 || motion.reduced {
+            return self.by(by, motion.follow().map(|_| Spring::new(26.0, 1.0))).map(|_| ());
+        }
+        let now = Instant::now();
+        let to = self.goal() + by;
+        let past = if self.slack.relaxes(now, by) { by } else { to - to.clamp(0.0, self.most() / self.scale) };
+        if past == 0.0 || !self.scrolls() {
+            self.slack.rest();
+            return self.by(by, None).map(|_| ());
+        }
+        self.by(by - past, None)?;
+        let x = self.slack.pull(now, past, (self.view.h * 0.22).min(140.0));
+        for v in [&self.body, &self.above] {
+            glide(v, 0.0, -(self.y.target() + x * self.scale).round(), None)?;
+            glide(v, 0.0, -self.y.target(), Some(Slack::back()))?;
+        }
+        Ok(())
     }
     /// Bring a part of the content into view.
     pub fn show(&mut self, from: f32, to: f32, on: Option<Spring>) -> Result<bool> {

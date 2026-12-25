@@ -14,6 +14,20 @@ The first version of Rancor.
 - A second style for the bar, under *Settings → Bar → Style*: **Mac**. A menu bar along the top with the app in front and menus for
   it, and a dock at the bottom that grows under the pointer, with a dot under what is open, badges, Downloads and the Recycle Bin.
   Its icons all have one shape, in colour or as clear glass. *Pill* stays as it was.
+- A dock with all that belongs to it. Folders and files stand in it, and what is in a folder comes out as a fan, a grid or a list;
+  its papers look out when it is pointed at. A minimised window flies into the dock and stays there as a small live picture, or goes
+  into its app. The dock stands at the bottom, on the left or on the right. Pull its divider to resize it, pull things out to remove
+  them, and drop files on an app, a folder, the bin or in between, where a gap opens for them. Recent apps stay for a while, a pale
+  dot is for what runs without a window, and Win+T gives the dock the keyboard.
+- *Settings* has become an app: Wi-Fi, Bluetooth, displays, sound, power, startup apps and more of Windows next to Rancor's own.
+- **Files** and **Preview**, two apps in the same program. Files has icons and a list, search, undo, zip and drag and
+  drop, and the space bar for a quick look. Preview shows pictures, film, sound, PDF, Markdown, code and text.
+- The words of a song in the pill as they are sung. They come from [LRCLIB](https://lrclib.net), which is asked by title and artist,
+  so this is off until you turn it on.
+- The battery of headphones when they connect.
+- Glass of three kinds: *Liquid Glass*, blurred as things move behind it; *Frosted*, which costs next to nothing; and one plain colour.
+  *Automatic* goes by what the computer can do.
+- Corners of the screen can do something: all windows, the desktop, search, the home panel, quick settings, or lock.
 - A world clock. Name a city under *Settings → Weather and accounts*; the time comes from Windows, nobody is asked.
 - Search has two sides: what was found, and next to it everything that can be done with the chosen one, with the keys for it.
   Ctrl+Shift+Enter runs as administrator, Ctrl+Enter shows the file in its folder, Shift+Enter opens another window and
@@ -31,6 +45,8 @@ The first version of Rancor.
 - When nothing moves, the screen rests. A long title used to go round for ever and the bars of the song never stood still, so
   Windows drew every frame of the screen for them. A title now passes by once, and again when pointed at.
 - Far fewer wake-ups while idle, and about a fifth less memory after start.
+- Menus are there as soon as the button is down. Keep it down, go on to a line and let go to choose it.
+- What is scrolled follows a finger on the touchpad at once, and gives a little at its ends.
 - The icons of Start are there before it is opened, and panels open a little quicker.
 
 ### Better, from Smooth after 0.4.0

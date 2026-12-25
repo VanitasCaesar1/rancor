@@ -48,6 +48,8 @@ pub enum What {
     Carried(isize),
     Menu(Menu),
     Tip(String),
+    /// The name of something in the dock, with a point towards it.
+    Label(String),
     Settings(Page),
     Welcome(u8),
 }
@@ -485,6 +487,9 @@ pub struct State {
     pub at_login: bool,
     /// What is being dragged out of the dock takes no room there.
     pub lifted: Option<String>,
+    /// The folder of the dock that is open, and those whose papers look out as they are pointed at.
+    pub unfolded: Option<String>,
+    pub peek: Vec<(String, rancor_motion::Animated)>,
     /// Something is about to be put in front of this app or folder in the dock.
     pub gap: Option<rancor_core::dock::Thing>,
     pub taskbar_pins: Vec<String>,
@@ -605,6 +610,8 @@ impl State {
             at_login: false,
             lifted: None,
             gap: None,
+            unfolded: None,
+            peek: vec![],
             taskbar_pins: vec![],
             shortcuts: vec![],
             icons: Default::default(),

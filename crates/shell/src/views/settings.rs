@@ -581,6 +581,27 @@ fn rows(l: &mut List, p: Page) {
                 let on = cfg.bar.order.contains(&i);
                 l.switch(island_name(i), "", on, Act::Set(Rc::new(move |c| if on { c.bar.order.retain(|x| *x != i) } else { c.bar.order.push(i) })));
             }
+            l.section(tr("Corners of the screen"));
+            l.note(tr("Push the pointer into a corner and this happens."));
+            for (i, name) in [tr("Upper left"), tr("Upper right"), tr("Lower left"), tr("Lower right")].into_iter().enumerate() {
+                let on = cfg.bar.corners[i];
+                let items: Vec<Pick> = Corner::ALL
+                    .iter()
+                    .map(|&c| {
+                        let label = match c {
+                            Corner::Off => tr("Nothing"),
+                            Corner::Windows => tr("All windows"),
+                            Corner::Desktop => tr("Desktop"),
+                            Corner::Search => tr("Start and search"),
+                            Corner::Home => tr("Home panel"),
+                            Corner::Quick => tr("Quick settings"),
+                            Corner::Lock => tr("Lock"),
+                        };
+                        (label, on == c, Rc::new(move |x: &mut Config| x.bar.corners[i] = c) as Change)
+                    })
+                    .collect();
+                l.pick(name, "", &items);
+            }
             l.section(tr("Apps"));
             if !mac {
                 l.toggle(tr("Magnify icons"), "", cfg.bar.magnify, |c| c.bar.magnify ^= true);

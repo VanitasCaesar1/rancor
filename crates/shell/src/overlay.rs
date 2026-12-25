@@ -437,7 +437,7 @@ impl Overlay {
                 What::Menu(_) => layout::at(st, cx.ctx, p.from.x, p.from.y, s),
                 What::Home | What::Quick(_) if st.mac() => layout::corner(cx.ctx, s),
                 What::Start | What::Clips if st.mac() => layout::spotlight(cx.ctx, s),
-                What::Tip(_) if st.mac() && layout::on_dock(st, cx.ctx, p.from.cx(), p.from.cy()) => name_place(st, cx.ctx, &dock, island, p.from, lens_x, s),
+                What::Label(_) if layout::on_dock(st, cx.ctx, p.from.cx(), p.from.cy()) => name_place(st, cx.ctx, &dock, island, p.from, lens_x, s),
                 What::Stack(key, dir) => {
                     let mid = dock.along(p.from.cx(), p.from.cy());
                     let r = layout::by_dock(st, cx.ctx, mid, s, 10.0);
@@ -448,7 +448,7 @@ impl Overlay {
                     }
                 }
                 What::Windows(_) if st.mac() => layout::by_dock(st, cx.ctx, dock.along(p.from.cx(), p.from.cy()), s, 10.0),
-                What::Tip(_) if st.mac() => layout::above(st, cx.ctx, p.from, s, 9.0),
+                What::Tip(_) | What::Label(_) if st.mac() => layout::above(st, cx.ctx, p.from, s, 9.0),
                 // Magnified apps reach above the bar.
                 What::Tip(_) => layout::above(st, cx.ctx, p.from, s, if apps.is_some_and(|a| a.contains(p.from.cx(), p.from.cy())) { 19.0 } else { 9.0 }),
                 _ => layout::above(st, cx.ctx, p.from, s, 10.0),
@@ -486,7 +486,8 @@ impl Overlay {
                     if fan(&p.what) {
                         s.page.unfold(&cx, views::stack::root((r.w, r.h)), true)?;
                     }
-                    let (small, time) = if matches!(p.what, What::Menu(_) | What::Tip(_)) || fan(&p.what) { (1.0, time.mul_f32(0.6)) } else { (1.0 - (16.0 / r.h.max(r.w)).min(0.08), time) };
+                    let (small, time) =
+                        if matches!(p.what, What::Menu(_) | What::Tip(_) | What::Label(_)) || fan(&p.what) { (1.0, time.mul_f32(0.6)) } else { (1.0 - (16.0 / r.h.max(r.w)).min(0.08), time) };
                     s.glass.pop_in((at.0 * self.scale, at.1 * self.scale), small, time)?;
                     *slot = Some(s);
                 }
@@ -703,6 +704,13 @@ impl Overlay {
                 Edge::Left => (0, 0, 2, h, 0),
                 Edge::Right => (w - 2, 0, w, h, 0),
             });
+        }
+        if !self.kept_off {
+            let (w, h) = (self.m.w, self.m.h);
+            for (i, _) in st.cfg.bar.corners.iter().enumerate().filter(|c| *c.1 != rancor_core::config::Corner::Off) {
+                let (x, y) = ((w - 2) * (i as i32 % 2), (h - 2) * (i as i32 / 2));
+                v.push((x, y, x + 2, y + 2, 0));
+            }
         }
         let resting: Vec<Rect> = self.bar.iter().filter(|b| self.side.shows(b.0) && matches!(b.1.what, What::Island(_))).map(|b| b.1.rect).collect();
         for r in resting {

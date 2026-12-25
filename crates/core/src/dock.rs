@@ -103,20 +103,20 @@ pub fn rank(items: &mut Vec<Item>, by: Rank) {
     });
 }
 /// The most that comes out as a fan.
-pub const FAN: usize = 9;
-/// How to show so many things. A dock at the side has no room for a fan.
-pub fn spread(view: Spread, n: usize, upright: bool) -> Spread {
+pub const FAN: usize = 11;
+/// How to show what is in a folder. A dock at the side has no room for a fan.
+pub fn spread(view: Spread, upright: bool) -> Spread {
     match view {
         Spread::Auto | Spread::Fan if upright => Spread::Grid,
-        Spread::Auto if n <= FAN => Spread::Fan,
-        Spread::Auto => Spread::Grid,
+        Spread::Auto => Spread::Fan,
         v => v,
     }
 }
-/// How far to the right the thing at `i` of a fan is, counted from the dock, if the last one ends up at `wide`.
-pub fn bend(i: usize, n: usize, wide: f32) -> f32 {
-    let t = i as f32 / (n.max(2) - 1) as f32;
-    wide * t * t
+/// How far to the right the thing at `i` of a fan is, in steps of the fan, and how far it leans, in radians.
+/// The first one stands straight on the dock, and each one leans a little more than the one below it.
+pub fn bend(i: usize) -> (f32, f32) {
+    let (i, a, b) = (i as f32, 0.04, 0.0104);
+    (a * i + b * i * i, if i == 0.0 { 0.0 } else { (a + 2.0 * b * i).atan() })
 }
 
 #[cfg(test)]
@@ -192,10 +192,9 @@ mod tests {
         assert_eq!(names(&v), ["b9.txt", "b10.txt", "a.zip"]);
         rank(&mut v, Rank::Name);
         assert_eq!(names(&v), ["a.zip", "b9.txt", "b10.txt"]);
-        assert_eq!(
-            (spread(Spread::Auto, 4, false), spread(Spread::Auto, 40, false), spread(Spread::Fan, 4, true), spread(Spread::List, 4, true)),
-            (Spread::Fan, Spread::Grid, Spread::Grid, Spread::List)
-        );
-        assert_eq!((bend(0, 9, 60.0), bend(8, 9, 60.0), bend(0, 1, 60.0)), (0.0, 60.0, 0.0));
+        assert_eq!((spread(Spread::Auto, false), spread(Spread::Fan, true), spread(Spread::List, true)), (Spread::Fan, Spread::Grid, Spread::List));
+        assert_eq!(bend(0), (0.0, 0.0));
+        let ((x, lean), (_, less)) = (bend(FAN), bend(FAN - 1));
+        assert!((1.5..2.0).contains(&x) && less < lean && (14.0..16.0).contains(&lean.to_degrees()));
     }
 }
