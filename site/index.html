@@ -3,137 +3,163 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Rancor, a glass shell for Windows 11</title>
-<meta name="description" content="Rancor replaces the Windows 11 taskbar, Start menu and Alt+Tab with a menu bar, a dock and one search for everything. Free, open source, 5.8 MB.">
-<meta name="theme-color" content="#14173f">
-<meta property="og:title" content="Rancor, a glass shell for Windows 11">
-<meta property="og:description" content="A menu bar, a dock and one search for everything. Free, open source, 5.8 MB.">
+<title>Rancor: tear off the taskbar</title>
+<meta name="description" content="Rancor rips out the Windows 11 taskbar and puts in liquid glass: a menu bar, a dock and one search for everything. Free, open source, 5.8 MB.">
+<meta name="theme-color" content="#1a0410">
+<meta property="og:title" content="Rancor: tear off the taskbar">
+<meta property="og:description" content="A menu bar, a dock and one search for everything, in liquid glass. Free and open source, for Windows 11.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://vanitascaesar1.github.io/rancor/">
 <meta property="og:image" content="https://vanitascaesar1.github.io/rancor/img/card.jpg">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="img/mark.svg" type="image/svg+xml">
+<link rel="preload" href="font/anybody.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
+<script>if(!matchMedia('(prefers-reduced-motion: reduce)').matches&&window.WebGL2RenderingContext)document.documentElement.classList.add('live')</script>
 </head>
-<body data-bar="mac" data-kind="liquid">
-<svg class="scene" viewBox="0 0 1600 1000" preserveAspectRatio="xMidYMax slice" aria-hidden="true" focusable="false"><defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#14173f"/><stop offset=".32" stop-color="#352f72"/><stop offset=".52" stop-color="#70468a"/><stop offset=".66" stop-color="#bd668c"/><stop offset=".76" stop-color="#f08f72"/><stop offset=".86" stop-color="#ffc48a"/></linearGradient><radialGradient id="glow"><stop offset="0" stop-color="#ffe9c6" stop-opacity=".85"/><stop offset=".35" stop-color="#ffc9a0" stop-opacity=".35"/><stop offset="1" stop-color="#ff9f8c" stop-opacity="0"/></radialGradient><linearGradient id="h0" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e88c8c"/><stop offset=".75" stop-color="#c4688c"/></linearGradient><linearGradient id="h1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ba608a"/><stop offset=".75" stop-color="#8a4884"/></linearGradient><linearGradient id="h2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#804682"/><stop offset=".75" stop-color="#563476"/></linearGradient><linearGradient id="h3" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4e3270"/><stop offset=".75" stop-color="#2a2256"/></linearGradient><linearGradient id="h4" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#282250"/><stop offset=".75" stop-color="#121436"/></linearGradient></defs><rect width="1600" height="1000" fill="url(#sky)"/><g class="stars" fill="#fff"><circle cx="955" cy="186" r="1.0" opacity="0.99"/><circle cx="1075" cy="328" r="1.3" opacity="0.94"/><circle cx="119" cy="618" r="0.7" opacity="0.44"/><circle cx="1588" cy="37" r="0.8" opacity="0.32"/><circle cx="115" cy="418" r="1.3" opacity="0.87"/><circle cx="1186" cy="40" r="1.1" opacity="0.65"/><circle cx="326" cy="553" r="0.6" opacity="0.86"/><circle cx="234" cy="17" r="1.1" opacity="0.82"/><circle cx="1381" cy="507" r="1.3" opacity="0.82"/><circle cx="58" cy="210" r="0.6" opacity="0.76"/><circle cx="613" cy="186" r="1.2" opacity="0.52"/><circle cx="1399" cy="346" r="0.7" opacity="0.62"/><circle cx="918" cy="257" r="0.8" opacity="0.89"/><circle cx="961" cy="219" r="1.1" opacity="0.71"/><circle cx="639" cy="356" r="0.7" opacity="0.36"/><circle cx="946" cy="326" r="0.9" opacity="0.51"/><circle cx="723" cy="49" r="1.2" opacity="0.44"/><circle cx="193" cy="527" r="1.0" opacity="0.73"/><circle cx="1492" cy="154" r="0.9" opacity="0.58"/><circle cx="1011" cy="422" r="0.7" opacity="0.43"/><circle cx="988" cy="0" r="0.8" opacity="0.84"/><circle cx="1226" cy="268" r="0.8" opacity="0.66"/><circle cx="406" cy="181" r="1.3" opacity="0.50"/><circle cx="952" cy="36" r="1.3" opacity="0.78"/><circle cx="718" cy="108" r="1.2" opacity="0.50"/><circle cx="354" cy="282" r="1.2" opacity="0.55"/><circle cx="2" cy="261" r="0.6" opacity="0.99"/><circle cx="444" cy="357" r="1.0" opacity="0.93"/><circle cx="1154" cy="604" r="0.7" opacity="0.46"/><circle cx="793" cy="244" r="1.2" opacity="0.65"/><circle cx="1510" cy="483" r="1.0" opacity="0.94"/><circle cx="623" cy="362" r="1.3" opacity="0.62"/><circle cx="540" cy="461" r="1.3" opacity="0.91"/><circle cx="289" cy="152" r="0.8" opacity="0.33"/><circle cx="218" cy="410" r="1.2" opacity="0.46"/><circle cx="884" cy="177" r="0.7" opacity="0.72"/><circle cx="1028" cy="569" r="1.3" opacity="0.47"/><circle cx="1090" cy="74" r="1.2" opacity="0.53"/><circle cx="499" cy="430" r="0.6" opacity="0.89"/><circle cx="568" cy="171" r="1.1" opacity="0.63"/><circle cx="890" cy="578" r="0.9" opacity="0.99"/><circle cx="119" cy="362" r="1.1" opacity="0.41"/><circle cx="973" cy="475" r="1.0" opacity="0.34"/><circle cx="1433" cy="295" r="0.9" opacity="0.88"/><circle cx="1209" cy="98" r="1.3" opacity="0.53"/><circle cx="156" cy="136" r="0.6" opacity="0.83"/><circle cx="1226" cy="358" r="0.5" opacity="0.58"/><circle cx="1304" cy="275" r="0.7" opacity="0.45"/><circle cx="256" cy="371" r="1.0" opacity="0.52"/><circle cx="1053" cy="77" r="1.3" opacity="0.38"/><circle cx="1584" cy="87" r="0.7" opacity="0.36"/><circle cx="1105" cy="271" r="1.1" opacity="0.32"/><circle cx="98" cy="0" r="0.6" opacity="0.65"/><circle cx="98" cy="612" r="0.8" opacity="0.41"/><circle cx="340" cy="201" r="0.9" opacity="0.66"/><circle cx="1568" cy="440" r="1.0" opacity="0.41"/><circle cx="453" cy="492" r="1.2" opacity="0.65"/><circle cx="139" cy="450" r="1.2" opacity="0.34"/><circle cx="181" cy="198" r="0.7" opacity="0.48"/><circle cx="1020" cy="345" r="1.3" opacity="0.68"/><circle cx="1376" cy="315" r="0.6" opacity="0.75"/><circle cx="820" cy="328" r="1.2" opacity="0.99"/><circle cx="992" cy="427" r="1.3" opacity="0.53"/><circle cx="1468" cy="309" r="1.3" opacity="0.97"/><circle cx="1496" cy="537" r="1.0" opacity="0.33"/><circle cx="1127" cy="51" r="1.0" opacity="0.32"/><circle cx="1528" cy="8" r="1.3" opacity="0.89"/><circle cx="70" cy="272" r="0.6" opacity="0.66"/><circle cx="81" cy="212" r="0.7" opacity="0.60"/><circle cx="1252" cy="483" r="1.3" opacity="0.55"/><circle cx="1313" cy="336" r="1.0" opacity="0.39"/><circle cx="918" cy="327" r="0.6" opacity="0.49"/><circle cx="16" cy="105" r="0.8" opacity="0.51"/><circle cx="850" cy="611" r="1.0" opacity="0.71"/><circle cx="1454" cy="578" r="1.3" opacity="0.69"/><circle cx="1188" cy="54" r="0.6" opacity="0.63"/><circle cx="1490" cy="403" r="0.5" opacity="0.43"/><circle cx="1202" cy="487" r="1.2" opacity="0.85"/><circle cx="654" cy="25" r="0.7" opacity="0.77"/><circle cx="1104" cy="277" r="1.1" opacity="0.46"/><circle cx="466" cy="8" r="1.3" opacity="0.96"/><circle cx="158" cy="244" r="0.8" opacity="0.84"/><circle cx="1411" cy="71" r="0.7" opacity="0.38"/><circle cx="1083" cy="196" r="1.0" opacity="0.99"/><circle cx="396" cy="423" r="1.4" opacity="0.98"/><circle cx="1037" cy="425" r="1.0" opacity="0.88"/><circle cx="1025" cy="339" r="1.2" opacity="0.66"/><circle cx="171" cy="174" r="1.4" opacity="0.90"/><circle cx="1596" cy="407" r="0.6" opacity="0.76"/><circle cx="433" cy="616" r="1.1" opacity="0.44"/></g><g class="sun"><circle cx="620" cy="690" r="330" fill="url(#glow)"/><circle cx="620" cy="690" r="46" fill="#fff4dc"/></g><path class="hill" style="--k:1" d="M0 735.4L20 740.2L40 744.6L60 748.4L80 751.6L100 754.1L120 756.0L140 757.1L160 757.6L180 757.5L200 756.7L220 755.4L240 753.6L260 751.3L280 748.8L300 746.1L320 743.2L340 740.3L360 737.4L380 734.6L400 732.0L420 729.7L440 727.6L460 725.8L480 724.3L500 723.1L520 722.2L540 721.6L560 721.1L580 720.9L600 720.7L620 720.5L640 720.4L660 720.1L680 719.6L700 718.9L720 718.0L740 716.7L760 715.0L780 713.0L800 710.6L820 707.8L840 704.7L860 701.3L880 697.7L900 694.0L920 690.1L940 686.3L960 682.6L980 679.1L1000 675.9L1020 673.1L1040 670.8L1060 669.1L1080 667.9L1100 667.5L1120 667.7L1140 668.7L1160 670.5L1180 672.9L1200 676.1L1220 679.9L1240 684.2L1260 689.0L1280 694.3L1300 699.8L1320 705.5L1340 711.2L1360 716.9L1380 722.5L1400 727.8L1420 732.7L1440 737.2L1460 741.2L1480 744.6L1500 747.4L1520 749.5L1540 751.1L1560 752.0L1580 752.3L1600 752.0V1400H0Z" fill="url(#h0)"/><path class="hill" style="--k:2" d="M0 788.5L20 785.1L40 782.4L60 780.7L80 779.7L100 779.4L120 779.3L140 779.3L160 779.0L180 778.1L200 776.3L220 773.3L240 769.2L260 763.7L280 757.1L300 749.6L320 741.3L340 732.9L360 724.6L380 717.0L400 710.5L420 705.6L440 702.6L460 701.7L480 703.2L500 706.9L520 712.8L540 720.7L560 730.0L580 740.5L600 751.5L620 762.6L640 773.3L660 783.0L680 791.3L700 798.1L720 803.1L740 806.2L760 807.6L780 807.4L800 805.9L820 803.4L840 800.3L860 797.0L880 793.9L900 791.1L920 789.1L940 787.8L960 787.2L980 787.4L1000 788.0L1020 788.9L1040 789.7L1060 790.0L1080 789.6L1100 788.1L1120 785.3L1140 781.1L1160 775.4L1180 768.3L1200 760.1L1220 751.0L1240 741.4L1260 731.8L1280 722.7L1300 714.6L1320 708.0L1340 703.1L1360 700.4L1380 700.1L1400 702.0L1420 706.3L1440 712.5L1460 720.6L1480 729.9L1500 740.0L1520 750.4L1540 760.7L1560 770.2L1580 778.7L1600 785.9V1400H0Z" fill="url(#h1)"/><path class="hill" style="--k:3" d="M0 795.5L20 788.4L40 781.6L60 775.5L80 770.2L100 765.8L120 762.6L140 760.7L160 760.1L180 760.9L200 763.0L220 766.4L240 771.1L260 776.8L280 783.5L300 790.8L320 798.6L340 806.6L360 814.7L380 822.6L400 830.0L420 836.8L440 842.9L460 848.2L480 852.4L500 855.7L520 858.1L540 859.5L560 860.0L580 859.9L600 859.1L620 857.9L640 856.4L660 854.8L680 853.2L700 851.9L720 850.8L740 850.0L760 849.7L780 849.9L800 850.5L820 851.4L840 852.6L860 854.0L880 855.5L900 856.8L920 857.8L940 858.4L960 858.4L980 857.7L1000 856.1L1020 853.6L1040 850.2L1060 845.8L1080 840.5L1100 834.4L1120 827.5L1140 820.1L1160 812.3L1180 804.3L1200 796.3L1220 788.7L1240 781.6L1260 775.2L1280 769.7L1300 765.3L1320 762.2L1340 760.4L1360 759.9L1380 760.9L1400 763.1L1420 766.7L1440 771.3L1460 776.9L1480 783.2L1500 790.2L1520 797.4L1540 804.8L1560 812.1L1580 819.1L1600 825.6V1400H0Z" fill="url(#h2)"/><path class="hill" style="--k:4" d="M0 936.0L20 937.6L40 936.5L60 933.3L80 928.4L100 922.6L120 916.6L140 911.0L160 906.3L180 902.7L200 900.3L220 899.1L240 898.6L260 898.3L280 897.8L300 896.5L320 894.0L340 889.9L360 884.2L380 877.2L400 869.0L420 860.4L440 852.0L460 844.5L480 838.9L500 835.6L520 835.2L540 837.9L560 843.5L580 851.9L600 862.4L620 874.3L640 886.8L660 898.9L680 909.8L700 918.8L720 925.5L740 929.6L760 931.2L780 930.5L800 927.9L820 924.2L840 919.9L860 915.7L880 912.0L900 909.3L920 907.7L940 907.2L960 907.3L980 907.8L1000 908.1L1020 907.5L1040 905.7L1060 902.2L1080 896.9L1100 889.7L1120 881.1L1140 871.4L1160 861.4L1180 851.8L1200 843.5L1220 837.1L1240 833.5L1260 832.8L1280 835.3L1300 840.8L1320 849.0L1340 859.2L1360 870.7L1380 882.5L1400 893.9L1420 904.0L1440 912.2L1460 918.3L1480 922.0L1500 923.5L1520 923.1L1540 921.3L1560 918.8L1580 916.1L1600 913.8V1400H0Z" fill="url(#h3)"/><path class="hill" style="--k:5" d="M0 978.3L20 978.5L40 978.5L60 978.2L80 977.4L100 975.9L120 973.7L140 970.8L160 967.0L180 962.5L200 957.4L220 951.7L240 945.7L260 939.7L280 933.8L300 928.3L320 923.6L340 919.7L360 917.0L380 915.5L400 915.4L420 916.7L440 919.4L460 923.4L480 928.5L500 934.7L520 941.5L540 948.9L560 956.4L580 963.8L600 970.9L620 977.4L640 983.1L660 987.8L680 991.5L700 994.2L720 995.7L740 996.3L760 996.0L780 995.0L800 993.5L820 991.6L840 989.6L860 987.7L880 986.0L900 984.7L920 983.8L940 983.3L960 983.3L980 983.7L1000 984.4L1020 985.2L1040 986.0L1060 986.5L1080 986.7L1100 986.3L1120 985.1L1140 983.1L1160 980.2L1180 976.3L1200 971.6L1220 966.1L1240 960.0L1260 953.4L1280 946.6L1300 939.8L1320 933.4L1340 927.5L1360 922.5L1380 918.5L1400 915.8L1420 914.4L1440 914.5L1460 915.9L1480 918.8L1500 922.8L1520 928.0L1540 933.9L1560 940.5L1580 947.5L1600 954.5V1400H0Z" fill="url(#h4)"/><rect class="night" width="1600" height="1400" fill="#0c0e24"/></svg>
-<a class="skip" href="#main">Skip to the page</a>
+<body>
+<a class="skip" href="#install">Skip to the download</a>
+<main class="film">
+<i class="mark" data-id="top"></i><i class="mark" data-id="glass" style="--i:1"></i><i class="mark" data-id="search" style="--i:2"></i><i class="mark" data-id="windows" style="--i:3"></i><i class="mark" data-id="panels" style="--i:4"></i><i class="mark" data-id="files" style="--i:5"></i><i class="mark" data-id="draw" style="--i:6"></i><i class="mark" data-id="rest" style="--i:7"></i><i class="mark" data-id="install" style="--i:8"></i>
+<div class="desk" data-bar="mac">
+<canvas id="gl" aria-hidden="true"></canvas>
 
 <header class="bar">
-  <div class="group glass">
+  <div class="group" data-fixed="left">
     <a class="brand" href="#top"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.6 7 4 17M14.2 4.2 9.8 19.8M20 7l-3.6 10"/></svg><b>Rancor</b></a>
-    <nav aria-label="Page">
-      <a href="#search">Features</a>
-      <a href="#keys">Shortcuts</a>
-      <a href="#online">Privacy</a>
-      <a href="https://github.com/VanitasCaesar1/rancor">GitHub</a>
-    </nav>
+    <nav aria-label="Page"><a href="#search">Features</a><a href="#online">Privacy</a><a href="https://github.com/VanitasCaesar1/rancor">GitHub</a></nav>
   </div>
-  <div class="group glass end">
-    <a class="get" href="#install">Install</a>
-    <time id="clock"></time>
-  </div>
+  <div class="group end" data-fixed="right"><a href="#install">Install</a><time id="clock"></time></div>
 </header>
 
-<nav class="dock glass" aria-label="Sections">
-  <a href="#glass" data-name="Glass"><img src="img/i-settings.webp" alt="Glass" width="48" height="48"></a>
-  <a href="#search" data-name="Search"><img src="img/i-start.webp" alt="Search" width="48" height="48"></a>
-  <a href="#windows" data-name="All windows"><img src="img/i-terminal.webp" alt="All windows" width="48" height="48"></a>
-  <a href="#panels" data-name="Panels"><img src="img/i-sticky.webp" alt="Panels" width="48" height="48"></a>
-  <a href="#files" data-name="Files"><img src="img/i-files.webp" alt="Files" width="48" height="48"></a>
-  <a href="#shots" data-name="Screenshots"><img src="img/i-paint.webp" alt="Screenshots" width="48" height="48"></a>
-  <i></i>
-  <a href="#install" data-name="Install"><img src="img/i-downloads.webp" alt="Install" width="48" height="48"></a>
-  <a href="#leave" data-name="Remove it again"><img src="img/i-bin.webp" alt="Remove it again" width="48" height="48"></a>
-</nav>
-
-<main id="main">
-<section class="hero" id="top">
-  <div class="words">
-    <h1>Windows&nbsp;11, in&nbsp;glass.</h1>
-    <p>Rancor replaces the taskbar, the Start menu and Alt+Tab with a menu bar, a dock and one search for everything. Quit it, and your old taskbar comes back.</p>
-    <div class="acts">
-      <a class="button" href="https://github.com/VanitasCaesar1/rancor/releases/latest/download/rancor-setup.exe">Download for Windows 11</a>
-      <a class="button quiet glass" href="https://github.com/VanitasCaesar1/rancor">See the source</a>
+<section class="ch hero" id="top">
+  <h1 class="word" data-word="RANCOR" data-lines="RAN COR">Rancor</h1>
+  <div class="low">
+    <p class="shout">Tear off the taskbar.</p>
+    <div>
+      <p>Rancor swaps the bottom of Windows&nbsp;11 for a menu bar, a dock and one search that finds everything. All of it in liquid glass.</p>
+      <div class="acts"><a class="button" href="https://github.com/VanitasCaesar1/rancor/releases/latest/download/rancor-setup.exe">Download for Windows 11</a><a class="plain" href="https://github.com/VanitasCaesar1/rancor">See the source</a></div>
+      <p class="small">Free and open source. 5.8 MB.</p>
     </div>
-    <p class="small">Free and open source. 5.8 MB, for you only, no administrator needed.</p>
   </div>
-  <figure class="panel glass" style="--r:34"><img src="img/centre.webp" width="388" height="795" alt="The Notification Centre with two notifications, a song, this week's calendar and the weather"></figure>
 </section>
 
-<section class="split" id="glass">
+<section class="ch side" id="glass">
   <div class="words">
-    <h2>Your glass, your way.</h2>
-    <p>These are real settings of Rancor, and here they work on this page. Pull the slider and see how much of the evening comes through. Choose the other bar, and watch the top of your screen.</p>
-    <p>However clear you make it, Rancor keeps its text at a contrast of 4.5 to 1 or better. On an older laptop it picks the frosted kind by itself.</p>
+    <h2><span>Pour your</span> <span>own glass.</span></h2>
+    <p>These are Rancor’s real settings, wired to this page. Pull them about. On an older laptop it picks frosted by itself, and its text stays readable however clear you go.</p>
   </div>
-  <form class="panel glass sheet" style="--r:26" onsubmit="return false">
-    <label class="slide"><span>Clear</span><input type="range" id="tint" min="0" max="100" value="36" aria-label="Tint of the glass"><span>Tinted</span></label>
+  <form class="pane sheet" data-glass="30" onsubmit="return false"><div>
+    <label class="slide"><span>Clear</span><input type="range" id="tint" min="0" max="100" value="22" aria-label="Tint of the glass"><span>Tinted</span></label>
+    <label class="slide moving"><span>Flat</span><input type="range" id="bend" min="0" max="200" value="100" aria-label="How far the glass bends light"><span>Thick</span></label>
     <fieldset><legend>Glass</legend>
-      <label><input type="radio" name="kind" value="liquid" checked><span>Liquid</span></label>
-      <label><input type="radio" name="kind" value="frosted"><span>Frosted</span></label>
-      <label><input type="radio" name="kind" value="plain"><span>One colour</span></label>
+      <label><input type="radio" name="kind" value="liquid" checked><span>Liquid</span></label><label><input type="radio" name="kind" value="frosted"><span>Frosted</span></label><label><input type="radio" name="kind" value="plain"><span>One colour</span></label>
     </fieldset>
-    <fieldset><legend>Bar</legend>
-      <label><input type="radio" name="bar" value="mac" checked><span>Mac</span></label>
-      <label><input type="radio" name="bar" value="pill"><span>Pill</span></label>
+    <fieldset class="moving"><legend>Bar</legend>
+      <label><input type="radio" name="bar" value="mac" checked><span>Bar and dock</span></label><label><input type="radio" name="bar" value="pill"><span>Pills on top</span></label>
     </fieldset>
-  </form>
+  </div></form>
 </section>
 
-<section class="wide" id="search">
-  <h2>Press the Windows key and type.</h2>
-  <p>Apps, files, open windows, settings, sums and the web in one list. The right side shows what you can do with the chosen one, and the keys for it.</p>
-  <figure class="panel glass" style="--r:34"><img loading="lazy" src="img/search.webp" width="800" height="539" alt="Search results for “no” with the actions for Notepad next to them"></figure>
+<section class="ch stack seek" id="search">
+  <h2><span>Hit Win.</span> <span>Type anything.</span></h2>
+  <div class="pane find" data-glass="28"><div>
+    <label class="field"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/></svg><input id="find" type="text" autocomplete="off" spellcheck="false" placeholder="Try it: files, or 48*1.19" aria-label="Try the search" aria-controls="found"></label>
+    <ul id="found"></ul>
+  </div></div>
 </section>
 
-<section class="wide" id="windows">
-  <h2>Every window, side by side.</h2>
-  <p>Win+Tab lifts your windows off the desktop and finds each a place, still live. Your other desktops wait along the top, ready for a window to be dragged over.</p>
-  <button class="button quiet glass" id="spread" aria-pressed="false">Lay them out</button>
-  <div class="stage" role="img" aria-label="Five overlapping windows that move apart into a grid">
-    <div class="win w1"><img loading="lazy" src="img/files.webp" width="1234" height="617" alt=""></div>
+<section class="ch stack open" id="windows">
+  <h2><span>Every window</span> <span>at once.</span></h2>
+  <p>Win+Tab lifts them all off the desktop, still live. Here you can throw them around.</p>
+  <div class="stage">
+    <div class="win w1"><img src="img/files.webp" width="1234" height="617" alt="A Files window" draggable="false"></div>
     <div class="win w2 term"><header><s></s><s></s><s></s><b>Terminal</b></header><pre>~/projects/rancor
 <em>$</em> cargo build --release
    Compiling rancor-core v0.5.0
    Compiling rancor-shell v0.5.0
     <em>Finished</em> `release` profile</pre></div>
-    <div class="win w3"><img loading="lazy" src="img/draw.webp" width="1372" height="877" alt=""></div>
+    <div class="win w3"><img src="img/draw.webp" width="1372" height="877" alt="A screenshot being drawn on" draggable="false"></div>
     <div class="win w4 note"><header><s></s><s></s><s></s><b>Packing list</b></header><p>Blue folder<br>Both sets of keys<br>Tide table<br>Something warm</p></div>
-    <div class="win w5 note alt"><header><s></s><s></s><s></s><b>Ideas for the garden</b></header><p>Move the fig tree<br>Lavender along the wall<br>Ask Ola about the pump</p></div>
+    <div class="win w5 note alt"><header><s></s><s></s><s></s><b>Garden</b></header><p>Move the fig tree<br>Lavender along the wall<br>Ask Ola about the pump</p></div>
   </div>
 </section>
 
-<section class="trio" id="panels">
-  <figure class="panel glass" style="--r:42"><img loading="lazy" src="img/quick.webp" width="384" height="460" alt="Quick settings: Wi-Fi, Bluetooth, sound, brightness and more"></figure>
+<section class="ch fan" id="panels">
+  <div class="pane p1" data-glass="38"><img src="img/quick.webp" width="384" height="460" alt="Quick settings: Wi-Fi, Bluetooth, sound and brightness"></div>
+  <div class="pane p2" data-glass="32"><img src="img/centre.webp" width="388" height="795" alt="The Notification Centre: notifications, a song, the calendar and the weather"></div>
+  <div class="pane p3" data-glass="32"><img src="img/home.webp" width="440" height="648" alt="The home panel: a song, a timer, notes and today"></div>
   <div class="words">
-    <h2>What you reach for all day.</h2>
-    <p>Quick settings on the right of the menu bar. A home panel with your song, timer, to-dos and the day. Win+V for everything you copied.</p>
-    <p>Lyrics as they are sung, the battery of your headphones when they connect, and a settings app for Rancor and Windows alike.</p>
+    <h2><span>One flick</span> <span>away.</span></h2>
+    <p>Quick settings, widgets, your clipboard, a timer, the battery of your headphones, and lyrics as they are sung.</p>
   </div>
-  <figure class="panel glass" style="--r:34"><img loading="lazy" src="img/home.webp" width="440" height="648" alt="The home panel with a song, a timer, notes and today's events"></figure>
 </section>
 
-<section class="pair" id="files">
+<section class="ch low-words" id="files">
+  <div class="tilt"><img src="img/files.webp" width="1234" height="617" alt="Files with folders, pictures and documents" draggable="false"></div>
   <div class="words">
-    <h2>Files, with columns and tabs.</h2>
-    <p>Icons, a list, or columns next to each other. Coloured tags stay with a file when it is renamed or moved. Press Space for a quick look at pictures, film, PDF, Markdown and code.</p>
+    <h2><span>Files,</span> <span>but quick.</span></h2>
+    <p>Columns, tabs and coloured tags that follow a file wherever it goes. Press Space to look inside pictures, film, PDF and code.</p>
   </div>
-  <img class="shot" loading="lazy" src="img/files.webp" width="1234" height="617" alt="A window of Files with folders, pictures and documents">
 </section>
 
-<section class="pair flip" id="shots">
+<section class="ch side draws" id="draw">
   <div class="words">
-    <h2>Catch the screen, then draw on it.</h2>
-    <p>Win+Shift+S freezes everything, open menus too. Take an area, a window or the whole screen, or copy the text that is written there.</p>
-    <p>Then add an arrow, a word or a blur. Whatever you draw can still be moved or undone until you save.</p>
+    <h2><span>Grab it.</span> <span>Scribble on it.</span></h2>
+    <p>Win+Shift+S freezes the screen, open menus too. Then add arrows, words and blurs, or copy the text out of the picture.</p>
+    <p class="shy">Go on, draw on this one. <button type="button" id="undo" hidden>Undo</button></p>
   </div>
-  <img class="shot" loading="lazy" src="img/draw.webp" width="1372" height="877" alt="A picture of a sunset with a circle, an arrow and the word sunset drawn on it">
+  <div class="paper"><img src="img/draw.webp" width="1372" height="877" alt="A sunset with an arrow and a word drawn on it" draggable="false"><canvas id="pen" aria-hidden="true"></canvas></div>
 </section>
 
-<section class="wide" id="keys">
-  <h2>Keys worth knowing.</h2>
-  <dl class="keys">
+<section class="ch rest" id="rest">
+  <h2 class="word" data-word="0.2%" data-lines="0.2%">0.2%</h2>
+  <div class="low">
+    <p class="shout">of one core, at rest.</p>
+    <div><p>Native Rust, 29 MB of memory, no browser inside. When nothing moves, nothing is drawn. This page does the same: leave it alone and it stops.</p>
+    <p class="small">Measured over 30 idle seconds on a Ryzen 5 5600H laptop, 25 December 2026.</p></div>
+  </div>
+</section>
+
+<section class="ch side last" id="install">
+  <div class="words">
+    <h2><span>Go on.</span> <span>Rip it out.</span></h2>
+    <div class="acts"><a class="button" href="https://github.com/VanitasCaesar1/rancor/releases/latest/download/rancor-setup.exe">Download Rancor</a></div>
+    <p class="small">For Windows 11 on x64. No administrator needed.</p>
+  </div>
+  <div class="pane sheet steps" data-glass="30"><ol>
+    <li><b>Open the file.</b> Rancor is not signed, so Windows will warn you. Choose <b>More info</b>, then <b>Run anyway</b>. You can compare its SHA-256 on the <a href="https://github.com/VanitasCaesar1/rancor/releases/latest">release page</a>.</li>
+    <li><b>Say yes.</b> It installs for you only.</li>
+    <li><b>Pick your bar,</b> and how much of Windows to replace.</li>
+    <li><b>Second thoughts?</b> Quit it, and the old taskbar is back at once.</li>
+  </ol></div>
+</section>
+
+<div class="old" aria-hidden="true"><div><s></s><s></s><s></s><s></s><s></s><s></s></div><span>12:00</span></div>
+<p class="hint" aria-hidden="true">Drag to scratch the desktop</p>
+
+<nav class="dock" aria-label="Scenes" data-fixed="dock">
+  <a href="#glass" data-name="Glass"><img src="img/i-settings.webp" alt="Glass" width="48" height="48"></a>
+  <a href="#search" data-name="Search"><img src="img/i-start.webp" alt="Search" width="48" height="48"></a>
+  <a href="#windows" data-name="All windows"><img src="img/i-terminal.webp" alt="All windows" width="48" height="48"></a>
+  <a href="#panels" data-name="Panels"><img src="img/i-sticky.webp" alt="Panels" width="48" height="48"></a>
+  <a href="#files" data-name="Files"><img src="img/i-files.webp" alt="Files" width="48" height="48"></a>
+  <a href="#draw" data-name="Screenshots"><img src="img/i-paint.webp" alt="Screenshots" width="48" height="48"></a>
+  <i></i>
+  <a href="#install" data-name="Install"><img src="img/i-downloads.webp" alt="Install" width="48" height="48"></a>
+  <a href="#leave" data-name="Remove it again"><img src="img/i-bin.webp" alt="Remove it again" width="48" height="48"></a>
+</nav>
+</div>
+</main>
+
+<div class="after">
+  <section id="online"><h2>What goes online</h2><div>
+    <p>Rancor asks GitHub a few times a day whether there is a new version. There is a switch for that, and nothing installs by itself.</p>
+    <p>Weather, lyrics, calendars and GitHub contributions stay off until you turn them on. There is no account, and nothing you do is measured or reported. This page does not track you either.</p></div></section>
+  <section id="leave"><h2>Getting rid of it</h2><div>
+    <p>Quit Rancor from its menu and the Windows taskbar returns. To remove it, use Installed apps in Windows. It asks whether to delete your settings and notes too.</p>
+    <p>It leans on parts of Windows that Microsoft does not document, so a large Windows update can break something. If Rancor ever stops by itself, the taskbar comes back by itself.</p></div></section>
+  <section id="keys"><h2>Keys</h2><dl>
     <div><dt><kbd>Win</kbd></dt><dd>Start and search</dd></div>
     <div><dt><kbd>Win</kbd><kbd>Tab</kbd></dt><dd>All windows and desktops</dd></div>
     <div><dt><kbd>Win</kbd><kbd>N</kbd></dt><dd>Notification Centre</dd></div>
@@ -142,51 +168,12 @@
     <div><dt><kbd>Win</kbd><kbd>Shift</kbd><kbd>S</kbd></dt><dd>Screenshot</dd></div>
     <div><dt><kbd>Alt</kbd><kbd>Tab</kbd></dt><dd>Switch windows, with live pictures</dd></div>
     <div><dt><kbd>Space</kbd></dt><dd>Quick look at a file</dd></div>
-  </dl>
-</section>
-
-<section class="split" id="rest">
-  <h2>It rests when you do.</h2>
-  <div class="words">
-    <p>Rancor is native code, written in Rust and drawn by the same compositor Windows uses. There is no browser inside. When nothing moves, nothing is drawn.</p>
-    <p>On a laptop with a Ryzen 5 5600H it used 0.2% of one processor core and 29 MB of private memory while idle, measured over 30 seconds on 25 December 2026.</p>
-  </div>
-</section>
-
-<section class="split" id="install">
-  <div class="words">
-    <h2>Install it.</h2>
-    <p>You need Windows 11 on an x64 computer.</p>
-    <a class="button" href="https://github.com/VanitasCaesar1/rancor/releases/latest/download/rancor-setup.exe">Download rancor-setup.exe</a>
-  </div>
-  <ol class="panel glass sheet steps" style="--r:26">
-    <li><b>Open the file.</b> Windows will say it does not know the publisher, because Rancor is not signed. Choose <i>More info</i>, then <i>Run anyway</i>. To check the file first, compare its SHA-256 with the one on the <a href="https://github.com/VanitasCaesar1/rancor/releases/latest">release page</a>.</li>
-    <li><b>Say yes to the question.</b> It installs for you only.</li>
-    <li><b>Choose Mac or Pill,</b> and how much of Windows it should replace.</li>
-  </ol>
-</section>
-
-<section class="split" id="online">
-  <h2>What goes online.</h2>
-  <div class="words">
-    <p>Rancor asks GitHub a few times a day whether there is a new version. There is a switch for that, and nothing installs by itself.</p>
-    <p>Weather, lyrics, calendars and GitHub contributions stay off until you turn them on. There is no account, and nothing you do is measured or reported. This page does not track you either.</p>
-  </div>
-</section>
-
-<section class="split" id="leave">
-  <h2>Changed your mind?</h2>
-  <div class="words">
-    <p>Quit Rancor from its menu and the Windows taskbar is back at once. To remove it, use <i>Installed apps</i> in Windows. It asks whether to delete your settings and notes too.</p>
-    <p>It leans on parts of Windows that Microsoft does not document, so a large Windows update can break something. If Rancor ever stops by itself, the taskbar returns by itself.</p>
-  </div>
-</section>
-</main>
-
-<footer>
-  <p>Rancor is a modified version of <a href="https://github.com/fursonek/smooth">Smooth</a> by fursonek and contributors, under the <a href="https://github.com/VanitasCaesar1/rancor/blob/main/LICENSE">GNU GPL, version 3</a>. It is not endorsed by them, and it is not affiliated with Microsoft or Apple.</p>
-  <p><a href="https://github.com/VanitasCaesar1/rancor/blob/main/CHANGELOG.md">What has changed</a> <a href="https://github.com/VanitasCaesar1/rancor/issues">Report a problem</a> <a href="https://github.com/VanitasCaesar1/rancor/blob/main/docs/DESIGN.md">How it works</a></p>
-</footer>
-<script src="page.js"></script>
+  </dl></section>
+  <footer>
+    <p>Rancor is a modified version of <a href="https://github.com/fursonek/smooth">Smooth</a> by fursonek and contributors, under the <a href="https://github.com/VanitasCaesar1/rancor/blob/main/LICENSE">GNU GPL, version 3</a>. It is not endorsed by them, and it is not affiliated with Microsoft or Apple. The typeface is <a href="font/OFL.txt">Anybody</a>.</p>
+    <p><a href="https://github.com/VanitasCaesar1/rancor/blob/main/CHANGELOG.md">What has changed</a><a href="https://github.com/VanitasCaesar1/rancor/issues">Report a problem</a><a href="https://github.com/VanitasCaesar1/rancor/blob/main/docs/DESIGN.md">How it works</a></p>
+  </footer>
+</div>
+<script type="module" src="page.js"></script>
 </body>
 </html>
