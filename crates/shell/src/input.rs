@@ -241,6 +241,9 @@ impl App {
             let _ = self.screens[n].with(&self.st, self.motion, slot, |cx, s| s.page.hover(cx, place));
             if let (Slot::Bar(i), true) = (slot, was.is_none_or(|w| (w.0, w.1) != (win, slot))) {
                 self.screens[n].lift(&self.st, i, true, self.motion);
+                if let (Island::Pill, Some(s)) = (i, self.screens[n].surface(slot)) {
+                    s.page.pass_title();
+                }
             }
             if over_apps && !matches!(was, Some((w, Slot::Bar(Island::Apps), _)) if w == win) {
                 self.screens[n].magnify(at.map(|a| a.0), self.motion);

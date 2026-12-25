@@ -117,7 +117,7 @@ pub struct Services {
     pub net: Sender<net::Cmd>,
     pub notes: Sender<notify::Cmd>,
     pub light: Sender<power::Cmd>,
-    pub stats: Sender<Option<bool>>,
+    pub stats: Sender<jobs::Measure>,
     pub clips: Sender<()>,
     pub loader: Loader,
 }
@@ -181,6 +181,8 @@ pub struct App {
     pub game: bool,
     visible: bool,
     listening: bool,
+    /// The network service was told whether its switches are on show.
+    switches: Option<bool>,
     used: (String, i64),
     /// The last notification shown, and when.
     said: (String, Instant),
@@ -276,6 +278,7 @@ impl App {
             game: false,
             visible: true,
             listening: false,
+            switches: None,
             used: (String::new(), util::now()),
             said: (String::new(), Instant::now()),
             failed: 0,
@@ -307,6 +310,8 @@ impl App {
         for t in [Tick::Minute, Tick::Weather, Tick::Calendars, Tick::Github, Tick::Limits, Tick::Agents, Tick::Look] {
             a.at(t, now);
         }
+        // Starting leaves a lot behind that is not needed again.
+        a.after(Tick::Trim, 8000);
         a.arrived();
         if !a.st.cfg.general.welcomed && !run.hands_off {
             a.open(What::Welcome(0), None, None);
@@ -458,6 +463,11 @@ impl App {
         } else if !stats {
             self.cancel(Tick::Stats);
         }
+        let switches = matches!(self.shown.panel.as_ref().map(|p| &p.what), Some(What::Quick(_)));
+        if self.switches != Some(switches) {
+            self.switches = Some(switches);
+            let _ = self.to.net.send(net::Cmd::Watch(switches));
+        }
         // The second hand: a running timer, or a song that is being looked at.
         let home = self.shown.panel.as_ref().is_some_and(|p| p.what == What::Home);
         let playing = self.st.track.as_ref().is_some_and(|t| t.playing);
@@ -510,7 +520,8 @@ impl App {
                     Some(What::Widget(Island::Cpu)) => Some(false),
                     _ => None,
                 };
-                let _ = self.to.stats.send(top);
+                let disks = top.is_none() && self.shown.panel.is_some() || self.st.cfg.bar.order.contains(&Island::Disk);
+                let _ = self.to.stats.send(jobs::Measure { top, disks });
             }
             Tick::Pill => {
                 let now = Instant::now();
@@ -825,7 +836,7 @@ impl App {
             Msg::Levels(v) => {
                 st.levels = v;
                 for s in self.screens.iter().filter(|s| s.has_wave()) {
-                    s.levels(&v, Duration::from_millis(60));
+                    s.levels(&v, Duration::ZERO);
                 }
             }
             Msg::Sound(s) => {
@@ -871,7 +882,11 @@ impl App {
                 while st.traffic.len() > 60 {
                     st.traffic.pop_front();
                 }
+                let disks = std::mem::take(&mut st.stats.disks);
                 st.stats = s;
+                if st.stats.disks.is_empty() {
+                    st.stats.disks = disks;
+                }
                 if let Some(t) = top {
                     st.top = t;
                 }

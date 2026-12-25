@@ -48,6 +48,8 @@ pub struct Net {
 #[derive(Clone, Debug)]
 pub enum Cmd {
     Refresh,
+    /// Somebody is looking at the switches, or no longer.
+    Watch(bool),
     /// Look around for networks and devices.
     Scan,
     WifiPower(bool),
@@ -248,23 +250,26 @@ pub fn start(post: Post<Net>) -> Sender<Cmd> {
             let _ = send.send(Cmd::Refresh);
             Ok(())
         }));
-        for kind in [RadioKind::WiFi, RadioKind::Bluetooth] {
-            if let Some(r) = radio(kind) {
-                let send = own.clone();
-                let _ = r.StateChanged(&windows::Foundation::TypedEventHandler::new(move |_, _| {
-                    let _ = send.send(Cmd::Refresh);
-                    Ok(())
-                }));
-                // Keep it: the event dies with the object.
-                std::mem::forget(r);
-            }
-        }
+        // Windows keeps a thread for these that never rests, so they are only there while somebody looks.
+        let mut radios: Vec<Radio> = vec![];
         let mut net = Net::default();
         let mut last = None;
-        let mut cmd = Cmd::Refresh;
+        // One look at the start, so that the switches are right when they are first shown.
+        let mut cmd = Cmd::Watch(true);
         loop {
             let scan = matches!(cmd, Cmd::Scan);
             match cmd {
+                Cmd::Watch(true) if radios.is_empty() => {
+                    for r in [RadioKind::WiFi, RadioKind::Bluetooth].into_iter().filter_map(radio) {
+                        let send = own.clone();
+                        let _ = r.StateChanged(&windows::Foundation::TypedEventHandler::new(move |_, _| {
+                            let _ = send.send(Cmd::Refresh);
+                            Ok(())
+                        }));
+                        radios.push(r);
+                    }
+                }
+                Cmd::Watch(false) => radios.clear(),
                 Cmd::WifiPower(on) => power(RadioKind::WiFi, on),
                 Cmd::BluetoothPower(on) => power(RadioKind::Bluetooth, on),
                 Cmd::Connect(ssid, pw) => {
@@ -297,8 +302,10 @@ pub fn start(post: Post<Net>) -> Sender<Cmd> {
                 _ => {}
             }
             status(&mut net);
-            let on = |k| radio(k).map(|r| r.State().is_ok_and(|s| s == RadioState::On));
-            (net.wifi, net.bluetooth) = (on(RadioKind::WiFi), on(RadioKind::Bluetooth));
+            if !radios.is_empty() {
+                let on = |k| radios.iter().find(|r| r.Kind().is_ok_and(|x| x == k)).map(|r| r.State().is_ok_and(|s| s == RadioState::On));
+                (net.wifi, net.bluetooth) = (on(RadioKind::WiFi), on(RadioKind::Bluetooth));
+            }
             if scan {
                 if let Some(w) = Wlan::open() {
                     unsafe { WlanScan(w.handle, &w.interface, None, None, None) };

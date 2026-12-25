@@ -591,6 +591,12 @@ impl Page {
             let _ = w.2.set(v, time);
         }
     }
+    /// Let a title too long for its place pass by once more.
+    pub fn pass_title(&self) {
+        if let Some(m) = &self.marquee {
+            let _ = m.2.pass(Duration::from_millis(150));
+        }
+    }
     pub fn has_wave(&self) -> bool {
         self.wave.is_some()
     }

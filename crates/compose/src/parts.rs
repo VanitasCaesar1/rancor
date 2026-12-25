@@ -8,7 +8,7 @@ use rancor_shapes::color::Color;
 use rancor_shapes::{rect, Rect};
 use std::cell::Cell;
 use std::rc::Rc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use windows::core::*;
 use windows::UI::Composition::*;
 use windows_numerics::{Vector2, Vector3};
@@ -123,6 +123,9 @@ pub struct Wave {
     pub visual: ShapeVisual,
     props: CompositionPropertySet,
     shapes: Vec<CompositionSpriteShape>,
+    /// How many heights can be told apart, and which ones are showing.
+    steps: f32,
+    shown: Cell<[i32; 5]>,
 }
 const BAR: [&HSTRING; 5] = [h!("a"), h!("b"), h!("c"), h!("d"), h!("e")];
 
@@ -151,7 +154,7 @@ impl Wave {
             visual.Shapes()?.Append(&s)?;
             shapes.push(s);
         }
-        let w = Wave { visual, props, shapes };
+        let w = Wave { visual, props, shapes, steps: (r.h - w).max(1.0), shown: Cell::new([0; 5]) };
         w.color(gfx, col)?;
         Ok(w)
     }
@@ -159,8 +162,16 @@ impl Wave {
         let b = gfx.compositor.CreateColorBrushWithColor(ui_color(col))?;
         self.shapes.iter().try_for_each(|s| s.SetFillBrush(&b))
     }
-    /// Loudness of each bar, 0–1; it is reached in `time`.
+    /// Loudness of each bar, 0–1; it is reached in `time`. In steps without a `time`: the compositor then draws one frame for each,
+    /// and none at all as long as nobody could see a difference.
     pub fn set(&self, levels: &[f32; 5], time: Duration) -> Result<()> {
+        let shown = levels.map(|v| (v.clamp(0.0, 1.0) * self.steps).round() as i32);
+        if self.shown.replace(shown) == shown {
+            return Ok(());
+        }
+        if time.is_zero() {
+            return BAR.iter().zip(shown).try_for_each(|(n, v)| put(&self.props, n, v as f32 / self.steps));
+        }
         let c = self.props.Compositor()?;
         for (n, v) in BAR.iter().zip(levels) {
             let a = c.CreateScalarKeyFrameAnimation()?;
@@ -175,8 +186,12 @@ impl Wave {
 /// A line of text too long for its place, passing by with soft edges.
 pub struct Marquee {
     pub visual: SpriteVisual,
-    _text: Layer,
+    text: Layer,
     _mask: Layer,
+    /// How far it goes until it looks the same again.
+    way: f32,
+    time: Duration,
+    until: Cell<Option<Instant>>,
 }
 impl Marquee {
     pub fn new(gfx: &Rc<Gfx>, r: Rect, scale: f32, text: &str, style: TextStyle) -> Result<Marquee> {
@@ -203,17 +218,25 @@ impl Marquee {
         visual.SetSize(v2(r.w, r.h))?;
         visual.SetOffset(v3(r.x, r.y))?;
         visual.SetBrush(&b)?;
-        // Rest, pass by, rest again.
+        let m = Marquee { visual, text: line, _mask: mask, way: (one * scale).round(), time: Duration::from_secs_f32(one / 32.0), until: Cell::new(None) };
+        m.pass(Duration::from_millis(1800))?;
+        Ok(m)
+    }
+    /// Pass by once and rest. If it went on for ever, the compositor would have to draw every frame of the screen for it.
+    pub fn pass(&self, after: Duration) -> Result<()> {
+        let now = Instant::now();
+        if self.until.get().is_some_and(|t| t > now) {
+            return Ok(());
+        }
+        self.until.set(Some(now + after + self.time));
+        let c = self.visual.Compositor()?;
         let a = c.CreateScalarKeyFrameAnimation()?;
-        let linear = c.CreateLinearEasingFunction()?;
-        let (rest, go) = (3.0, one / 32.0);
         a.InsertKeyFrame(0.0, 0.0)?;
-        a.InsertKeyFrame(rest / (rest + go), 0.0)?;
-        a.InsertKeyFrameWithEasingFunction(1.0, -(one * scale).round(), &linear)?;
-        a.SetDuration(span(Duration::from_secs_f32(rest + go)))?;
-        a.SetIterationBehavior(AnimationIterationBehavior::Forever)?;
-        line.brush().StartAnimation(h!("Offset.X"), &a)?;
-        Ok(Marquee { visual, _text: line, _mask: mask })
+        a.InsertKeyFrameWithEasingFunction(1.0, -self.way, &c.CreateLinearEasingFunction()?)?;
+        a.SetDuration(span(self.time))?;
+        a.SetDelayTime(span(after))?;
+        a.SetDelayBehavior(AnimationDelayBehavior::SetInitialValueBeforeDelay)?;
+        self.text.brush().StartAnimation(h!("Offset.X"), &a)
     }
 }
 
@@ -269,7 +292,8 @@ impl Caret {
         a.InsertKeyFrameWithEasingFunction(0.5, 0.0, &step)?;
         a.InsertKeyFrameWithEasingFunction(1.0, 1.0, &step)?;
         a.SetDuration(span(Duration::from_millis(1060)))?;
-        a.SetIterationBehavior(AnimationIterationBehavior::Forever)?;
+        // It stays lit when nobody has typed for a while, and then the screen can rest too.
+        a.SetIterationCount(8)?;
         self.visual.StartAnimation(h!("Opacity"), &a)
     }
 }

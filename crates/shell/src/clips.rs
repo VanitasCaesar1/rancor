@@ -104,6 +104,7 @@ impl App {
             let path = std::path::Path::new(&p);
             if path.starts_with(&ours) {
                 let mut icons = self.st.icons.borrow_mut();
+                icons.values().flatten().for_each(|b| b.rest());
                 icons.remove(&format!("preview:{p}"));
                 icons.remove(&format!("{BIG}{p}"));
                 let _ = std::fs::remove_file(path);

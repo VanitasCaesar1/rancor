@@ -170,6 +170,10 @@ impl Bitmap {
         assert_eq!(bgra.len(), (w * h * 4) as usize);
         Rc::new(Bitmap { w, h, bgra, gpu: RefCell::new(None) })
     }
+    /// Let go of the copy made for painting; the next painting makes a new one.
+    pub fn rest(&self) {
+        self.gpu.replace(None);
+    }
 }
 
 pub struct Painter<'a> {

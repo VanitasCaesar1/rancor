@@ -296,7 +296,8 @@ fn capture(me: u32, post: &Post<[f32; BANDS]>) -> Result<()> {
         let mut out = [0f32; BANDS];
         let mut quiet = 0;
         while LISTENING.load(Relaxed) == me {
-            std::thread::sleep(Duration::from_millis(33));
+            // Something that says it plays but makes no sound is looked at less often.
+            std::thread::sleep(Duration::from_millis(if quiet > 30 { 200 } else { 33 }));
             let mut any = false;
             while cap.GetNextPacketSize()? > 0 {
                 let (mut p, mut n, mut flags) = (std::ptr::null_mut(), 0u32, 0u32);
