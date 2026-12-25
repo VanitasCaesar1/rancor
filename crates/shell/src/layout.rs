@@ -9,7 +9,7 @@ use rancor_core::{rect, Rect};
 use std::cmp::Ordering;
 
 pub const GAP: f32 = 8.0;
-pub const MARGIN: f32 = 8.0;
+pub const MARGIN: f32 = 5.0;
 /// The strip kept free for the bar.
 pub const STRIP: f32 = bar::PILL_H + MARGIN * 2.0 - 4.0;
 
@@ -88,7 +88,9 @@ mod tests {
     use rancor_compose::Gfx;
     fn screen(w: f32, h: f32) -> (Ctx, State) {
         let look = rancor_platform::util::SystemLook { dark: true, transparency: true, animations: true, h24: true, polish: false };
-        (Ctx { apps: 0, monitor: 0, w, h }, State::new(Default::default(), look))
+        let mut st = State::new(Default::default(), look);
+        st.cfg.bar.edge = Edge::Bottom;
+        (Ctx { apps: 0, monitor: 0, w, h }, st)
     }
     fn shared() -> Shared {
         Gfx::fonts().unwrap()
@@ -124,6 +126,17 @@ mod tests {
             }
             let (first, last) = (v[0].1, v[v.len() - 1].1);
             assert!(first.x >= MARGIN && (first.x - (w - last.right())).abs() <= 1.0, "{first:?} {last:?} on {w}");
+        }
+    }
+    #[test]
+    fn panels_open_below_a_bar_at_the_top() {
+        let (ctx, mut st) = screen(1366.0, 768.0);
+        st.cfg.bar.edge = Edge::Top;
+        let bar = islands(&st, &shared(), &mut ctx.clone(), None);
+        assert!(bar.iter().all(|(_, r)| r.y >= MARGIN && r.bottom() <= STRIP), "{bar:?}");
+        for x in [0.0, 700.0, 1366.0] {
+            let r = above(&st, ctx, rect(x, MARGIN, 40.0, bar::H), (400.0, 600.0), 10.0);
+            assert!(r.y >= MARGIN + bar::PILL_H && r.bottom() <= ctx.h && r.x >= MARGIN && r.right() <= ctx.w - MARGIN, "{r:?}");
         }
     }
     #[test]

@@ -9,6 +9,9 @@ The first version of Rancor.
 
 ### New
 
+- A slim bar in one row along the top of the screen: short meters instead of rings, a battery you can read, and a wide pill with the
+  song on one line, in the colour of its cover.
+- A world clock. Name a city under *Settings → Weather and accounts*; the time comes from Windows, nobody is asked.
 - A new kind of glass: a dark line outside, light gathered along the edge, and highlights that follow the light.
 - The tint slider goes from nearly clear to nearly solid, and text stays readable all the way.
 - Capsule tiles, light sliders and wide switches. The corners of panels follow what is in them.

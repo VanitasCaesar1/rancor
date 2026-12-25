@@ -6,7 +6,7 @@ use crate::{layout, views};
 use rancor_compose::{Bitmap, Gfx, Painter};
 use rancor_core::agents::{Agent, Phase};
 use rancor_core::color::{rgb, Color, Palette};
-use rancor_core::config::{Agents, Config, Island};
+use rancor_core::config::{Agents, Config, Edge, Island};
 use rancor_core::date::Date;
 use rancor_core::edit::TextBox;
 use rancor_core::feeds::{Sky, Town, Weather};
@@ -83,6 +83,10 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
     let island = |s: &str| Island::ALL.iter().copied().find(|i| format!("{i:?}").to_lowercase() == s);
     Some(vec![match name {
         "bar" => return Some(vec![]),
+        "bar-music" => {
+            st.code = None;
+            return Some(vec![]);
+        }
         "home" => What::Home,
         "month" => {
             st.month = true;
@@ -420,7 +424,7 @@ fn paint(gfx: &Rc<Gfx>, st: &State, list: &[What], scale: f32) -> Result<(u32, u
             None => {
                 let all = layout::islands(st, sh, &mut ctx, None);
                 for (i, r) in all {
-                    let r = r.offset(0.0, h - ctx.h);
+                    let r = if st.cfg.bar.edge == Edge::Bottom { r.offset(0.0, h - ctx.h) } else { r };
                     let what = What::Island(i);
                     glass(p, st, r, views::radius(&what, r.h));
                     view(p, st, ctx, &what, r);
@@ -440,7 +444,8 @@ fn paint(gfx: &Rc<Gfx>, st: &State, list: &[What], scale: f32) -> Result<(u32, u
 fn demo(dark: bool, wall: Option<&str>, accent: Option<Color>) -> State {
     let mut cfg = Config::default();
     cfg.general.name = "Ada".into();
-    cfg.bar.order = vec![Island::Wallpaper, Island::Github, Island::Cpu, Island::Memory, Island::Status, Island::Pill, Island::Apps, Island::Ai, Island::Disk];
+    cfg.bar.order = vec![Island::Memory, Island::Cpu, Island::Ai, Island::Status, Island::Pill, Island::Apps, Island::Wallpaper, Island::Github, Island::World];
+    cfg.feeds.world = "Europe/London".into();
     cfg.weather.town = Some(Town { name: "Kraków".into(), region: "Małopolskie, Polska".into(), lat: 50.0, lon: 20.0 });
     cfg.feeds.github = "ada".into();
     cfg.bar.hidden_apps = vec!["Hidden".into()];

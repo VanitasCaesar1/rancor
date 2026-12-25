@@ -5,6 +5,7 @@ use crate::overlay::{grows_from, Slot};
 use crate::state::*;
 use crate::surface::{Poke, STEP};
 use crate::views::topic;
+use rancor_core::config::Island;
 use rancor_core::edit::TextBox;
 use rancor_core::i18n::tr;
 use rancor_core::removal::Remove;
@@ -560,6 +561,23 @@ impl App {
                     });
                 } else if !from.is_empty() {
                     self.say(tr("There is no such file"), &from);
+                }
+            }
+            Field::World => {
+                let city = self.st.draft(Field::World).trim().to_string();
+                match rancor_platform::zone::find(&city) {
+                    Some(zone) => {
+                        self.set_field(None);
+                        self.st.drafts.remove(&Field::World);
+                        self.set(|c| {
+                            c.feeds.world = zone;
+                            if !c.bar.order.contains(&Island::World) {
+                                c.bar.order.push(Island::World);
+                            }
+                        });
+                    }
+                    None if city.is_empty() => {}
+                    None => self.say(tr("No time zone with that name"), &city),
                 }
             }
             Field::Name | Field::Font | Field::Github => self.set_field(None),

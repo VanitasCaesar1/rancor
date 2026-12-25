@@ -176,6 +176,7 @@ pub fn island_name(i: Island) -> &'static str {
         Island::Github => "GitHub",
         Island::ScreenTime => tr("Screen time"),
         Island::Wallpaper => tr("Wallpaper"),
+        Island::World => tr("World clock"),
     }
 }
 
@@ -394,6 +395,11 @@ fn rows(l: &mut List, p: Page) {
                 }
             }
             l.pick(tr("Units"), "", picks!(cfg.weather.units, weather.units; "°C" => Units::Celsius, "°F" => Units::Fahrenheit));
+            l.section(tr("World clock"));
+            if !cfg.feeds.world.is_empty() {
+                l.button(&rancor_platform::zone::city(&cfg.feeds.world), &cfg.feeds.world, tr("Remove"), Act::Set(Rc::new(|c| c.feeds.world.clear())));
+            }
+            l.field(tr("City"), tr("A large city, for its time zone"), Field::World, "London");
             l.section(tr("Calendars"));
             for (i, u) in cfg.feeds.calendars.iter().enumerate() {
                 l.button(

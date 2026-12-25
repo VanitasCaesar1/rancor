@@ -22,6 +22,7 @@ pub mod util;
 pub mod wallpaper;
 pub mod web;
 pub mod wins;
+pub mod zone;
 
 use std::sync::Arc;
 

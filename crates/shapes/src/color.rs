@@ -185,7 +185,7 @@ impl Palette {
                 on_accent,
                 tint: (base.alpha(strength), deep.alpha((strength + 0.08).min(0.97))),
                 solid: Color::from_hsl(h, 0.10, 0.09),
-                rim: Color::WHITE.alpha(0.62),
+                rim: Color::WHITE.alpha(0.46),
                 edge: Color::BLACK.alpha(0.42),
                 tone: Tone { low: 0.0, high, bend: if high < 1.0 { 0.8 } else { 1.0 } },
                 good: rgb(0x4ade80),

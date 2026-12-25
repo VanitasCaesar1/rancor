@@ -104,6 +104,8 @@ pub enum Field {
     Timer,
     WifiPassword,
     Town,
+    /// The city of the world clock.
+    World,
     Github,
     Calendar,
     /// A file or address with limits.
