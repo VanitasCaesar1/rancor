@@ -755,6 +755,7 @@ impl App {
                         self.forget_password();
                         self.dirty |= topic::VIEW;
                     }
+                    None if self.panel() == Some(&What::Home) && self.st.tab != Tab::All => self.act(Act::Tab(Tab::All), self.keyboard()),
                     _ => self.close(true),
                 }
                 return;

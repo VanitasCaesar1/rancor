@@ -90,7 +90,10 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
         "home" => What::Home,
         "month" => {
             st.month = true;
-            st.tab = Tab::Todo;
+            What::Home
+        }
+        "stash" | "todo" => {
+            st.tab = if name == "todo" { Tab::Todo } else { Tab::Stash };
             What::Home
         }
         "notes" => {

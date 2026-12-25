@@ -61,6 +61,8 @@ pub enum Tick {
     /// Icons of what is being started hop again.
     Hop,
     Switcher,
+    /// Pictures have arrived.
+    Icons,
     /// The pointer has rested on a result.
     Aim,
     Files,
@@ -578,6 +580,7 @@ impl App {
                     jobs::files(&self.link, q);
                 }
             }
+            Tick::Icons => self.dirty |= topic::ICONS,
             Tick::Aim => self.aimed(),
             Tick::Towns => {
                 let q = self.st.draft(Field::Town).trim().to_string();
@@ -640,6 +643,8 @@ impl App {
             Tick::Trim => {
                 if self.shown.panel.is_none() {
                     self.thin_out();
+                    self.st.wanted.borrow_mut().extend(crate::views::start::pictures(&self.st));
+                    self.dirty |= topic::ICONS;
                     self.gfx.trim();
                     util::give_back();
                 }
@@ -901,7 +906,8 @@ impl App {
                     st.icons.borrow_mut().retain(|k, _| k.starts_with("tray:"));
                 }
                 st.icons.borrow_mut().insert(k, p.map(|p| Bitmap::new(p.w, p.h, p.bgra)));
-                self.dirty |= topic::ICONS;
+                // Pictures come in swarms; one repaint does for all that come at about the same time.
+                self.after(Tick::Icons, 24);
             }
             Msg::Apps(v) => {
                 st.apps = v;
@@ -1446,6 +1452,7 @@ impl App {
             }
             What::Clips => self.open_clips(),
             What::Home => {
+                self.st.tab = Tab::All;
                 self.st.day = self.st.today();
                 self.st.now = util::local_now();
             }

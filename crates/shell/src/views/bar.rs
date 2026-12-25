@@ -613,7 +613,14 @@ fn pill(f: &mut Flow, st: &State) {
                 }
             });
             f.gap(12.0);
-            f.add(26.0, |ui, r| ui.out.wave = Some((r.center(26.0, 14.0), music_color(st))));
+            let playing = t.playing;
+            f.add(26.0, |ui, r| {
+                if playing {
+                    ui.out.wave = Some((r.center(26.0, 14.0), music_color(st)));
+                } else {
+                    ui.p.icon(g::PLAY, r, 12.0, c.dim);
+                }
+            });
             f.gap(14.0);
         }
         Pill::Timer => {

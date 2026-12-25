@@ -30,6 +30,14 @@ fn listed(st: &State) -> &[rancor_platform::apps::App] {
         &[]
     }
 }
+/// The pictures Start opens with, so that they can be there before it is opened.
+pub fn pictures(st: &State) -> Vec<String> {
+    let key = |id: &str| st.cfg.bar.icons.get(id).cloned().unwrap_or(id.into());
+    let mut v: Vec<String> = pinned(st).iter().map(|id| key(id)).collect();
+    v.extend(listed(st).iter().take(COLS * 3).map(|a| key(&a.id)));
+    v.retain(|k| !st.icons.borrow().contains_key(k));
+    v
+}
 fn searching(st: &State) -> bool {
     !st.draft(Field::Search).trim().is_empty()
 }

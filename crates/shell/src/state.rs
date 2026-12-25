@@ -90,7 +90,9 @@ impl Page {
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Tab {
+    /// The cards with the latest of each.
     #[default]
+    All,
     Stash,
     Todo,
     Notes,
@@ -478,7 +480,7 @@ impl State {
             wallpapers: vec![],
             recent: vec![],
             timer: None,
-            tab: Tab::Stash,
+            tab: Tab::All,
             day: Date::of(now),
             month: false,
             drafts: Default::default(),
