@@ -443,7 +443,7 @@ impl App {
 
     /// Start and stop whatever costs something, depending on what is on show.
     fn demand(&mut self) {
-        let bar = self.visible && !self.game && self.screens.iter().any(|s| s.side == Side::Here);
+        let bar = self.visible && !self.game && self.screens.iter().any(|s| matches!(s.side, Side::Here | Side::Menu));
         let widget = match self.shown.panel.as_ref().map(|p| &p.what) {
             Some(What::Widget(i)) => Some(*i),
             _ => None,
@@ -504,6 +504,12 @@ impl App {
     fn tick(&mut self, t: Tick) {
         match t {
             Tick::Minute => {
+                if self.st.mac() && self.st.cfg.bar.places {
+                    let link = self.link.clone();
+                    util::thread("bin", move || {
+                        link.send(Msg::Bin(util::bin_full()));
+                    });
+                }
                 self.st.now = util::local_now();
                 self.dirty |= topic::CLOCK | topic::AGENDA;
                 self.power();
@@ -943,6 +949,11 @@ impl App {
                 st.names.insert(exe, name);
                 self.dirty |= topic::APPS | topic::STATS;
             }
+            Msg::Bin(full) => {
+                if std::mem::replace(&mut st.bin_full, full) != full {
+                    self.dirty |= topic::APPS;
+                }
+            }
             Msg::Recent(v) => {
                 st.recent = v;
                 self.dirty |= topic::SEARCH;
@@ -1093,7 +1104,10 @@ impl App {
         }
         self.st.monitor = self.screens.first().map_or(0, |s| s.m.id);
         let px = if self.screens.iter().any(|s| s.scale > 1.55) { 96 } else { 64 };
-        if crate::icons::SIZE.swap(px, Relaxed) != px {
+        // As large as they get under the pointer.
+        let most = self.screens.iter().map(|s| s.scale).fold(1.0, f32::max) * 50.0 * self.st.cfg.bar.dock.factor() * crate::layout::Dock::GROWTH;
+        let tile = ((most / 16.0).ceil() as i32 * 16).clamp(64, 224);
+        if crate::icons::SIZE.swap(px, Relaxed) != px || crate::icons::TILE_SIZE.swap(tile, Relaxed) != tile {
             self.st.icons.borrow_mut().retain(|k, _| k.starts_with("tray:"));
         }
         self.restyle();
@@ -1169,7 +1183,7 @@ impl App {
     fn reserve(&mut self) {
         let c = &self.st.cfg;
         wins::FOLLOW.store(c.bar.hide == Hide::Covered, Relaxed);
-        let on = c.bar.reserve_space && c.bar.hide == Hide::Never && c.general.replace_taskbar && !self.run.trial;
+        let on = c.bar.reserve_space && c.general.replace_taskbar && !self.run.trial;
         for s in &mut self.screens {
             s.reserve(&self.st, on);
         }
@@ -1211,7 +1225,11 @@ impl App {
         }
         let pairs: Vec<(isize, String)> = list.iter().map(|w| (w.hwnd, owner[&w.hwnd].clone())).collect();
         let pins = st.pins().to_vec();
-        let tasks = rancor_core::tasks::arrange(&mut st.order, &pins, &pairs, &st.cfg.bar.hidden_apps);
+        let mut tasks = rancor_core::tasks::arrange(&mut st.order, &pins, &pairs, &st.cfg.bar.hidden_apps);
+        if st.mac() {
+            // What is only open for now stands behind a line of its own.
+            tasks.sort_by_key(|t| !t.pinned);
+        }
         for id in owner.values() {
             if id.contains(":\\") && !st.apps.iter().any(|a| a.id == *id) && !st.names.contains_key(id) {
                 st.names.insert(id.clone(), util::file_stem(id));
@@ -1306,6 +1324,12 @@ impl App {
                 middle: panel == Some(true) || cargo,
                 news: pointed || shot || self.news(full),
             });
+            // The menu bar never leaves for a window, only for something that is full screen.
+            let side = match side {
+                _ if !self.st.mac() || full => side,
+                _ if away && self.revealed != Some(id) => Side::Menu,
+                _ => Side::Here,
+            };
             if s.side != side {
                 let from = self.along(&self.screens[n]);
                 self.screens[n].step_aside(&self.st, self.motion, side, from);
@@ -1336,7 +1360,7 @@ impl App {
     /// How far the pointer is from the edge the bar is at, if it is on that screen.
     pub fn depth(&self, s: &Overlay) -> Option<i32> {
         let (x, y) = self.pointer();
-        (util::monitor_at(x, y) == s.m.id).then_some(if self.st.cfg.bar.edge == Edge::Bottom { s.m.y + s.m.h - y } else { y - s.m.y })
+        (util::monitor_at(x, y) == s.m.id).then_some(if self.st.edge(Island::Apps) == Edge::Bottom { s.m.y + s.m.h - y } else { y - s.m.y })
     }
     /// Where along the bar the pointer is, if it is on that screen.
     fn along(&self, s: &Overlay) -> Option<f32> {
@@ -1344,7 +1368,8 @@ impl App {
         (util::monitor_at(x, y) == s.m.id).then(|| s.point(x - s.m.x, 0).0)
     }
     fn near(&self, s: &Overlay) -> bool {
-        self.depth(s).is_some_and(|d| (d as f32) < 80.0 * s.scale)
+        let reach = if self.st.mac() { crate::layout::dock(&self.st, s.ctx.w).h + 14.0 } else { 80.0 };
+        self.depth(s).is_some_and(|d| (d as f32) < reach * s.scale)
     }
 
     fn power(&mut self) {
@@ -1399,11 +1424,12 @@ impl App {
             What::Widget(i) => *i,
             What::Weather | What::Quick(_) => Island::Status,
             What::Windows(_) => Island::Apps,
+            What::Home if self.st.mac() => Island::Status,
             _ => Island::Pill,
         };
         let from = from.or_else(|| {
             let s = self.screen(monitor)?;
-            s.island(island).or_else(|| s.island(Island::Pill))
+            s.island(island).or_else(|| s.island(Island::Pill)).or_else(|| s.island(Island::Status))
         });
         let fresh = self.panel() != Some(&what);
         let was = std::mem::take(&mut self.soft);
@@ -1789,7 +1815,12 @@ impl App {
             }
             self.after(Tick::Restyle, 25);
         }
-        if was.general.size != now.general.size || was.bar.edge != now.bar.edge || was.bar.all_screens != now.bar.all_screens {
+        let place = |c: &Config| (c.general.size, c.bar.edge, c.bar.all_screens, c.bar.style, c.bar.dock);
+        if place(&was) != place(&now) {
+            if was.bar.style != now.bar.style {
+                self.windows();
+                self.after(Tick::Minute, 0);
+            }
             let open = self.shown.panel.clone();
             self.start_over();
             // Stay in the settings while trying things out.
@@ -1832,6 +1863,9 @@ impl App {
         }
         if was.bar.pins != now.bar.pins || was.bar.start_pins != now.bar.start_pins {
             crate::search::pins_changed(&mut self.st);
+        }
+        if was.bar.places != now.bar.places {
+            self.after(Tick::Minute, 0);
         }
         if was.bar.icons != now.bar.icons || was.bar.magnify != now.bar.magnify {
             self.after(Tick::Restyle, 0);

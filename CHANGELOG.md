@@ -11,6 +11,9 @@ The first version of Rancor.
 
 - A slim bar in one row along the top of the screen: short meters instead of rings, a battery you can read, and a wide pill with the
   song on one line, in the colour of its cover.
+- A second style for the bar, under *Settings → Bar → Style*: **Mac**. A menu bar along the top with the app in front and menus for
+  it, and a dock at the bottom that grows under the pointer, with a dot under what is open, badges, Downloads and the Recycle Bin.
+  Its icons all have one shape, in colour or as clear glass. *Pill* stays as it was.
 - A world clock. Name a city under *Settings → Weather and accounts*; the time comes from Windows, nobody is asked.
 - Search has two sides: what was found, and next to it everything that can be done with the chosen one, with the keys for it.
   Ctrl+Shift+Enter runs as administrator, Ctrl+Enter shows the file in its folder, Shift+Enter opens another window and

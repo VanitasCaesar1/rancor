@@ -11,6 +11,8 @@ repository. It is not endorsed by the authors of Smooth.
 ## What is different
 
 - Glass with depth: a dark line outside, light gathered in the edge, highlights where the light comes in and goes out.
+- Two styles: *Pill*, one row of islands around the pill, and *Mac*, a menu bar with a dock. Windows does not tell others what is in
+  the menus of a program, so File, Edit and View press the keys nearly all of them know.
 - One slider from clear to tinted. However clear the glass, text on it keeps a contrast of at least 4.5 : 1; a test makes sure.
 - Round controls: capsule tiles, light sliders, wide switches, panels whose corners follow what is in them.
 - Its own name, icon, settings folder and shortcuts, so it can be installed next to Smooth. Only one of them should replace

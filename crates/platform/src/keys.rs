@@ -235,6 +235,15 @@ pub fn paste() {
         SendInput(&[press(VK_CONTROL, false), press(VK_V, false), press(VK_V, true), press(VK_CONTROL, true)], size_of::<INPUT>() as i32);
     }
 }
+/// Press a key together with others for the user.
+pub fn send(with: &[VIRTUAL_KEY], key: VIRTUAL_KEY) {
+    let down = with.iter().chain([&key]).map(|k| press(*k, false));
+    let up = [key].into_iter().chain(with.iter().rev().copied()).map(|k| press(k, true));
+    let all: Vec<INPUT> = down.chain(up).collect();
+    unsafe {
+        SendInput(&all, size_of::<INPUT>() as i32);
+    }
+}
 /// Is something held down that would turn Ctrl+V into something else, or Enter, which would repeat?
 pub fn busy() -> bool {
     [VK_LWIN, VK_RWIN, VK_SHIFT, VK_CONTROL, VK_MENU, VK_RETURN, VK_V].iter().any(|k| unsafe { GetAsyncKeyState(k.0 as i32) } < 0)

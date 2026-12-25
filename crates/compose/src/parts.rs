@@ -319,6 +319,41 @@ impl Lens {
         e.SetScalarParameter(h!("m"), max - 1.0)?;
         v.StartAnimation(h!("Scale"), &e)
     }
+    /// Like `attach`, but the neighbours make room for each other: all of them together get wider by `reach * (max - 1)`.
+    /// It grows from its lower edge. The formula for the way to the side is the integral of the one for the size.
+    pub fn attach_dock(&self, v: &Visual, reach: f32, max: f32) -> Result<()> {
+        self.near(v, "v.Offset.X + v.Size.X / 2", reach)?;
+        self.bind(&v.Properties()?, v, h!("size"), "1 + l.k * m * p.near * p.near * (3 - 2 * p.near)", reach, max)?;
+        let e = format!(
+            "Matrix4x4.CreateScale(Vector3(p.size, p.size, 1)) * Matrix4x4.CreateTranslation(Vector3(v.Size.X / 2 * (1 - p.size) + {}, v.Size.Y * (1 - p.size), 0))",
+            Self::way("v.Offset.X + v.Size.X / 2")
+        );
+        self.bind(v, v, h!("TransformMatrix"), &e, reach, max)
+    }
+    /// What only moves aside with them; its middle is at `x`.
+    pub fn attach_beside(&self, v: &Visual, x: f32, reach: f32, max: f32) -> Result<()> {
+        self.near(v, &format!("{x}"), reach)?;
+        self.bind(v, v, h!("TransformMatrix"), &format!("Matrix4x4.CreateTranslation(Vector3({}, 0, 0))", Self::way(&format!("{x}"))), reach, max)
+    }
+    /// How near the pointer is, from 0 to 1. A formula may not be long, so it is kept with the visual.
+    fn near(&self, v: &Visual, mid: &str, reach: f32) -> Result<()> {
+        let p = v.Properties()?;
+        p.InsertScalar(h!("near"), 0.0)?;
+        p.InsertScalar(h!("size"), 1.0)?;
+        self.bind(&p, v, h!("near"), &format!("Max(0, 1 - Abs({mid} - l.x) / r)"), reach, 1.0)
+    }
+    fn way(mid: &str) -> String {
+        format!("({mid} < l.x ? -1 : 1) * l.k * m * r * (0.5 - p.near * p.near * p.near * (1 - p.near / 2))")
+    }
+    fn bind(&self, on: &impl Interface, v: &Visual, what: &HSTRING, e: &str, reach: f32, max: f32) -> Result<()> {
+        let e = v.Compositor()?.CreateExpressionAnimationWithExpression(&HSTRING::from(e))?;
+        e.SetReferenceParameter(h!("l"), &self.props)?;
+        e.SetReferenceParameter(h!("p"), &v.Properties()?)?;
+        e.SetReferenceParameter(h!("v"), v)?;
+        e.SetScalarParameter(h!("r"), reach)?;
+        e.SetScalarParameter(h!("m"), max - 1.0)?;
+        on.cast::<CompositionObject>()?.StartAnimation(what, &e)
+    }
     pub fn follow(&self, x: f32) -> Result<()> {
         self.props.InsertScalar(h!("x"), x)
     }
@@ -329,5 +364,25 @@ impl Lens {
         a.InsertKeyFrame(1.0, k)?;
         a.SetDuration(span(time.max(Duration::from_millis(1))))?;
         self.props.StartAnimation(h!("k"), &a)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use windows::Win32::System::WinRT::*;
+
+    #[test]
+    fn the_compositor_understands_the_lens() {
+        let _queue = unsafe {
+            RoInitialize(RO_INIT_SINGLETHREADED).unwrap();
+            CreateDispatcherQueueController(DispatcherQueueOptions { dwSize: size_of::<DispatcherQueueOptions>() as u32, threadType: DQTYPE_THREAD_CURRENT, apartmentType: DQTAT_COM_STA }).unwrap()
+        };
+        let gfx = Gfx::new().unwrap();
+        let lens = Lens::new(&gfx).unwrap();
+        let v = || gfx.compositor.CreateContainerVisual().unwrap().cast::<Visual>().unwrap();
+        lens.attach(&v(), 92.0, 1.4).unwrap();
+        lens.attach_beside(&v(), 40.0, 120.0, 1.55).unwrap();
+        lens.attach_dock(&v(), 120.0, 1.55).unwrap();
     }
 }

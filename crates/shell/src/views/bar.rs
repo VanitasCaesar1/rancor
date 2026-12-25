@@ -24,40 +24,50 @@ pub const SHOT_ROUND: f32 = 6.0;
 pub const CODE_SIZE: (f32, f32) = (400.0, 196.0);
 
 /// Lays things out from left to right. Without a painter it only measures.
-struct Flow<'u, 'a, 'p> {
-    ui: Option<&'u mut Ui<'a, 'p>>,
-    sh: &'u Shared,
-    c: Palette,
-    x: f32,
-    h: f32,
+pub(super) struct Flow<'u, 'a, 'p> {
+    pub ui: Option<&'u mut Ui<'a, 'p>>,
+    pub sh: &'u Shared,
+    pub c: Palette,
+    pub x: f32,
+    pub h: f32,
 }
 impl<'a, 'p> Flow<'_, 'a, 'p> {
-    fn add(&mut self, w: f32, f: impl FnOnce(&mut Ui<'a, 'p>, Rect)) {
+    pub fn add(&mut self, w: f32, f: impl FnOnce(&mut Ui<'a, 'p>, Rect)) {
         let r = rect(self.x, 0.0, w, self.h);
         if let Some(ui) = &mut self.ui {
             f(ui, r);
         }
         self.x += w;
     }
-    fn gap(&mut self, w: f32) {
+    pub fn gap(&mut self, w: f32) {
         self.x += w;
     }
-    fn text(&mut self, s: &str, size: f32, weight: u16, col: Color) {
+    pub fn text(&mut self, s: &str, size: f32, weight: u16, col: Color) {
         self.sized(s, s, size, weight, col);
     }
     /// Text in the space `like` would take, so that the island does not twitch with every digit.
-    fn sized(&mut self, s: &str, like: &str, size: f32, weight: u16, col: Color) {
+    pub fn sized(&mut self, s: &str, like: &str, size: f32, weight: u16, col: Color) {
         let w = self.sh.measure(s, size, weight, None).0.max(self.sh.measure(like, size, weight, None).0).ceil() + 1.0;
         self.add(w, |ui, r| ui.text(s, r, size, weight, col));
     }
-    fn icon(&mut self, glyph: char, size: f32, col: Color) {
+    pub fn icon(&mut self, glyph: char, size: f32, col: Color) {
         self.add(size + 2.0, |ui, r| ui.p.icon(glyph, r, size, col));
     }
 }
 
 pub fn size(st: &State, sh: &Shared, ctx: Ctx, i: Island) -> (f32, f32) {
-    let h = if i == Island::Pill { pill_height(st) } else { H };
-    let mut f = Flow { ui: None, sh, c: st.pal, x: 0.0, h };
+    if st.mac() && i == Island::Apps {
+        let d = crate::layout::dock(st, ctx.w);
+        return (d.w, d.h);
+    }
+    let h = if i == Island::Pill && (!st.mac() || crate::layout::banner(st)) {
+        pill_height(st)
+    } else if st.mac() {
+        crate::layout::MENU_H
+    } else {
+        H
+    };
+    let mut f = Flow { ui: None, sh, c: quiet(st, i), x: 0.0, h };
     island(&mut f, st, ctx, i);
     (f.x.ceil(), h)
 }
@@ -67,11 +77,19 @@ fn pill_height(st: &State) -> f32 {
         _ => PILL_H,
     }
 }
+/// In a menu bar nothing has a colour of its own, unless there is something to worry about.
+fn quiet(st: &State, i: Island) -> Palette {
+    let accent = if st.mac() && i != Island::Pill { st.pal.text } else { st.pal.accent };
+    Palette { accent, ..st.pal }
+}
 pub fn draw(ui: &mut Ui, i: Island) {
-    let (st, ctx, c, h) = (ui.st, ui.ctx, ui.c, ui.p.area().h);
+    let (st, ctx, c, h) = (ui.st, ui.ctx, quiet(ui.st, i), ui.p.area().h);
     let sh = ui.p.shared();
     if let Some(whole) = whole(st, i) {
-        let a = ui.p.area();
+        let mut a = ui.p.area();
+        if st.mac() && !crate::layout::banner(st) {
+            a = a.inset(0.0, 2.0);
+        }
         let s = ui.spot(a, &whole.0, a.h / 2.0, whole.1);
         s.alt = Act::Open(What::Menu(Menu::Bar));
         s.detail = detail(st, i);
@@ -142,7 +160,7 @@ fn whole(st: &State, i: Island) -> Option<(String, Act)> {
         Island::ScreenTime => w("Screen time"),
         Island::Wallpaper => w("Wallpaper"),
         Island::World => Some((tr("World clock").into(), Act::Open(What::Settings(Page::Feeds)))),
-        Island::Status | Island::Apps => None,
+        Island::Status | Island::Apps | Island::Menu => None,
     }
 }
 
@@ -194,7 +212,7 @@ fn meter(f: &mut Flow, v: f32) {
     });
 }
 /// A battery one can read without a font.
-fn battery(ui: &Ui, r: Rect, b: &rancor_platform::power::Battery) {
+pub(super) fn battery(ui: &Ui, r: Rect, b: &rancor_platform::power::Battery) {
     let c = ui.c;
     let col = if b.plugged {
         c.good
@@ -259,7 +277,15 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
     let day = Date::of(st.now);
     match i {
         Island::Pill => return pill(f, st),
+        Island::Apps if st.mac() => {
+            if let Some(ui) = &mut f.ui {
+                super::mac::dock(ui);
+            }
+            return;
+        }
         Island::Apps => return apps(f, st, ctx),
+        Island::Menu => return super::mac::menus(f, st),
+        Island::Status if st.mac() => return super::mac::status(f, st),
         Island::Status => {
             f.gap(6.0);
             let chunk = |f: &mut Flow, label: &str, detail: String, act: Act, draw: &mut dyn FnMut(&mut Flow)| {
@@ -585,15 +611,15 @@ fn pill(f: &mut Flow, st: &State) {
         Pill::Media => {
             let Some(t) = &st.track else { return };
             // The colour of the song runs out to the right.
-            if let Some(ui) = &mut f.ui {
+            if let Some(ui) = f.ui.as_mut().filter(|_| !st.mac()) {
                 let (a, m) = (ui.p.area(), music_color(st));
                 ui.p.fill_gradient(a, a.h / 2.0, &[(0.0, m.alpha(0.34)), (0.6, m.alpha(0.12)), (1.0, m.alpha(0.05))], true);
             }
             f.gap(6.0);
             f.add(22.0, |ui, r| {
-                let r = r.center(22.0, 22.0);
+                let (r, round) = if st.mac() { (r.center(19.0, 19.0), 5.0) } else { (r.center(22.0, 22.0), 7.0) };
                 match &st.cover {
-                    Some(k) => ui.p.image(&k.1, r, 7.0, 1.0),
+                    Some(k) => ui.p.image(&k.1, r, round, 1.0),
                     None => ui.picture(&IconRef::App(t.app.clone()), r),
                 }
             });

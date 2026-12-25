@@ -112,6 +112,17 @@ pub struct Shape {
     pub radius: f32,
 }
 
+/// How much of the glass there is to see.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Coat {
+    #[default]
+    Full,
+    /// Without an edge and a shadow, for a bar that goes from one side of the screen to the other.
+    Flat,
+    /// Only what is in it: it lies on other glass.
+    Bare,
+}
+
 pub struct Glass {
     gfx: Rc<Gfx>,
     pub root: ContainerVisual,
@@ -129,6 +140,7 @@ pub struct Glass {
     visible: Cell<bool>,
     pressed: Cell<bool>,
     lifted: Cell<f32>,
+    coat: Cell<Coat>,
     fade_until: Cell<Option<Instant>>,
     /// Blurs what other glass of the same window shows underneath.
     frost: RefCell<Option<SpriteVisual>>,
@@ -198,11 +210,22 @@ impl Glass {
             visible: Cell::new(false),
             pressed: Cell::new(false),
             lifted: Cell::new(0.0),
+            coat: Cell::new(Coat::Full),
             fade_until: Cell::new(None),
             frost: RefCell::new(None),
         })
     }
 
+    pub fn coat(&self, c: Coat) -> Result<()> {
+        if self.coat.replace(c) == c {
+            return Ok(());
+        }
+        for v in [&self.backdrop, &self.tint] {
+            v.SetIsVisible(c != Coat::Bare)?;
+        }
+        self.shadow.SetIsVisible(c == Coat::Full)?;
+        self.rim.SetIsVisible(c == Coat::Full)
+    }
     /// For glass that lies on other glass. The live backdrop only knows what is behind the window, so
     /// without this the text underneath would shine through. Call it before `style`.
     pub fn over(&self) -> Result<()> {

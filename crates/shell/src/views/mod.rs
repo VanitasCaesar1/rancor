@@ -2,6 +2,7 @@
 pub mod bar;
 pub mod clips;
 pub mod home;
+pub mod mac;
 pub mod menu;
 pub mod quick;
 pub mod settings;
@@ -62,6 +63,7 @@ pub fn title(st: &State, w: &What) -> String {
         What::Welcome(_) => rancor_core::APP.into(),
         What::Switcher => tr("Switch windows").into(),
         What::Menu(Menu::Uninstall(id)) => menu::question(st, id),
+        What::Menu(Menu::EmptyBin) => tr("Delete everything in it for good?").into(),
         What::Menu(_) => tr("Menu").into(),
         What::Tip(t) => t.clone(),
         What::Island(i) | What::Widget(i) => settings::island_name(*i).into(),
@@ -74,7 +76,9 @@ pub fn topics(w: &What) -> u32 {
     match w {
         What::Island(I::Pill) => PILL | MEDIA | TIMER | NOTES | ICONS | AGENDA | CLOCK | SOUND | LISTS,
         What::Island(I::Status) => CLOCK | NET | SOUND | POWER | WEATHER | PRIVACY,
-        What::Island(I::Apps) | What::Widget(I::Apps) => APPS | ICONS,
+        What::Island(I::Apps) => APPS | ICONS | NOTES | VIEW,
+        What::Widget(I::Apps) => APPS | ICONS,
+        What::Island(I::Menu) => APPS,
         What::Island(I::Memory | I::Cpu | I::Disk | I::Network) => STATS,
         What::Widget(I::Memory | I::Cpu | I::Disk | I::Network) => STATS | ICONS,
         What::Island(I::Ai) | What::Widget(I::Ai) => LIMITS | CLOCK,
@@ -151,6 +155,8 @@ fn swatch(t: &str) -> Option<rancor_core::color::Color> {
 /// Corner radius of the glass.
 pub fn radius(w: &What, h: f32) -> f32 {
     match w {
+        // Goes from edge to edge.
+        What::Island(rancor_core::config::Island::Menu) => 0.0,
         What::Island(_) => (h / 2.0).min(24.0),
         What::Menu(_) => 20.0,
         What::Carried(_) => 15.0,

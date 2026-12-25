@@ -1,6 +1,7 @@
 //! The controls. A view is a function that draws itself and says what can be clicked;
 //! anything that has to move is declared here and carried out by the compositor.
 use crate::state::*;
+use crate::views::mac::Pic;
 use rancor_compose::{Align, Bitmap, Painter, TextStyle};
 use rancor_core::color::{Color, Palette};
 use rancor_core::{rect, Rect};
@@ -87,6 +88,21 @@ pub mod g {
     pub const EDIT: char = '\u{E70F}';
     pub const KEY: char = '\u{E8D7}';
     pub const STOP: char = '\u{E71A}';
+    pub const UNDO: char = '\u{E7A7}';
+    pub const REDO: char = '\u{E7A6}';
+    pub const CUT: char = '\u{E8C6}';
+    pub const ALL: char = '\u{E8B3}';
+    pub const SAVE: char = '\u{E74E}';
+    pub const OPEN: char = '\u{E8E5}';
+    pub const PRINT: char = '\u{E749}';
+    pub const LARGER: char = '\u{E8A3}';
+    pub const SMALLER: char = '\u{E71F}';
+    pub const FULL: char = '\u{E740}';
+    pub const SMILE: char = '\u{E76E}';
+    pub const MINIMIZE: char = '\u{E921}';
+    pub const MAXIMIZE: char = '\u{E922}';
+    pub const HALF: [char; 2] = ['\u{E90C}', '\u{E90D}'];
+    pub const MIDDLE: char = '\u{E73F}';
     pub const BATTERY: [char; 11] = ['\u{E850}', '\u{E851}', '\u{E852}', '\u{E853}', '\u{E854}', '\u{E855}', '\u{E856}', '\u{E857}', '\u{E858}', '\u{E859}', '\u{E83F}'];
     pub const CHARGING: [char; 11] = ['\u{E85A}', '\u{E85B}', '\u{E85C}', '\u{E85D}', '\u{E85E}', '\u{E85F}', '\u{E860}', '\u{E861}', '\u{E862}', '\u{E83E}', '\u{EA93}'];
 }
@@ -142,6 +158,12 @@ pub enum Drawn {
     Dot(Color),
     /// The mark of Start.
     Mark,
+    /// An icon of the dock, on its tile.
+    Dock {
+        pic: Pic,
+        clear: bool,
+        badge: u32,
+    },
 }
 impl PartialEq for Drawn {
     fn eq(&self, o: &Self) -> bool {
@@ -150,6 +172,7 @@ impl PartialEq for Drawn {
             (Drawn::Letter(a), Drawn::Letter(b)) => a == b,
             (Drawn::Dot(a), Drawn::Dot(b)) => a == b,
             (Drawn::Mark, Drawn::Mark) => true,
+            (Drawn::Dock { pic: a, clear: x, badge: n }, Drawn::Dock { pic: b, clear: y, badge: m }) => a == b && x == y && n == m,
             _ => false,
         }
     }
@@ -410,6 +433,7 @@ pub fn draw_sprite(p: &Painter, c: &Palette, d: &Drawn, r: Rect) {
         Drawn::Letter(n) => letter(p, c, n, r),
         Drawn::Dot(col) => p.fill(r, r.h / 2.0, *col),
         Drawn::Mark => mark(p, c, r.center(r.w * 0.8, r.h * 0.8)),
+        Drawn::Dock { pic, clear, badge } => crate::views::mac::draw_pic(p, c, pic, *clear, *badge, r),
     }
 }
 /// The mark of the program: three slashes, the middle one longest.

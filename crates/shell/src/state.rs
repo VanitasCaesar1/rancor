@@ -2,7 +2,7 @@
 use rancor_compose::Bitmap;
 use rancor_core::agents::{Agent, Phase};
 use rancor_core::color::{Color, Palette};
-use rancor_core::config::{Agents, Config, Island};
+use rancor_core::config::{Agents, Config, Edge, Island, Style};
 use rancor_core::date::Date;
 use rancor_core::edit::TextBox;
 use rancor_core::feeds::{Town, Weather};
@@ -19,6 +19,7 @@ use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::rc::Rc;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
+use windows::Win32::UI::Input::KeyboardAndMouse::VIRTUAL_KEY;
 
 /// Something that can be shown in a piece of glass.
 #[derive(Clone, Debug, PartialEq)]
@@ -68,6 +69,22 @@ pub enum Menu {
     Stash(u64),
     /// A program that may have nothing but its icon in the notification area.
     Tray(u32),
+    /// What the menu bar opens: the mark, the app in front, and what can be done in most of them.
+    System,
+    Front,
+    Do,
+    Edit,
+    View,
+    Window,
+    /// The recycle bin, and the question before it is emptied.
+    Bin,
+    EmptyBin,
+}
+impl Menu {
+    /// Does it hang from the menu bar?
+    pub fn hangs(&self) -> bool {
+        matches!(self, Menu::System | Menu::Front | Menu::Do | Menu::Edit | Menu::View | Menu::Window)
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -208,6 +225,14 @@ pub enum Act {
     TrayMenu(usize),
     Wallpaper(String),
     ScreenDay(i64),
+    /// Press keys in the window that is in front.
+    Press(&'static [VIRTUAL_KEY], VIRTUAL_KEY),
+    /// Move that window.
+    Arrange(os::wins::Spot),
+    /// Put away all windows of an app, or those of all others.
+    Hide(String),
+    HideOthers(String),
+    EmptyBin,
     Url(String),
     Reveal(String),
     Copy(String),
@@ -418,6 +443,7 @@ pub struct State {
     pub monitor: isize,
     pub claude_ready: bool,
     pub autostart: bool,
+    pub bin_full: bool,
 }
 
 impl State {
@@ -495,7 +521,28 @@ impl State {
             monitor: 0,
             claude_ready: false,
             autostart: false,
+            bin_full: false,
         }
+    }
+    /// A menu bar and a dock instead of the row of islands?
+    pub fn mac(&self) -> bool {
+        self.cfg.bar.style == Style::Mac
+    }
+    /// The edge of the screen a part of the bar is at.
+    pub fn edge(&self, i: Island) -> Edge {
+        match (self.mac(), i) {
+            (true, Island::Apps) => Edge::Bottom,
+            (true, _) => Edge::Top,
+            _ => self.cfg.bar.edge,
+        }
+    }
+    /// The app in front; `None` when that is the desktop.
+    pub fn front(&self) -> Option<&str> {
+        self.owner.get(&self.active).map(|s| s.as_str())
+    }
+    /// How many notifications of an app are waiting.
+    pub fn badge(&self, id: &str) -> u32 {
+        self.notes.iter().filter(|n| self.sender(n) == id).count() as u32
     }
     pub fn today(&self) -> Date {
         Date::of(self.now)

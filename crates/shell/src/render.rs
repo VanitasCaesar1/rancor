@@ -3,10 +3,10 @@
 use crate::state::*;
 use crate::ui::*;
 use crate::{layout, views};
-use rancor_compose::{Bitmap, Gfx, Painter};
+use rancor_compose::{Bitmap, Coat, Gfx, Painter};
 use rancor_core::agents::{Agent, Phase};
 use rancor_core::color::{rgb, Color, Palette};
-use rancor_core::config::{Agents, Config, Edge, Island};
+use rancor_core::config::{Agents, Config, Edge, Icons, Island};
 use rancor_core::date::Date;
 use rancor_core::edit::TextBox;
 use rancor_core::feeds::{Sky, Town, Weather};
@@ -83,6 +83,16 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
     let island = |s: &str| Island::ALL.iter().copied().find(|i| format!("{i:?}").to_lowercase() == s);
     Some(vec![match name {
         "bar" => return Some(vec![]),
+        "mac" | "mac-clear" => {
+            st.cfg.bar.style = rancor_core::config::Style::Mac;
+            st.cfg.bar.look = if name == "mac" { Icons::Colour } else { Icons::Clear };
+            st.cfg.bar.order = vec![Island::Memory, Island::Ai, Island::Cpu, Island::Status, Island::Pill, Island::Apps, Island::World];
+            (st.code, st.bin_full) = (None, true);
+            return Some(vec![]);
+        }
+        "menu-edit" => What::Menu(Menu::Edit),
+        "menu-window" => What::Menu(Menu::Window),
+        "menu-system" => What::Menu(Menu::System),
         "bar-music" => {
             st.code = None;
             return Some(vec![]);
@@ -351,14 +361,17 @@ fn glass(p: &mut Painter, st: &State, r: Rect, radius: f32) {
         let g = i as f32 * 1.6;
         p.fill(rect(r.x - g, r.y - g + 5.0, r.w + 2.0 * g, r.h + 2.0 * g), radius + g, Color::BLACK.alpha(if st.pal.dark { 0.018 } else { 0.007 }));
     }
-    // About what the compositor does with the light behind it.
-    let t = st.pal.tone;
-    p.fill(r, radius, if st.pal.dark { Color::BLACK.alpha((1.0 - t.high) * 0.6) } else { Color::WHITE.alpha(t.low) });
-    p.fill_gradient(r, radius, &[(0.0, st.pal.tint.0), (1.0, st.pal.tint.1)], false);
+    plain(p, st, r, radius);
     for l in rancor_compose::edge(&st.pal) {
         let out = l.width / 2.0 - l.inset;
         p.stroke_gradient(r.inset(-out, -out), radius + out, l.width, &l.stops, l.slanted);
     }
+}
+fn plain(p: &mut Painter, st: &State, r: Rect, radius: f32) {
+    // About what the compositor does with the light behind it.
+    let t = st.pal.tone;
+    p.fill(r, radius, if st.pal.dark { Color::BLACK.alpha((1.0 - t.high) * 0.6) } else { Color::WHITE.alpha(t.low) });
+    p.fill_gradient(r, radius, &[(0.0, st.pal.tint.0), (1.0, st.pal.tint.1)], false);
 }
 
 /// One view the way the compositor would show it.
@@ -420,6 +433,7 @@ fn paint(gfx: &Rc<Gfx>, st: &State, list: &[What], scale: f32) -> Result<(u32, u
     let sh = &gfx.shared;
     let mut ctx = Ctx { apps: 10, monitor: 1, w: 1920.0, h: 1080.0 };
     let (w, h) = match list.first() {
+        None if st.mac() => (1536.0, 864.0),
         None => (1920.0, 130.0),
         Some(x) => {
             let s = views::size(st, sh, ctx, x);
@@ -434,11 +448,18 @@ fn paint(gfx: &Rc<Gfx>, st: &State, list: &[What], scale: f32) -> Result<(u32, u
         }
         match list.first() {
             None => {
+                if st.mac() {
+                    (ctx.w, ctx.h) = (w, h);
+                }
                 let all = layout::islands(st, sh, &mut ctx, None);
                 for (i, r) in all {
                     let r = if st.cfg.bar.edge == Edge::Bottom { r.offset(0.0, h - ctx.h) } else { r };
                     let what = What::Island(i);
-                    glass(p, st, r, views::radius(&what, r.h));
+                    match crate::surface::Surface::coat(st, &what) {
+                        Coat::Full => glass(p, st, r, views::radius(&what, r.h)),
+                        Coat::Flat => plain(p, st, r, 0.0),
+                        Coat::Bare => {}
+                    }
                     view(p, st, ctx, &what, r);
                 }
             }

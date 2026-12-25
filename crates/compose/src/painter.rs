@@ -279,6 +279,38 @@ impl<'a> Painter<'a> {
             Some(g)
         }
     }
+    /// A shape with straight sides and round corners, `radius` before and after each of them. Filled from the top down, and
+    /// with an outline if `edge` has a width.
+    pub fn shape(&self, corners: &[(f32, f32)], radius: f32, stops: &[(f32, Color)], edge: (f32, Color)) {
+        let n = corners.len();
+        if n < 3 {
+            return;
+        }
+        let near = |i: usize, to: usize| {
+            let (a, b) = (corners[i % n], corners[to % n]);
+            let (dx, dy) = (b.0 - a.0, b.1 - a.1);
+            let len = dx.hypot(dy).max(0.01);
+            let k = radius.min(len / 2.0) / len;
+            v2(a.0 + dx * k, a.1 + dy * k)
+        };
+        let g = self.path(|s| unsafe {
+            s.BeginFigure(near(0, 1), D2D1_FIGURE_BEGIN_FILLED);
+            for i in 1..=n {
+                s.AddLine(near(i, i + n - 1));
+                s.AddQuadraticBezier(&D2D1_QUADRATIC_BEZIER_SEGMENT { point1: v2(corners[i % n].0, corners[i % n].1), point2: near(i, i + 1) });
+            }
+            s.EndFigure(D2D1_FIGURE_END_CLOSED);
+        });
+        let Some(g) = g else { return };
+        let ys = || corners.iter().map(|c| c.1);
+        let (top, low) = (ys().fold(f32::MAX, f32::min), ys().fold(f32::MIN, f32::max));
+        if let Some(b) = self.gradient(stops, (0.0, top), (0.0, low)) {
+            unsafe { self.dc.FillGeometry(&g, &b, None) }
+        }
+        if let Some(b) = self.brush(edge.1).filter(|_| edge.0 > 0.0) {
+            unsafe { self.dc.DrawGeometry(&g, &b, edge.0, None) }
+        }
+    }
     /// An arc from twelve o'clock, clockwise; `from` and `to` in 0..=1.
     #[allow(clippy::too_many_arguments)]
     pub fn arc(&self, x: f32, y: f32, radius: f32, width: f32, from: f32, to: f32, col: Color) {

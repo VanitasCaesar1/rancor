@@ -177,6 +177,7 @@ pub fn island_name(i: Island) -> &'static str {
         Island::ScreenTime => tr("Screen time"),
         Island::Wallpaper => tr("Wallpaper"),
         Island::World => tr("World clock"),
+        Island::Menu => tr("Menu bar"),
     }
 }
 
@@ -220,8 +221,24 @@ fn rows(l: &mut List, p: Page) {
             }
         }
         Page::Bar => {
+            let mac = st.mac();
+            l.section(tr("Style"));
+            l.pick(
+                tr("What the bar is"),
+                if mac { tr("A menu bar along the top and a dock at the bottom") } else { tr("One row of islands around the pill") },
+                picks!(cfg.bar.style, bar.style; tr("Pill") => Style::Pill, "Mac" => Style::Mac),
+            );
+            if mac {
+                l.section(tr("Dock"));
+                l.pick(tr("Icons"), tr("Clear ones are glass without colour"), picks!(cfg.bar.look, bar.look; tr("Colour") => Icons::Colour, tr("Clear glass") => Icons::Clear));
+                l.pick(tr("Size"), "", picks!(cfg.bar.dock, bar.dock; tr("Small") => Size::Small, tr("Normal") => Size::Normal, tr("Large") => Size::Large, tr("Larger") => Size::Larger));
+                l.toggle(tr("Magnify icons"), "", cfg.bar.magnify, |c| c.bar.magnify ^= true);
+                l.toggle(tr("Downloads and Recycle Bin"), "", cfg.bar.places, |c| c.bar.places ^= true);
+            }
             l.section(tr("Position"));
-            l.pick(tr("Place on the screen"), "", picks!(cfg.bar.edge, bar.edge; tr("Bottom") => Edge::Bottom, tr("Top") => Edge::Top));
+            if !mac {
+                l.pick(tr("Place on the screen"), "", picks!(cfg.bar.edge, bar.edge; tr("Bottom") => Edge::Bottom, tr("Top") => Edge::Top));
+            }
             l.toggle(tr("On every screen"), "", cfg.bar.all_screens, |c| c.bar.all_screens ^= true);
             l.pick(
                 tr("Hide by itself"),
@@ -229,18 +246,26 @@ fn rows(l: &mut List, p: Page) {
                 picks!(cfg.bar.hide, bar.hide; tr("Never") => Hide::Never, tr("When in the way") => Hide::Covered, tr("Always") => Hide::Always),
             );
             match cfg.bar.hide {
+                _ if mac => {
+                    l.toggle(tr("Keep space for the bar"), tr("Maximised windows end at the menu bar and the dock"), cfg.bar.reserve_space, |c| c.bar.reserve_space ^= true);
+                    l.note(tr("Only the dock hides, the menu bar stays."));
+                }
                 Hide::Never => l.toggle(tr("Keep space for the bar"), tr("Maximised windows end above it"), cfg.bar.reserve_space, |c| c.bar.reserve_space ^= true),
                 Hide::Covered => l.note(tr("The bar leaves while a window reaches it. The pill still comes out for notifications, codes and the volume.")),
                 Hide::Always => l.note(tr("The pill still comes out for notifications, codes and the volume.")),
             }
-            l.section(tr("Islands"));
-            l.note(tr("Drag islands along the bar to arrange them."));
+            l.section(if mac { tr("In the menu bar") } else { tr("Islands") });
+            if !mac {
+                l.note(tr("Drag islands along the bar to arrange them."));
+            }
             for i in Island::ALL.iter().copied().filter(|i| !i.fixed()) {
                 let on = cfg.bar.order.contains(&i);
                 l.switch(island_name(i), "", on, Act::Set(Rc::new(move |c| if on { c.bar.order.retain(|x| *x != i) } else { c.bar.order.push(i) })));
             }
             l.section(tr("Apps"));
-            l.toggle(tr("Magnify icons"), "", cfg.bar.magnify, |c| c.bar.magnify ^= true);
+            if !mac {
+                l.toggle(tr("Magnify icons"), "", cfg.bar.magnify, |c| c.bar.magnify ^= true);
+            }
             l.toggle(tr("Show names while pointing"), "", cfg.bar.labels, |c| c.bar.labels ^= true);
             for id in &cfg.bar.hidden_apps {
                 let k = id.clone();

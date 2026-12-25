@@ -12,8 +12,19 @@ pub const FACE: &str = "face:";
 /// Pictures to look at closely: only a few of them are kept.
 pub const BIG: &str = "big:";
 
+/// Icons on the tile of the dock: `tile:`, two letters for the look, and the key of the icon itself.
+pub const TILE: &str = "tile:";
+/// Pixels of such a tile.
+pub static TILE_SIZE: AtomicI32 = AtomicI32::new(112);
+
 /// Slow; runs on a worker thread.
 pub fn load(key: &str) -> Option<Pixels> {
+    if let Some((look, k)) = key.strip_prefix(TILE).and_then(|k| k.split_once(':')) {
+        let px = TILE_SIZE.load(Relaxed);
+        let own = if k.contains(":\\") { image::load(k, px as u32).ok() } else { None };
+        let p = own.or_else(|| apps::icon(k, px)).or_else(|| apps::sender_icon(k))?;
+        return Some(rancor_platform::tile::tile(&p, px as u32, rancor_platform::tile::Look { clear: look.starts_with('c'), dark: look.ends_with('d') }));
+    }
     if let Some(p) = key.strip_prefix("preview:") {
         return apps::preview(p, 256);
     }

@@ -272,6 +272,60 @@ pub fn move_to(h: isize, l: &Landing) -> bool {
         true
     }
 }
+/// Where a window can be sent from a menu.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Spot {
+    Left,
+    Right,
+    Top,
+    Bottom,
+    Middle,
+    /// As large as the screen allows, or back.
+    Fill,
+}
+/// Put a window there, on the screen it is on. May wait for the program, so not on the thread of the interface.
+pub fn arrange(h: isize, spot: Spot) {
+    unsafe {
+        let w = hwnd(h);
+        if spot == Spot::Fill {
+            let _ = ShowWindowAsync(w, if IsZoomed(w).as_bool() { SW_RESTORE } else { SW_MAXIMIZE });
+            return;
+        }
+        if IsZoomed(w).as_bool() || IsIconic(w).as_bool() {
+            let _ = ShowWindowAsync(w, SW_RESTORE);
+            for _ in 0..40 {
+                std::thread::sleep(std::time::Duration::from_millis(10));
+                if !IsZoomed(w).as_bool() && !IsIconic(w).as_bool() {
+                    break;
+                }
+            }
+        }
+        let mut m = MONITORINFO { cbSize: size_of::<MONITORINFO>() as u32, ..Default::default() };
+        let (mut r, mut q) = (RECT::default(), RECT::default());
+        if !GetMonitorInfoW(MonitorFromWindow(w, MONITOR_DEFAULTTONEAREST), &mut m).as_bool() || GetWindowRect(w, &mut r).is_err() {
+            return;
+        }
+        // Windows have an invisible border, which may go over the edge.
+        if DwmGetWindowAttribute(w, DWMWA_EXTENDED_FRAME_BOUNDS, &mut q as *mut _ as _, size_of::<RECT>() as u32).is_err() {
+            q = r;
+        }
+        let a = m.rcWork;
+        let (mx, my) = ((a.left + a.right) / 2, (a.top + a.bottom) / 2);
+        let to = match spot {
+            Spot::Left => RECT { right: mx, ..a },
+            Spot::Right => RECT { left: mx, ..a },
+            Spot::Top => RECT { bottom: my, ..a },
+            Spot::Bottom => RECT { top: my, ..a },
+            _ => {
+                let (hw, hh) = (((q.right - q.left) / 2).min(mx - a.left), ((q.bottom - q.top) / 2).min(my - a.top));
+                RECT { left: mx - hw, top: my - hh, right: mx + hw, bottom: my + hh }
+            }
+        };
+        let (l, t) = (to.left - (q.left - r.left).max(0), to.top - (q.top - r.top).max(0));
+        let (wide, high) = (to.right + (r.right - q.right).max(0) - l, to.bottom + (r.bottom - q.bottom).max(0) - t);
+        let _ = SetWindowPos(w, None, l, t, wide, high, SWP_NOZORDER | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);
+    }
+}
 fn id_of(m: HMONITOR) -> isize {
     m.0 as isize
 }

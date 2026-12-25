@@ -17,6 +17,14 @@ macro_rules! choice {
 
 choice!(Edge { Bottom, Top });
 choice!(
+    /// One row of islands with the pill in the middle, or a menu bar along the top and a dock at the bottom.
+    Style { Pill, Mac }
+);
+choice!(
+    /// What the icons in the dock look like: as they are, or as clear glass.
+    Icons { Colour, Clear }
+);
+choice!(
     /// When the bar leaves by itself.
     Hide { Never, Covered, Always }
 );
@@ -97,14 +105,29 @@ pub enum Island {
     Wallpaper,
     /// What time it is somewhere else.
     World,
+    /// The menu bar behind all of them. Only the `Mac` style has it, and it is never a part of the order.
+    Menu,
 }
 
 impl Island {
-    pub const ALL: &'static [Island] =
-        &[Island::Status, Island::Pill, Island::Apps, Island::Memory, Island::Cpu, Island::Disk, Island::Network, Island::Ai, Island::Github, Island::ScreenTime, Island::Wallpaper, Island::World];
+    pub const ALL: &'static [Island] = &[
+        Island::Status,
+        Island::Pill,
+        Island::Apps,
+        Island::Memory,
+        Island::Cpu,
+        Island::Disk,
+        Island::Network,
+        Island::Ai,
+        Island::Github,
+        Island::ScreenTime,
+        Island::Wallpaper,
+        Island::World,
+        Island::Menu,
+    ];
     /// The pill and the apps are the bar itself; the rest can be switched off.
     pub fn fixed(self) -> bool {
-        matches!(self, Island::Pill | Island::Apps | Island::Status)
+        matches!(self, Island::Pill | Island::Apps | Island::Status | Island::Menu)
     }
 }
 
@@ -161,6 +184,7 @@ pub struct Look {
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Bar {
+    pub style: Style,
     pub edge: Edge,
     pub order: Vec<Island>,
     pub all_screens: bool,
@@ -174,6 +198,11 @@ pub struct Bar {
     pub hidden_apps: Vec<String>,
     pub icons: BTreeMap<String, String>,
     pub start_pins: Option<Vec<String>>,
+    /// How large the icons in the dock are, and what they look like.
+    pub dock: Size,
+    pub look: Icons,
+    /// Downloads and the recycle bin at the end of the dock.
+    pub places: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -288,6 +317,7 @@ impl Default for Bar {
     fn default() -> Self {
         use Island::*;
         Self {
+            style: Style::Pill,
             edge: Edge::Top,
             order: vec![Memory, Cpu, Ai, Status, Pill, Apps, Wallpaper],
             all_screens: true,
@@ -299,6 +329,9 @@ impl Default for Bar {
             hidden_apps: vec![],
             icons: BTreeMap::new(),
             start_pins: None,
+            dock: Size::Normal,
+            look: Icons::Colour,
+            places: true,
         }
     }
 }
@@ -384,7 +417,7 @@ impl Config {
     }
     pub fn repair(&mut self) {
         let mut seen = std::collections::HashSet::new();
-        self.bar.order.retain(|i| seen.insert(*i));
+        self.bar.order.retain(|i| *i != Island::Menu && seen.insert(*i));
         for (must, at) in [(Island::Pill, self.bar.order.len() / 2), (Island::Status, 0), (Island::Apps, usize::MAX)] {
             if !self.bar.order.contains(&must) {
                 self.bar.order.insert(at.min(self.bar.order.len()), must);

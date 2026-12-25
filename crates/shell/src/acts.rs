@@ -12,8 +12,9 @@ use rancor_core::removal::Remove;
 use rancor_core::stash::StashKind;
 use rancor_core::store::{OwnEvent, Todo};
 use rancor_core::{quickadd, Rect};
-use rancor_platform::{apps, audio, clipboard, media, net, notify, power, taskbar, tray, util, wallpaper, wins};
+use rancor_platform::{apps, audio, clipboard, keys, media, net, notify, power, taskbar, tray, util, wallpaper, wins};
 use std::time::{Duration, Instant};
+use windows::Win32::UI::Input::KeyboardAndMouse::VIRTUAL_KEY;
 
 /// Where an action was started.
 #[derive(Clone, Copy)]
@@ -35,8 +36,11 @@ impl App {
             Act::None | Act::Slide(_) => {}
             Act::Open(What::Menu(m)) => {
                 // A menu of the bar has nothing to do with the panel that is open next to it.
-                if matches!(at.slot, Slot::Bar(i) if self.panel().is_some_and(|p| grows_from(p) != Some(i))) {
+                if matches!(at.slot, Slot::Bar(i) if self.panel().is_some_and(|p| grows_from(&self.st, p) != Some(i))) {
                     self.close(false);
+                }
+                if m.hangs() {
+                    return self.open_menu(What::Menu(m), at.monitor, at.from.x, 0.0);
                 }
                 self.open_menu(What::Menu(m), at.monitor, at.x, at.y)
             }
@@ -330,6 +334,35 @@ impl App {
                 self.st.screen_day = d.clamp(-59, 0);
                 self.dirty |= topic::VIEW | topic::SCREEN;
             }
+            Act::Press(with, key) => self.press_keys(with, key),
+            Act::Arrange(to) => {
+                let h = self.st.active;
+                self.close(false);
+                if !self.run.hands_off && self.st.owner.contains_key(&h) {
+                    wins::activate(h);
+                    util::thread("arrange", move || wins::arrange(h, to));
+                }
+            }
+            Act::Hide(id) => {
+                self.close(false);
+                let all = if id.is_empty() { vec![self.st.active] } else { self.windows_of(&id) };
+                all.into_iter().filter(|h| self.st.owner.contains_key(h)).for_each(wins::minimize);
+            }
+            Act::HideOthers(id) => {
+                self.close(false);
+                let owner = &self.st.owner;
+                self.st.wins.iter().filter(|w| !w.minimized && owner.get(&w.hwnd) != Some(&id)).for_each(|w| wins::minimize(w.hwnd));
+            }
+            Act::EmptyBin => {
+                self.close(false);
+                if !self.run.hands_off {
+                    let link = self.link.clone();
+                    util::thread("empty the bin", move || {
+                        util::empty_bin();
+                        link.send(jobs::Msg::Bin(util::bin_full()));
+                    });
+                }
+            }
             Act::Url(u) => {
                 self.expect();
                 self.close(false);
@@ -400,6 +433,30 @@ impl App {
                 }
             }),
         }
+    }
+
+    /// What a menu of the menu bar does: go back to the window it is about and press the keys there.
+    fn press_keys(&mut self, with: &'static [VIRTUAL_KEY], key: VIRTUAL_KEY) {
+        let to = self.st.active;
+        self.close(false);
+        if self.run.hands_off || !wins::exists(to) || !self.st.owner.contains_key(&to) {
+            return;
+        }
+        // Windows does not pass keys on to a program that may do more than we may.
+        if wins::elevated(wins::pid(util::hwnd(to))) && !wins::elevated(std::process::id()) {
+            return self.say(tr("Windows did not allow it"), &self.st.front().map_or(String::new(), |id| self.st.app_name(id)));
+        }
+        wins::activate(to);
+        util::thread("keys", move || {
+            for _ in 0..60 {
+                std::thread::sleep(Duration::from_millis(15));
+                if wins::root_owner(wins::foreground()) == to && !keys::busy() {
+                    // It needs a moment to give the keyboard to the right part of itself.
+                    std::thread::sleep(Duration::from_millis(40));
+                    return keys::send(with, key);
+                }
+            }
+        });
     }
 
     fn windows_of(&self, id: &str) -> Vec<isize> {

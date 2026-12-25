@@ -7,13 +7,19 @@ use rancor_core::i18n::tr;
 use rancor_core::rect;
 use rancor_core::removal::{self, Remove};
 use rancor_core::stash::StashKind;
+use rancor_platform::wins::Spot as To;
+use windows::Win32::UI::Input::KeyboardAndMouse::*;
 
 struct Item {
     glyph: char,
     label: String,
     act: Act,
     bad: bool,
+    /// The keys that do the same.
+    keys: &'static str,
 }
+const CTRL: &[VIRTUAL_KEY] = &[VK_CONTROL];
+const CTRL_SHIFT: &[VIRTUAL_KEY] = &[VK_CONTROL, VK_SHIFT];
 const ROW: f32 = 34.0;
 const GAP: f32 = 9.0;
 /// Marks a line that only says something.
@@ -28,9 +34,107 @@ pub fn question(st: &State, id: &str) -> String {
     tr("Uninstall {}?").replace("{}", &name)
 }
 fn items(st: &State, m: &Menu) -> Vec<Option<Item>> {
-    let i = |glyph, label: &str, act| Some(Item { glyph, label: label.into(), act, bad: false });
-    let bad = |glyph, label: &str, act| Some(Item { glyph, label: label.into(), act, bad: true });
+    let i = |glyph, label: &str, act| Some(Item { glyph, label: label.into(), act, bad: false, keys: "" });
+    let bad = |glyph, label: &str, act| Some(Item { glyph, label: label.into(), act, bad: true, keys: "" });
+    // Windows does not tell others what is in the menus of a program, but nearly all of them know these keys.
+    let k = |glyph, label: &str, with, key, keys| Some(Item { glyph, label: label.into(), act: Act::Press(with, key), bad: false, keys });
     match m {
+        Menu::System => vec![
+            i(g::INFO, tr("About this PC"), Act::Url("ms-settings:about".into())),
+            None,
+            i(g::SETTINGS, tr("System settings…"), Act::Url("ms-settings:".into())),
+            i(g::APPS, tr("Rancor settings…"), Act::Open(What::Settings(Page::General))),
+            None,
+            i(g::SPEED, tr("Task Manager"), Act::Url("taskmgr.exe".into())),
+            None,
+            i(g::MOON, tr("Sleep"), Act::Session(Session::Sleep)),
+            i(g::RESTART, tr("Restart"), Act::Session(Session::Restart)),
+            i(g::POWER, tr("Shut down"), Act::Session(Session::ShutDown)),
+            None,
+            i(g::LOCK, tr("Lock"), Act::Session(Session::Lock)),
+            i(g::SIGN_OUT, tr("Sign out"), Act::Session(Session::SignOut)),
+        ],
+        Menu::Front => {
+            let Some(id) = st.front().map(String::from) else {
+                return vec![
+                    i(g::BRUSH, tr("Change the wallpaper"), Act::Open(What::Widget(rancor_core::config::Island::Wallpaper))),
+                    i(g::SCREEN, tr("Screen settings"), Act::Url("ms-settings:display".into())),
+                ];
+            };
+            let mut v = vec![
+                i(g::ADD, tr("New window"), Act::NewWindow(id.clone())),
+                None,
+                i(g::HIDE, &tr("Hide {}").replace("{}", &st.app_name(&id)), Act::Hide(id.clone())),
+                i(g::HIDE, tr("Hide the others"), Act::HideOthers(id.clone())),
+                None,
+                i(g::CLOSE, &tr("Quit {}").replace("{}", &st.app_name(&id)), Act::CloseApp(id.clone())),
+            ];
+            if !id.eq_ignore_ascii_case(rancor_core::tasks::EXPLORER) {
+                v.push(bad(g::STOP, tr("End task"), Act::EndTask(id)));
+            }
+            v
+        }
+        Menu::Do => vec![
+            k(g::ADD, tr("New"), CTRL, VK_N, "Ctrl N"),
+            k(g::OPEN, tr("Open…"), CTRL, VK_O, "Ctrl O"),
+            None,
+            k(g::SAVE, tr("Save"), CTRL, VK_S, "Ctrl S"),
+            k(g::SAVE, tr("Save as…"), CTRL_SHIFT, VK_S, "Ctrl ⇧ S"),
+            None,
+            k(g::PRINT, tr("Print…"), CTRL, VK_P, "Ctrl P"),
+            None,
+            i(g::CLOSE, tr("Close the window"), Act::CloseWindow(st.active)),
+        ],
+        Menu::Edit => vec![
+            k(g::UNDO, tr("Undo"), CTRL, VK_Z, "Ctrl Z"),
+            k(g::REDO, tr("Redo"), CTRL, VK_Y, "Ctrl Y"),
+            None,
+            k(g::CUT, tr("Cut"), CTRL, VK_X, "Ctrl X"),
+            k(g::COPY, tr("Copy"), CTRL, VK_C, "Ctrl C"),
+            k(g::PASTE, tr("Paste"), CTRL, VK_V, "Ctrl V"),
+            k(g::ALL, tr("Select all"), CTRL, VK_A, "Ctrl A"),
+            None,
+            k(g::SEARCH, tr("Find…"), CTRL, VK_F, "Ctrl F"),
+            None,
+            i(g::STASH, tr("What you copied"), Act::Open(What::Clips)),
+            k(g::SMILE, tr("Emoji and symbols"), &[VK_LWIN], VK_OEM_PERIOD, "Win ."),
+        ],
+        Menu::View => vec![
+            k(g::LARGER, tr("Zoom in"), CTRL, VK_OEM_PLUS, "Ctrl +"),
+            k(g::SMALLER, tr("Zoom out"), CTRL, VK_OEM_MINUS, "Ctrl −"),
+            k(g::SEARCH, tr("Actual size"), CTRL, VK_0, "Ctrl 0"),
+            None,
+            k(g::RESTART, tr("Reload"), &[], VK_F5, "F5"),
+            k(g::FULL, tr("Full screen"), &[], VK_F11, "F11"),
+        ],
+        Menu::Window => {
+            let mut v = vec![
+                i(g::MINIMIZE, tr("Minimise"), Act::Hide(String::new())),
+                i(g::MAXIMIZE, tr("Fill the screen"), Act::Arrange(To::Fill)),
+                i(g::MIDDLE, tr("To the middle"), Act::Arrange(To::Middle)),
+                None,
+                i(g::HALF[0], tr("Left half"), Act::Arrange(To::Left)),
+                i(g::HALF[1], tr("Right half"), Act::Arrange(To::Right)),
+            ];
+            let id = st.front().unwrap_or_default();
+            let mine: Vec<_> = st.wins.iter().filter(|w| st.owner.get(&w.hwnd).is_some_and(|o| o == id)).take(9).collect();
+            if !mine.is_empty() {
+                v.push(None);
+            }
+            v.extend(mine.into_iter().map(|w| i(if w.hwnd == st.active { g::CHECK } else { g::WINDOW }, &w.title, Act::Window(w.hwnd))));
+            v
+        }
+        Menu::Bin => {
+            let mut v = vec![i(g::FOLDER, tr("Open"), Act::Url("shell:RecycleBinFolder".into()))];
+            if st.bin_full {
+                v.extend([None, i(g::DELETE, tr("Empty the Recycle Bin…"), Act::Open(What::Menu(Menu::EmptyBin)))]);
+            }
+            v
+        }
+        Menu::EmptyBin => {
+            let first = Item { glyph: QUESTION, label: tr("Delete everything in it for good?").into(), act: Act::None, bad: false, keys: "" };
+            vec![Some(first), None, bad(g::DELETE, tr("Empty"), Act::EmptyBin), i(g::CLOSE, tr("Cancel"), Act::None)]
+        }
         Menu::App(id) => {
             let t = st.tasks.iter().find(|t| t.id == *id);
             let open = t.is_some_and(|t| !t.windows.is_empty());
@@ -78,7 +182,7 @@ fn items(st: &State, m: &Menu) -> Vec<Option<Item>> {
         }
         Menu::Uninstall(id) => {
             // The question comes first, right under the pointer, so a second click hits nothing.
-            let first = Item { glyph: QUESTION, label: question(st, id), act: Act::None, bad: false };
+            let first = Item { glyph: QUESTION, label: question(st, id), act: Act::None, bad: false, keys: "" };
             vec![Some(first), None, bad(g::DELETE, tr("Uninstall"), Act::Uninstall(id.clone())), i(g::CLOSE, tr("Cancel"), Act::None)]
         }
         Menu::File(path) => {
@@ -139,9 +243,16 @@ fn items(st: &State, m: &Menu) -> Vec<Option<Item>> {
     }
 }
 
+fn keys(sh: &Shared, k: &str) -> f32 {
+    if k.is_empty() {
+        0.0
+    } else {
+        sh.measure(k, 12.0, 400, None).0 + 30.0
+    }
+}
 pub fn size(st: &State, sh: &Shared, m: &Menu) -> (f32, f32) {
     let v = items(st, m);
-    let w = v.iter().flatten().map(|i| sh.measure(&i.label, 13.0, if i.glyph == QUESTION { 600 } else { 400 }, None).0 - if i.glyph == QUESTION { 28.0 } else { 0.0 });
+    let w = v.iter().flatten().map(|i| sh.measure(&i.label, 13.0, if i.glyph == QUESTION { 600 } else { 400 }, None).0 + keys(sh, i.keys) - if i.glyph == QUESTION { 28.0 } else { 0.0 });
     let w = w.fold(120.0, f32::max).min(320.0);
     (w.ceil() + 68.0, v.iter().map(|i| if i.is_some() { ROW } else { GAP }).sum::<f32>() + 14.0)
 }
@@ -165,6 +276,9 @@ pub fn draw(ui: &mut Ui, m: &Menu) {
         let col = if i.bad { c.bad } else { c.text };
         ui.p.icon(i.glyph, q.cut_left(16.0), 14.0, if i.bad { c.bad } else { c.dim });
         q.cut_left(12.0);
+        if !i.keys.is_empty() {
+            ui.right(i.keys, q, 12.0, 400, c.faint);
+        }
         ui.text(&i.label, q, 13.0, 400, col);
     }
 }
