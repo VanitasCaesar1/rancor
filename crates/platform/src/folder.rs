@@ -94,7 +94,7 @@ pub fn bin() -> Result<Vec<Item>> {
     let mut out = vec![];
     in_bin(|i, path| unsafe {
         let two: IShellItem2 = i.cast()?;
-        let name = crate::util::take(i.GetDisplayName(SIGDN_PARENTRELATIVEEDITING)?);
+        let name = binned(i, path)?;
         let folder = i.GetAttributes(SFGAO_FOLDER | SFGAO_STREAM).is_ok_and(|a| a.0 & (SFGAO_FOLDER | SFGAO_STREAM).0 == SFGAO_FOLDER.0);
         let from = two.GetString(&PROPERTYKEY { fmtid: RECYCLE, pid: 2 }).map(crate::util::take).ok();
         let when = two.GetFileTime(&PROPERTYKEY { fmtid: RECYCLE, pid: 3 }).map_or(0, secs);
@@ -103,6 +103,26 @@ pub fn bin() -> Result<Vec<Item>> {
         Ok(())
     })?;
     Ok(out)
+}
+/// The name something in the bin had. The shell leaves the extension out when Windows is told to hide those, so ask
+/// the note that lies next to every deleted file first.
+fn binned(i: &IShellItem, path: &str) -> Result<String> {
+    let (dir, file) = split(path);
+    let note = file.strip_prefix("$R").and_then(|rest| std::fs::read(join(&dir, &format!("$I{rest}"))).ok());
+    match note.and_then(|n| noted(&n)) {
+        Some(was) => Ok(split(&was).1),
+        None => unsafe { i.GetDisplayName(SIGDN_PARENTRELATIVEEDITING).map(crate::util::take) },
+    }
+}
+/// The path in such a note: a version, a size and a time of eight bytes each, then the text; since Windows 10 with its length before it.
+fn noted(b: &[u8]) -> Option<String> {
+    let text = match b.first_chunk().map(|v| u64::from_le_bytes(*v))? {
+        1 => b.get(24..)?,
+        2 => b.get(28..)?,
+        _ => return None,
+    };
+    let wide: Vec<u16> = text.chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]])).take_while(|c| *c != 0).collect();
+    String::from_utf16(&wide).ok().filter(|p| !split(p).1.is_empty())
 }
 fn in_bin(mut f: impl FnMut(&IShellItem, &str) -> Result<()>) -> Result<()> {
     unsafe {
@@ -473,7 +493,7 @@ fn restore(win: isize, want: &[String]) -> Result<Done> {
             if want.iter().any(|w| w.eq_ignore_ascii_case(p)) {
                 let two: IShellItem2 = i.cast()?;
                 let dir = two.GetString(&PROPERTYKEY { fmtid: RECYCLE, pid: 2 }).map(crate::util::take)?;
-                back.push(join(&dir, &crate::util::take(i.GetDisplayName(SIGDN_PARENTRELATIVEEDITING)?)));
+                back.push(join(&dir, &binned(i, p)?));
                 ids.push(SHGetIDListFromObject(i)?);
             }
             Ok(())
@@ -612,6 +632,17 @@ mod tests {
         let mut v: Vec<_> = list(&d.to_string_lossy()).unwrap().into_iter().map(|i| i.name).collect();
         v.sort();
         v
+    }
+    #[test]
+    fn notes_of_the_bin_keep_the_whole_name() {
+        let wide = |s: &str| s.encode_utf16().chain([0]).flat_map(u16::to_le_bytes).collect::<Vec<u8>>();
+        let new = [&2u64.to_le_bytes()[..], &[7; 16], &11u32.to_le_bytes(), &wide(r"C:\x\ą.txt")].concat();
+        assert_eq!(noted(&new).as_deref(), Some(r"C:\x\ą.txt"));
+        let old = [&1u64.to_le_bytes()[..], &[7; 16], &wide(r"C:\a.txt.txt"), &[0; 90]].concat();
+        assert_eq!(noted(&old).as_deref(), Some(r"C:\a.txt.txt"));
+        for rubbish in [&[][..], &new[..20], &new[..28], &[9; 60]] {
+            assert_eq!(noted(rubbish), None);
+        }
     }
     #[test]
     fn there_and_back_again() {
