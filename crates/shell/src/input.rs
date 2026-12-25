@@ -148,7 +148,7 @@ impl App {
         match self.st.cfg.bar.corners[i] {
             Off => return false,
             Search => toggle(self, What::Start),
-            Home => toggle(self, What::Home),
+            Home => toggle(self, if self.st.mac() { What::Centre } else { What::Home }),
             Quick => toggle(self, What::Quick(crate::state::Quick::Main)),
             Windows => self.toggle_mission(None),
             _ if self.run.hands_off => {}
@@ -1476,6 +1476,16 @@ impl App {
             Key::Clips => toggle(self, What::Clips),
             Key::Quick => toggle(self, What::Quick(Quick::Main)),
             Key::Dock => self.dock_focus(),
+            Key::Notes => {
+                let to = if self.st.mac() { What::Centre } else { What::Home };
+                if self.panel() == Some(&to) {
+                    return self.close(true);
+                }
+                self.open(to.clone(), Some(self.here()), None);
+                if to == What::Home && self.st.cfg.home.notifications {
+                    self.st.tab = Tab::Notes;
+                }
+            }
             Key::Overview => self.toggle_mission(None),
             Key::Tray => {
                 self.open(What::Quick(Quick::Main), Some(self.here()), None);

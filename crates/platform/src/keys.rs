@@ -16,6 +16,8 @@ pub enum Key {
     /// Win+1…9, counted from 0; with Shift: a new window.
     App(usize, bool),
     Quick,
+    /// What programs had to say.
+    Notes,
     Tray,
     /// Win+T: the keyboard goes to the apps on the bar.
     Dock,
@@ -203,6 +205,7 @@ impl Machine {
                     0x31..=0x39 => Some(Key::App(vk as usize - 0x31, self.shift)),
                     0x41 if !self.shift => Some(Key::Quick),
                     0x42 if !self.shift => Some(Key::Tray),
+                    0x4e if !self.shift => Some(Key::Notes),
                     0x54 if !self.shift => Some(Key::Dock),
                     // Win+Shift+S is a screenshot and stays with Windows.
                     0x53 | 0x51 if !self.shift => Some(Key::Search),

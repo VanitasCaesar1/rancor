@@ -442,6 +442,7 @@ impl Overlay {
                 What::Menu(_) if beside(p) => layout::beside(cx.ctx, p.from, s),
                 What::Menu(Menu::Choices) => layout::over(cx.ctx, p.from, s, views::menu::middle_of(st, st.choices.iter().position(|c| c.1).unwrap_or(0))),
                 What::Menu(_) => layout::at(st, cx.ctx, p.from.x, p.from.y, s),
+                What::Centre => layout::corner(cx.ctx, s),
                 What::Home | What::Quick(_) if st.mac() => layout::corner(cx.ctx, s),
                 What::Start | What::Clips if st.mac() => layout::spotlight(cx.ctx, s),
                 What::Label(_) if layout::on_dock(st, cx.ctx, p.from.cx(), p.from.cy()) => name_place(st, cx.ctx, &dock, island, p.from, lens_x, s),
@@ -497,7 +498,11 @@ impl Overlay {
                     }
                     let (small, time) =
                         if matches!(p.what, What::Menu(_) | What::Tip(_) | What::Label(_)) || fan(&p.what) { (1.0, time.mul_f32(0.6)) } else { (1.0 - (16.0 / r.h.max(r.w)).min(0.08), time) };
-                    s.glass.pop_in((at.0 * self.scale, at.1 * self.scale), small, time)?;
+                    if p.what == What::Centre {
+                        s.glass.come_in(56.0 * self.scale, time.mul_f32(1.4))?;
+                    } else {
+                        s.glass.pop_in((at.0 * self.scale, at.1 * self.scale), small, time)?;
+                    }
                     *slot = Some(s);
                 }
                 (Some(_), None) => {

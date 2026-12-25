@@ -104,7 +104,7 @@ pub(super) fn status(f: &mut Flow, st: &State) {
         f.add(15.0, |ui, r| switches(ui.p, r.center(15.0, 14.0), c.text));
     });
     let time = |m| format!("{} {}  {}", weekday_short(day.weekday()), day.d, st.clock(m));
-    title(f, 8.0, tr("Home"), rancor_core::i18n::long_date(day) + ", " + &st.clock(minutes(st.now)), Act::Toggle(What::Home), |f| {
+    title(f, 8.0, tr("Notification Centre"), rancor_core::i18n::long_date(day) + ", " + &st.clock(minutes(st.now)), Act::Toggle(What::Centre), |f| {
         f.sized(&time(minutes(st.now)), &time(20 * 60), 13.0, 600, c.text);
     });
     f.gap(5.0);

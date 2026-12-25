@@ -27,6 +27,8 @@ use std::time::{Duration, Instant};
 pub enum What {
     Island(Island),
     Home,
+    /// The Notification Centre, which takes the place of that in the Mac style.
+    Centre,
     Start,
     Code,
     /// What was copied, to choose from.
@@ -292,6 +294,11 @@ pub enum Act {
     /// Show a thread of T3 Code.
     Agent(String),
     NoteDismiss(u32),
+    /// Dismiss all of one program; spread them out, or lay them on each other again.
+    NotesOf(String),
+    Spread(String),
+    /// Put the widgets in order, or be done with it.
+    Arranging,
     NotesClear,
     CopyCode,
     Day(Date),
@@ -580,6 +587,9 @@ pub struct State {
     pub weighing: bool,
     /// What the open menu offers.
     pub choices: Rc<Vec<(String, bool, Act)>>,
+    /// Programs whose notifications are spread out, and whether the widgets are being put in order.
+    pub spread: std::collections::HashSet<String>,
+    pub arranging: bool,
     /// The menus of the window in front, if others can read them: their names, and what is behind them.
     pub titles: Vec<(String, isize)>,
     /// The menu that is open, and what came out of it: what they belong to stays lit.
@@ -689,6 +699,8 @@ impl State {
             parts: vec![],
             weighing: false,
             choices: Default::default(),
+            spread: Default::default(),
+            arranging: false,
             titles: vec![],
             lit: (None, None),
             lines: HashMap::new(),

@@ -544,7 +544,7 @@ impl App {
             let _ = self.to.net.send(net::Cmd::Watch(switches));
         }
         // The second hand: a running timer, or a song that is being looked at.
-        let home = self.shown.panel.as_ref().is_some_and(|p| p.what == What::Home);
+        let home = self.shown.panel.as_ref().is_some_and(|p| matches!(p.what, What::Home | What::Centre));
         let playing = self.st.track.as_ref().is_some_and(|t| t.playing);
         let running = self.st.timer.as_ref().filter(|t| t.paused.is_none()).map(|t| t.left());
         if let Some(left) = running {
@@ -594,7 +594,7 @@ impl App {
                 if self.st.timer.as_ref().is_some_and(|t| t.paused.is_none() && t.left().is_zero()) {
                     self.timer_done();
                 }
-                self.dirty |= topic::TIMER | if self.shown.panel.as_ref().is_some_and(|p| p.what == What::Home) { topic::MEDIA } else { 0 };
+                self.dirty |= topic::TIMER | if self.shown.panel.as_ref().is_some_and(|p| matches!(p.what, What::Home | What::Centre)) { topic::MEDIA } else { 0 };
             }
             Tick::Stats => {
                 let top = match self.shown.panel.as_ref().map(|p| &p.what) {
@@ -1765,6 +1765,7 @@ impl App {
             What::Widget(i) => *i,
             What::Weather | What::Quick(_) => Island::Status,
             What::Windows(_) | What::Stack(..) => Island::Apps,
+            What::Centre => Island::Status,
             What::Home if self.st.mac() => Island::Status,
             _ => Island::Pill,
         };
@@ -1832,6 +1833,15 @@ impl App {
                 }
             }
             What::Clips => self.open_clips(),
+            What::Centre => {
+                self.st.day = self.st.today();
+                self.st.now = util::local_now();
+                self.st.arranging = false;
+                self.st.spread.clear();
+                self.screen_time();
+                // How full the batteries of headphones are.
+                let _ = self.to.net.send(net::Cmd::Refresh);
+            }
             What::Home => {
                 self.st.tab = Tab::All;
                 self.st.day = self.st.today();

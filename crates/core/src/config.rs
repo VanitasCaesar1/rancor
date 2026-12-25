@@ -170,6 +170,7 @@ pub struct Config {
     pub look: Look,
     pub bar: Bar,
     pub home: Home,
+    pub centre: Centre,
     pub weather: WeatherCfg,
     pub search: SearchCfg,
     pub alerts: Alerts,
@@ -285,6 +286,37 @@ pub struct Home {
     pub focus_minutes: i64,
     /// Show what is being sung. For that the title of the song goes to LRCLIB.
     pub lyrics: bool,
+}
+
+/// A widget of the Notification Centre.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Piece {
+    Music,
+    Calendar,
+    Weather,
+    Batteries,
+    /// What time it is somewhere else.
+    World,
+    /// How long which app was used.
+    Screen,
+    Todo,
+    Copied,
+    Timer,
+}
+impl Piece {
+    pub const ALL: [Piece; 9] = [Piece::Music, Piece::Calendar, Piece::Weather, Piece::Batteries, Piece::World, Piece::Screen, Piece::Todo, Piece::Copied, Piece::Timer];
+}
+/// The Notification Centre of the Mac style: its widgets, from the top.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Centre {
+    pub widgets: Vec<Piece>,
+}
+impl Default for Centre {
+    fn default() -> Self {
+        Self { widgets: Piece::ALL.to_vec() }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -487,6 +519,7 @@ impl Config {
             look: section(&t, "look"),
             bar: section(&t, "bar"),
             home: section(&t, "home"),
+            centre: section(&t, "centre"),
             weather: section(&t, "weather"),
             search: section(&t, "search"),
             alerts: section(&t, "alerts"),
@@ -507,6 +540,13 @@ impl Config {
         if self.bar.side == Edge::Top {
             self.bar.side = Edge::Bottom;
         }
+        let mut once = vec![];
+        self.centre.widgets.retain(|w| {
+            !once.contains(w) && {
+                once.push(*w);
+                true
+            }
+        });
         let mut paths = std::collections::HashSet::new();
         self.bar.stacks.retain(|s| !s.path.is_empty() && paths.insert(s.path.to_lowercase()));
         let mut seen = std::collections::HashSet::new();

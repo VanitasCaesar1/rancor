@@ -17,6 +17,9 @@ The first version of Rancor.
 - **The menus of the app in front** in the menu bar. Classic programs show their own, with everything that is in them: submenus,
   ticks, and what cannot be chosen just now. Chrome, Edge, Firefox, VS Code, Terminal, Office, Discord, Spotify and more have
   menus made for them; anything else gets File, Edit and View. Left and right go from one to the next.
+- **Notification Centre**, under the clock of the menu bar or with Win+N. What programs had to say lies in one pile per program, and
+  below are widgets: music, calendar, weather, batteries, a world clock, screen time, to-dos, what you copied and the timer. *Edit
+  widgets* puts them in your order.
 - A dock with all that belongs to it. Folders and files stand in it, and what is in a folder comes out as a fan, a grid or a list;
   its papers look out when it is pointed at. A minimised window flies into the dock and stays there as a small live picture, or goes
   into its app. The dock stands at the bottom, on the left or on the right. Pull its divider to resize it, pull things out to remove

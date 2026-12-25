@@ -214,6 +214,12 @@ to, sorted into menus by program. UI Automation could read some of them, but onl
 and everything built on them work for screen readers all the time, which costs them speed. A program that runs as administrator takes neither
 messages nor keys from us, and Rancor says so.
 
+## Notification Centre
+
+`views/centre.rs` first makes a plan, a list of places and what stands there, and both the height of the panel and the painting come from that
+plan, so they cannot disagree. Small widgets fill the gap next to the last small one even when a wide one comes between. The cards are the
+same ones the home panel of the Pill style has. While widgets are put in order, nothing inside them can be pressed.
+
 ## All windows
 
 - `mission.rs` makes one window per screen, right below the bar. It first shows exactly what is there: the live picture of the

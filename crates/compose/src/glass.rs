@@ -474,6 +474,16 @@ impl Glass {
         let quick = 0.14 / time.as_secs_f32();
         scale(&self.root, Some(small), 1.0, Some(Spring::new(26.0 * quick, 0.88)).filter(|_| small < 1.0), Duration::ZERO)
     }
+    /// Appear from the side: `dx` further to the right, and from there to its place.
+    pub fn come_in(&self, dx: f32, time: Duration) -> Result<()> {
+        self.show()?;
+        if time.is_zero() {
+            return Ok(());
+        }
+        self.fade_parts(Some(0.0), 1.0, time.mul_f32(0.6), Duration::ZERO)?;
+        let x = self.root.Offset()?.X;
+        go(&self.root, h!("Offset.X"), Some(x + dx), x, Some(Spring::new(26.0 * 0.14 / time.as_secs_f32().max(0.05), 0.95)), Duration::ZERO)
+    }
     pub fn pop_out(&self, time: Duration) -> Result<()> {
         self.pop_out_after(time, Duration::ZERO)
     }

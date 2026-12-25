@@ -132,6 +132,16 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
             return Some(vec![]);
         }
         "home" => What::Home,
+        "centre" | "centre-edit" => {
+            (st.arranging, st.month) = (name == "centre-edit", false);
+            // Two more from the same one, which then lie on each other.
+            let first = st.notes[0].clone();
+            st.notes.extend([701, 702].map(|id| os::notify::Note { id, ..first.clone() }));
+            if name == "centre-edit" {
+                st.cfg.centre.widgets.truncate(4);
+            }
+            What::Centre
+        }
         "month" => {
             st.month = true;
             What::Home

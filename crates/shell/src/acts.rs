@@ -269,6 +269,21 @@ impl App {
                 }
             }
             Act::NoteDismiss(id) => self.dismiss(id),
+            Act::NotesOf(who) => {
+                let all: Vec<u32> = self.st.notes.iter().filter(|n| crate::views::centre::sender(n) == who).map(|n| n.id).collect();
+                all.into_iter().for_each(|id| self.dismiss(id));
+                self.st.spread.remove(&who);
+            }
+            Act::Spread(who) => {
+                if !self.st.spread.remove(&who) {
+                    self.st.spread.insert(who);
+                }
+                self.dirty |= topic::NOTES | topic::VIEW;
+            }
+            Act::Arranging => {
+                self.st.arranging ^= true;
+                self.dirty |= topic::VIEW;
+            }
             Act::NotesClear => {
                 let _ = self.to.notes.send(notify::Cmd::Clear);
                 self.st.notes.clear();

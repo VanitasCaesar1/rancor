@@ -13,8 +13,8 @@ const W: f32 = 440.0;
 const PAD: f32 = 16.0;
 const GAP: f32 = 10.0;
 const HEAD: f32 = 46.0;
-const MEDIA: f32 = 92.0;
-const TIMER: f32 = 56.0;
+pub const MEDIA: f32 = 92.0;
+pub const TIMER: f32 = 56.0;
 const TILE: f32 = 60.0;
 const WEEK: f32 = 38.0;
 const EVENT: f32 = 34.0;
@@ -128,7 +128,8 @@ pub fn draw(ui: &mut Ui) {
         a.cut_top(GAP);
     }
     if h.calendar {
-        calendar(ui, a);
+        let shown = events(st, ui.ctx);
+        calendar(ui, a, shown);
     }
 }
 
@@ -214,7 +215,7 @@ fn list(ui: &mut Ui, r: Rect, on: Tab) {
     }
 }
 
-fn media(ui: &mut Ui, r: Rect) {
+pub fn media(ui: &mut Ui, r: Rect) {
     let (st, c) = (ui.st, ui.c);
     let Some(t) = &st.track else { return };
     let tint = music_color(st);
@@ -269,7 +270,7 @@ fn media(ui: &mut Ui, r: Rect) {
     }
 }
 
-fn timer(ui: &mut Ui, r: Rect) {
+pub fn timer(ui: &mut Ui, r: Rect) {
     let (st, c) = (ui.st, ui.c);
     if let Some(t) = &st.timer {
         ui.card(r);
@@ -412,7 +413,11 @@ pub fn body(ui: &mut Ui) {
     }
 }
 
-fn calendar(ui: &mut Ui, r: Rect) {
+/// How high the calendar is with room for so many events.
+pub fn calendar_height(st: &State, events: usize) -> f32 {
+    CALENDAR + weeks(st) as f32 * WEEK + events as f32 * EVENT
+}
+pub fn calendar(ui: &mut Ui, r: Rect, shown: usize) {
     let (st, c) = (ui.st, ui.c);
     let monday = st.cfg.general.week_starts_monday;
     let today = st.today();
@@ -467,7 +472,6 @@ fn calendar(ui: &mut Ui, r: Rect) {
     if list.is_empty() {
         ui.text(tr("Nothing planned"), a.cut_top(EVENT).inset(6.0, 0.0), 13.0, 400, c.dim);
     }
-    let shown = events(st, ui.ctx);
     for (i, (start, end, title, place, own)) in list.iter().take(shown).enumerate() {
         let mut r = a.cut_top(EVENT).inset(6.0, 0.0);
         if i > 0 {
