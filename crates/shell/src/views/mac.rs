@@ -18,19 +18,28 @@ pub const ROOM: f32 = 7.0;
 /// Something in the menu bar that can be clicked, with some room at its sides.
 fn title(f: &mut Flow, side: f32, label: &str, detail: String, act: Act, draw: impl FnOnce(&mut Flow)) {
     let from = f.x;
+    let c = f.c;
     f.gap(side);
     draw(f);
     f.gap(side);
     let r = rect(from, 2.0, f.x - from, f.h - 4.0);
     if let Some(ui) = &mut f.ui {
+        // The one whose menu is open stays lit.
+        let lit = matches!((&act, &ui.st.lit.0), (Act::Open(What::Menu(a)), Some(b)) if a == b);
+        if lit {
+            ui.p.fill(r, 7.0, c.glow);
+        }
         let s = ui.spot(r, label, 7.0, act);
+        if lit {
+            s.glow = None;
+        }
         s.alt = Act::Open(What::Menu(Menu::Bar));
         s.detail = detail;
     }
 }
 
 /// The left side: the mark, the app in front and its menus.
-pub(super) fn menus(f: &mut Flow, st: &State) {
+pub(super) fn menus(f: &mut Flow, st: &State, room: f32) {
     let c = f.c;
     let menu = |m| Act::Open(What::Menu(m));
     f.gap(6.0);
@@ -40,7 +49,20 @@ pub(super) fn menus(f: &mut Flow, st: &State) {
     let w = f.sh.measure(&name, 13.0, 700, None).0.min(200.0).ceil() + 1.0;
     title(f, 9.0, &name, String::new(), menu(Menu::Front), |f| f.add(w, |ui, r| ui.text(&name, r, 13.0, 700, c.text)));
     if front.is_some() {
-        for (t, m) in [(tr("File"), Menu::Do), (tr("Edit"), Menu::Edit), (tr("View"), Menu::View), (tr("Window"), Menu::Window)] {
+        let mut all: Vec<(&str, Menu)> = st.titles.iter().enumerate().map(|(i, (t, h))| (t.as_str(), Menu::Real(*h, i as u32))).collect();
+        if all.is_empty() {
+            all.extend(st.known_menus().into_iter().enumerate().map(|(i, p)| (tr(p.name), Menu::Known(i))));
+        }
+        let own = tr("Window");
+        // Those of the program come first; ours only if it has none of that name.
+        if !all.iter().any(|(t, _)| *t == own || *t == "Window") {
+            all.push((own, Menu::Window));
+        }
+        for (t, m) in all {
+            // The other end of the bar has to stay free.
+            if f.x > room {
+                break;
+            }
             title(f, 9.0, t, String::new(), menu(m), |f| f.text(t, 13.0, 400, c.text));
         }
     }

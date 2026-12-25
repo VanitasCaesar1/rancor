@@ -14,6 +14,9 @@ The first version of Rancor.
 - A second style for the bar, under *Settings → Bar → Style*: **Mac**. A menu bar along the top with the app in front and menus for
   it, and a dock at the bottom that grows under the pointer, with a dot under what is open, badges, Downloads and the Recycle Bin.
   Its icons all have one shape, in colour or as clear glass. *Pill* stays as it was.
+- **The menus of the app in front** in the menu bar. Classic programs show their own, with everything that is in them: submenus,
+  ticks, and what cannot be chosen just now. Chrome, Edge, Firefox, VS Code, Terminal, Office, Discord, Spotify and more have
+  menus made for them; anything else gets File, Edit and View. Left and right go from one to the next.
 - A dock with all that belongs to it. Folders and files stand in it, and what is in a folder comes out as a fan, a grid or a list;
   its papers look out when it is pointed at. A minimised window flies into the dock and stays there as a small live picture, or goes
   into its app. The dock stands at the bottom, on the left or on the right. Pull its divider to resize it, pull things out to remove

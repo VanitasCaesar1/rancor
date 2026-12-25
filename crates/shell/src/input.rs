@@ -323,6 +323,10 @@ impl App {
             let _ = self.screens[n].with(&self.st, self.motion, slot, |cx, s| s.page.hover(cx, place));
             if let (Slot::Bar(i), true) = (slot, was.is_none_or(|w| (w.0, w.1) != (win, slot))) {
                 self.screens[n].lift(&self.st, i, true, self.motion);
+                if i == Island::Menu {
+                    // Some get their menus late, or change them.
+                    self.read_titles();
+                }
                 if let (Island::Pill, Some(s)) = (i, self.screens[n].surface(slot)) {
                     s.page.pass_title();
                 }
@@ -346,9 +350,10 @@ impl App {
             if open.hangs() && m.hangs() && open != m {
                 let x = hit.and_then(|(_, s, p)| self.screens[n].spot(s, p?)).map_or(0.0, |s| s.1.x);
                 let (m, on) = (m.clone(), self.screens[n].m.id);
-                return self.open_menu(What::Menu(m), on, x, 0.0);
+                return self.hang_menu(m, on, x);
             }
         }
+        self.point_line(n, hit.map(|h| (h.1, h.2)));
         // Pointing chooses in the switcher.
         if let (Some(What::Switcher), Some(Act::Window(w))) = (self.panel(), spot.as_ref().map(|s| &s.act)) {
             if let Some(i) = self.st.switch.iter().position(|x| x == w).filter(|i| *i != self.st.selected) {
@@ -389,6 +394,72 @@ impl App {
         }
         self.st.selected = i;
         self.dirty |= topic::SEARCH;
+    }
+
+    /// The pointer goes over the lines of a menu. What is behind one comes out when it rests there, and what came out of
+    /// another stays for a moment, as the way to it often leads over the lines in between.
+    fn point_line(&mut self, n: usize, hit: Option<(Slot, Option<Place>)>) {
+        let Some((slot @ (Slot::Menu | Slot::Sub), place)) = hit.filter(|_| self.shown.menu.is_some()) else { return };
+        if slot == Slot::Sub {
+            // It has arrived.
+            self.fly = None;
+            return self.cancel(Tick::Fly);
+        }
+        let line = place.and_then(|p| self.screens[n].spot(slot, p)).and_then(|(s, r)| if let Act::Sub(m) = &s.act { Some((m.clone(), r)) } else { None });
+        if self.fly.as_ref().is_some_and(|f| f.1.as_ref().map(|f| &f.0) == line.as_ref().map(|l| &l.0)) {
+            return;
+        }
+        let open = self.shown.sub.is_some();
+        self.fly = Some((slot, line));
+        self.later(Tick::Fly, if open { 220 } else { 90 });
+    }
+    pub fn flown(&mut self) {
+        let Some(monitor) = self.shown.menu.as_ref().map(|m| m.monitor) else { return };
+        match self.fly.clone() {
+            Some((slot, Some((m, r)))) => self.fly_out(m, monitor, slot, r),
+            Some((_, None)) => {
+                self.asked = None;
+                if self.shown.sub.take().is_some() {
+                    self.dirty |= topic::VIEW;
+                }
+            }
+            None => {}
+        }
+    }
+    /// Left and right in a menu: into what is behind the line and out again, or to the next menu of the bar.
+    fn menu_aside(&mut self, right: bool) {
+        let Some((n, slot)) = self.front() else { return };
+        let on = self.focus.filter(|f| f.1 == slot).and_then(|f| self.screens[n].spot(slot, f.2)).map(|(s, r)| (s.act.clone(), r));
+        if slot == Slot::Sub && !right {
+            let line = self.shown.sub.take().map(|s| s.from);
+            self.dirty |= topic::VIEW;
+            // Back to the line it came out of.
+            let p = self.screens[n]
+                .surface(Slot::Menu)
+                .and_then(|s| s.page.order().into_iter().find(|p| self.screens[n].spot(Slot::Menu, *p).is_some_and(|(_, r)| line.is_some_and(|l| (l.y - r.y).abs() < 1.0))));
+            if let Some(p) = p {
+                self.focus_on(n, Slot::Menu, p);
+            }
+            return;
+        }
+        if let (true, Some((Act::Sub(m), r))) = (right, on) {
+            self.enter_sub = true;
+            return self.fly_out(m, self.screens[n].m.id, slot, r);
+        }
+        let Some(What::Menu(open)) = self.shown.menu.as_ref().map(|m| m.what.clone()) else { return };
+        let Some(s) = self.screens[n].surface(Slot::Bar(Island::Menu)).filter(|_| open.hangs()) else { return };
+        let all: Vec<(Menu, f32)> = s
+            .page
+            .order()
+            .into_iter()
+            .filter_map(|p| match self.screens[n].spot(Slot::Bar(Island::Menu), p)? {
+                (crate::ui::Spot { act: Act::Open(What::Menu(m)), .. }, r) if m.hangs() => Some((m.clone(), r.x)),
+                _ => None,
+            })
+            .collect();
+        let Some(i) = all.iter().position(|a| a.0 == open) else { return };
+        let (m, x) = all[(i + if right { 1 } else { all.len() - 1 }) % all.len()].clone();
+        self.hang_menu(m, self.screens[n].m.id, x);
     }
 
     /// Tooltips, and pictures of an app's windows when pointing at it.
@@ -479,7 +550,7 @@ impl App {
         self.hide_tip();
         self.show_focus(None);
         let hit = self.screens[n].hit(&self.st, x, y);
-        if self.shown.menu.is_some() && !matches!(hit, Some((Slot::Menu, _))) {
+        if self.shown.menu.is_some() && !matches!(hit, Some((Slot::Menu | Slot::Sub, _))) {
             self.close_menu();
             // The menu was in the way of whatever is under it: this click only closed it.
             return;
@@ -621,7 +692,7 @@ impl App {
             }
             // A click leaves the menu open. Whoever held the button on the way chooses by letting go.
             Grab::Menu(since, px, py) if since.elapsed() > Duration::from_millis(350) || (x - px).hypot(y - py) > 24.0 => match self.screens[n].hit(&self.st, x, y) {
-                Some((slot @ Slot::Menu, place)) => {
+                Some((slot @ (Slot::Menu | Slot::Sub), place)) => {
                     if let Some((spot, from)) = place.and_then(|p| self.screens[n].spot(slot, p)).map(|(s, r)| (s.clone(), r)) {
                         self.act(spot.act, At { monitor: self.screens[n].m.id, slot, from, x, y });
                     }
@@ -1081,6 +1152,7 @@ impl App {
         let searching = self.panel() == Some(&What::Start) && !self.st.draft(Field::Search).trim().is_empty();
         match k {
             VK_ESCAPE if menu => return self.close_menu(),
+            VK_LEFT | VK_RIGHT if menu => return self.menu_aside(k == VK_RIGHT),
             VK_ESCAPE => {
                 match self.st.field {
                     Some(f) if !self.st.draft(f).is_empty() && matches!(f, Field::Search | Field::Filter | Field::Clips) => {
@@ -1236,6 +1308,9 @@ impl App {
     pub fn front(&self) -> Option<(usize, Slot)> {
         let p = self.shown.menu.as_ref().or(self.shown.panel.as_ref())?;
         let n = self.screens.iter().position(|s| s.m.id == p.monitor)?;
+        if self.shown.sub.is_some() && self.focus.is_some_and(|f| f.1 == Slot::Sub) {
+            return Some((n, Slot::Sub));
+        }
         let slot = [Slot::Menu, Slot::Sheet, Slot::Pop].into_iter().find(|s| self.screens[n].surface(*s).is_some());
         Some((n, slot.or_else(|| crate::overlay::grows_from(&self.st, &p.what).map(Slot::Bar))?))
     }
@@ -1334,6 +1409,14 @@ impl App {
     }
     /// After repainting: places have new numbers or are gone, and pages may be new.
     pub fn check_focus(&mut self) {
+        if self.enter_sub {
+            if let Some((n, p)) =
+                self.shown.sub.as_ref().and_then(|s| self.screens.iter().position(|o| o.m.id == s.monitor)).and_then(|n| Some((n, *self.screens[n].surface(Slot::Sub)?.page.order().first()?)))
+            {
+                self.enter_sub = false;
+                return self.focus_on(n, Slot::Sub, p);
+            }
+        }
         if std::mem::take(&mut self.focus_tray) && self.panel() == Some(&What::Quick(Quick::Main)) && self.shown.menu.is_none() {
             if let Some((n, slot)) = self.front() {
                 let p = self.screens[n].surface(slot).and_then(|s| first_tray(s.page.order().into_iter().filter_map(|p| Some((p, &s.page.spot(p)?.act)))));

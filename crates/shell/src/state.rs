@@ -21,7 +21,6 @@ use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::rc::Rc;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
-use windows::Win32::UI::Input::KeyboardAndMouse::VIRTUAL_KEY;
 
 /// Something that can be shown in a piece of glass.
 #[derive(Clone, Debug, PartialEq)]
@@ -78,9 +77,11 @@ pub enum Menu {
     /// What the menu bar opens: the mark, the app in front, and what can be done in most of them.
     System,
     Front,
-    Do,
-    Edit,
-    View,
+    /// One of those for the app in front, as they are known; or one that the program has itself, by its handle and place.
+    Known(usize),
+    Real(isize, u32),
+    /// A menu behind a line of that.
+    Further(isize, u32),
     Window,
     /// The recycle bin, and the question before it is emptied.
     Bin,
@@ -96,7 +97,7 @@ pub enum Menu {
 impl Menu {
     /// Does it hang from the menu bar?
     pub fn hangs(&self) -> bool {
-        matches!(self, Menu::System | Menu::Front | Menu::Do | Menu::Edit | Menu::View | Menu::Window)
+        matches!(self, Menu::System | Menu::Front | Menu::Known(_) | Menu::Real(..) | Menu::Window)
     }
 }
 
@@ -319,7 +320,11 @@ pub enum Act {
     Wallpaper(String),
     ScreenDay(i64),
     /// Press keys in the window that is in front.
-    Press(&'static [VIRTUAL_KEY], VIRTUAL_KEY),
+    Press(&'static str),
+    /// Choose a line in a menu of the program itself.
+    Command(isize, u32),
+    /// Another menu next to the line.
+    Sub(Menu),
     /// Move that window.
     Arrange(os::wins::Spot),
     /// Put away all windows of an app, or those of all others.
@@ -575,6 +580,12 @@ pub struct State {
     pub weighing: bool,
     /// What the open menu offers.
     pub choices: Rc<Vec<(String, bool, Act)>>,
+    /// The menus of the window in front, if others can read them: their names, and what is behind them.
+    pub titles: Vec<(String, isize)>,
+    /// The menu that is open, and what came out of it: what they belong to stays lit.
+    pub lit: (Option<Menu>, Option<Menu>),
+    /// What is in those that were opened.
+    pub lines: HashMap<isize, Vec<Option<(usize, rancor_core::menubar::Line)>>>,
     /// The pages of the settings one after another, and which of them is open.
     pub trail: (Vec<Page>, usize),
     /// The slider under the finger.
@@ -678,6 +689,9 @@ impl State {
             parts: vec![],
             weighing: false,
             choices: Default::default(),
+            titles: vec![],
+            lit: (None, None),
+            lines: HashMap::new(),
             trail: Default::default(),
             sliding: None,
             testing: None,
@@ -709,6 +723,11 @@ impl State {
     /// The app in front; `None` when that is the desktop.
     pub fn front(&self) -> Option<&str> {
         self.owner.get(&self.active).map(|s| s.as_str())
+    }
+    /// The menus for the app in front, for one whose own cannot be read.
+    pub fn known_menus(&self) -> Vec<&'static rancor_core::menubar::Page> {
+        let Some(id) = self.front() else { return vec![] };
+        rancor_core::menubar::of(id, self.app(id).map_or("", |a| &a.target))
     }
     /// How many notifications of an app are waiting.
     pub fn badge(&self, id: &str) -> u32 {

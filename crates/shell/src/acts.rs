@@ -29,7 +29,10 @@ impl App {
     pub fn act(&mut self, a: Act, at: At) {
         // A menu is gone once something was chosen from it.
         let old = self.shown.menu.as_ref().filter(|_| at.slot == Slot::Menu).map(|m| m.from);
-        if at.slot == Slot::Menu {
+        if let Act::Sub(m) = a {
+            return self.fly_out(m, at.monitor, at.slot, at.from);
+        }
+        if matches!(at.slot, Slot::Menu | Slot::Sub) {
             self.close_menu();
             self.shown.chosen = true;
         }
@@ -41,16 +44,12 @@ impl App {
                     self.close(false);
                 }
                 if m.hangs() {
-                    return self.open_menu(What::Menu(m), at.monitor, at.from.x, 0.0);
+                    return self.hang_menu(m, at.monitor, at.from.x);
                 }
                 self.st.more = keys::held(windows::Win32::UI::Input::KeyboardAndMouse::VK_MENU);
-                if let Menu::Options(id) = &m {
-                    let target = self.target(id);
-                    self.st.at_login = rancor_platform::system::at_login(&self.st.app_name(id), &target);
-                }
                 // One menu takes the place of the other, and one of the dock stands on its icon.
                 let (x, y) = match old {
-                    Some(r) if matches!(m, Menu::Options(_) | Menu::EmptyBin) => (r.x, r.y),
+                    Some(r) if m == Menu::EmptyBin => (r.x, r.y),
                     _ if self.st.mac() && at.slot == Slot::Bar(Island::Apps) => self.screen(at.monitor).map_or((at.x, at.y), |s| s.risen(&self.st, at.from)),
                     _ => (at.x, at.y),
                 };
@@ -392,7 +391,9 @@ impl App {
                 self.st.screen_day = d.clamp(-59, 0);
                 self.dirty |= topic::VIEW | topic::SCREEN;
             }
-            Act::Press(with, key) => self.press_keys(with, key),
+            Act::Press(keys) => self.press_keys(keys),
+            Act::Command(menu, line) => self.command(menu, line),
+            Act::Sub(_) => {}
             Act::Arrange(to) => {
                 let h = self.st.active;
                 self.close(false);
@@ -531,27 +532,99 @@ impl App {
     }
 
     /// What a menu of the menu bar does: go back to the window it is about and press the keys there.
-    fn press_keys(&mut self, with: &'static [VIRTUAL_KEY], key: VIRTUAL_KEY) {
-        let to = self.st.active;
-        self.close(false);
-        if self.run.hands_off || !wins::exists(to) || !self.st.owner.contains_key(&to) {
-            return;
-        }
-        // Windows does not pass keys on to a program that may do more than we may.
-        if wins::elevated(wins::pid(util::hwnd(to))) && !wins::elevated(std::process::id()) {
-            return self.say(tr("Windows did not allow it"), &self.st.front().map_or(String::new(), |id| self.st.app_name(id)));
-        }
-        wins::activate(to);
+    fn press_keys(&mut self, keys: &str) {
+        let (Some(to), Some((with, key))) = (self.back_to_window(), rancor_core::menubar::keys(keys)) else { return };
+        let (with, key): (Vec<_>, _) = (with.into_iter().map(VIRTUAL_KEY).collect(), VIRTUAL_KEY(key));
         util::thread("keys", move || {
             for _ in 0..60 {
                 std::thread::sleep(Duration::from_millis(15));
                 if wins::root_owner(wins::foreground()) == to && !keys::busy() {
                     // It needs a moment to give the keyboard to the right part of itself.
                     std::thread::sleep(Duration::from_millis(40));
-                    return keys::send(with, key);
+                    return keys::send(&with, key);
                 }
             }
         });
+    }
+    /// Choose a line in a menu that the window itself has.
+    fn command(&mut self, menu: isize, line: u32) {
+        let Some(to) = self.back_to_window() else { return };
+        util::thread("choose", move || {
+            // Many ask for something then, and that window belongs in front.
+            for _ in 0..30 {
+                if wins::root_owner(wins::foreground()) == to {
+                    break;
+                }
+                std::thread::sleep(Duration::from_millis(10));
+            }
+            rancor_platform::menus::choose(to, menu, line);
+        });
+    }
+    /// The window that the menu bar is about comes forward again, if it may be told something.
+    fn back_to_window(&mut self) -> Option<isize> {
+        let to = self.st.active;
+        self.close(false);
+        if self.run.hands_off || !wins::exists(to) || !self.st.owner.contains_key(&to) {
+            return None;
+        }
+        // Windows does not pass anything on to a program that may do more than we may.
+        if wins::elevated(wins::pid(util::hwnd(to))) && !wins::elevated(std::process::id()) {
+            self.say(tr("Windows did not allow it"), &self.st.front().map_or(String::new(), |id| self.st.app_name(id)));
+            return None;
+        }
+        wins::activate(to);
+        Some(to)
+    }
+
+    /// A menu of the menu bar. What a program has in it is asked for first, which takes a few milliseconds.
+    pub fn hang_menu(&mut self, m: Menu, monitor: isize, x: f32) {
+        if let Menu::Real(h, at) = m {
+            if self.asked.as_ref().is_some_and(|a| a.0 == m) {
+                return;
+            }
+            self.asked = Some((m, monitor, rancor_core::rect(x, 0.0, 0.0, 0.0)));
+            return self.ask_lines(h, at);
+        }
+        self.asked = None;
+        self.open_menu(What::Menu(m), monitor, x, 0.0);
+    }
+    fn ask_lines(&self, menu: isize, at: u32) {
+        let (win, link) = (self.st.active, self.link.clone());
+        util::thread("menu", move || link.send(jobs::Msg::Lines(menu, rancor_platform::menus::lines(win, menu, at))));
+    }
+    pub fn lines(&mut self, menu: isize, v: Vec<Option<rancor_core::menubar::Line>>) {
+        // Whoever has gone on to another one does not want this any more.
+        let Some((m, monitor, from)) = self.asked.take_if(|a| matches!(a.0, Menu::Real(h, _) | Menu::Further(h, _) if h == menu)) else { return };
+        self.st.lines.insert(menu, rancor_core::menubar::tidy(v));
+        if m.hangs() {
+            self.open_menu(What::Menu(m), monitor, from.x, 0.0);
+        } else if self.shown.menu.is_some() {
+            self.shown.sub = Some(crate::overlay::Panel { what: What::Menu(m), monitor, from });
+            self.dirty |= topic::VIEW;
+        }
+    }
+    /// Another menu, out of a line of the one that is open. `from`: that line.
+    pub fn fly_out(&mut self, m: Menu, monitor: isize, slot: Slot, from: Rect) {
+        self.cancel(Tick::Fly);
+        if self.shown.sub.as_ref().is_some_and(|s| s.what == What::Menu(m.clone())) {
+            return;
+        }
+        // It starts at the edge of the menu, not of the line. A third one takes the place of the second.
+        let whole = |s: Slot| self.screen(monitor).and_then(|o| o.surface(s)).map(|s| s.rect);
+        let from = match (slot, &self.shown.sub) {
+            (Slot::Sub, Some(s)) => s.from,
+            _ => whole(Slot::Menu).map_or(from, |w| rancor_core::rect(w.x, from.y, w.w, from.h)),
+        };
+        if let Menu::Options(id) = &m {
+            let target = self.target(id);
+            self.st.at_login = rancor_platform::system::at_login(&self.st.app_name(id), &target);
+        }
+        if let Menu::Further(h, at) = m {
+            self.asked = Some((m, monitor, from));
+            return self.ask_lines(h, at);
+        }
+        self.shown.sub = Some(crate::overlay::Panel { what: What::Menu(m), monitor, from });
+        self.dirty |= topic::VIEW;
     }
 
     /// The program of an app.

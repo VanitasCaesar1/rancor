@@ -202,6 +202,18 @@ What stands in it and in which order is decided in `core/dock.rs`; where each th
 
 What Windows does not tell: progress on the icon of another program, and what another program would put into its menu in the dock.
 
+## Menus of other programs
+
+There are two kinds. A classic program has a menu that Windows keeps for it, and `GetMenu` gives it to everybody, so `platform/menus.rs` reads
+the names without asking the program. Before one is opened the program gets `WM_INITMENUPOPUP`, as it would from a click, because that is when
+many fill in or grey out things. This happens on a thread of its own with a limit of a quarter of a second: a program that hangs shows what it
+had. What is chosen goes back as `WM_COMMAND` with the number of the line.
+
+The others, which are most of the new ones, draw their menus themselves and tell nobody. For those `core/menus.txt` says which keys they answer
+to, sorted into menus by program. UI Automation could read some of them, but only while they are open on the screen, and asking makes browsers
+and everything built on them work for screen readers all the time, which costs them speed. A program that runs as administrator takes neither
+messages nor keys from us, and Rancor says so.
+
 ## All windows
 
 - `mission.rs` makes one window per screen, right below the bar. It first shows exactly what is there: the live picture of the

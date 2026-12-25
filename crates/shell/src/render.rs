@@ -124,7 +124,7 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
                 _ => What::Stack(path.clone(), path),
             }
         }
-        "menu-edit" => What::Menu(Menu::Edit),
+        "menu-edit" => What::Menu(Menu::Known(1)),
         "menu-window" => What::Menu(Menu::Window),
         "menu-system" => What::Menu(Menu::System),
         "bar-music" => {

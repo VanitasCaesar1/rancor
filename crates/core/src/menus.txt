@@ -1,0 +1,471 @@
+@ *
+= File
+New | Ctrl+N
+Open… | Ctrl+O
+-
+Save | Ctrl+S
+Save as… | Ctrl+Shift+S
+-
+Print… | Ctrl+P
+-
+Close the window | !close
+= Edit
+Undo | Ctrl+Z
+Redo | Ctrl+Y
+-
+Cut | Ctrl+X
+Copy | Ctrl+C
+Paste | Ctrl+V
+Select all | Ctrl+A
+-
+Find… | Ctrl+F
+-
+What you copied | !clips
+Emoji and symbols | Win+.
+= View
+Zoom in | Ctrl+Plus
+Zoom out | Ctrl+Minus
+Actual size | Ctrl+0
+-
+Reload | F5
+Full screen | F11
+
+@ chrome msedge brave vivaldi chromium thorium
+= File
+New tab | Ctrl+T
+New window | Ctrl+N
+New private window | Ctrl+Shift+N
+Reopen the closed tab | Ctrl+Shift+T
+-
+Open… | Ctrl+O
+Save the page… | Ctrl+S
+Print… | Ctrl+P
+-
+Close the tab | Ctrl+W
+Close the window | !close
+= Edit
+= View
+Reload | F5
+Reload everything | Ctrl+Shift+R
+-
+Zoom in | Ctrl+Plus
+Zoom out | Ctrl+Minus
+Actual size | Ctrl+0
+Full screen | F11
+-
+Bookmarks bar | Ctrl+Shift+B
+Page source | Ctrl+U
+Developer tools | F12
+= History
+Back | Alt+Left
+Forward | Alt+Right
+Home page | Alt+Home
+-
+Show the whole history | Ctrl+H
+Downloads | Ctrl+J
+-
+Clear browsing data… | Ctrl+Shift+Delete
+= Bookmarks
+Bookmark this page… | Ctrl+D
+Bookmark all tabs… | Ctrl+Shift+D
+-
+All bookmarks | Ctrl+Shift+O
+= Tab
+Next tab | Ctrl+Tab
+Previous tab | Ctrl+Shift+Tab
+-
+Search the tabs… | Ctrl+Shift+A
+Address bar | Ctrl+L
+
+@ firefox zen librewolf waterfox floorp
+= File
+New tab | Ctrl+T
+New window | Ctrl+N
+New private window | Ctrl+Shift+P
+Reopen the closed tab | Ctrl+Shift+T
+-
+Open… | Ctrl+O
+Save the page… | Ctrl+S
+Print… | Ctrl+P
+-
+Close the tab | Ctrl+W
+Close the window | !close
+= Edit
+= View
+Reload | F5
+Reload everything | Ctrl+Shift+R
+-
+Zoom in | Ctrl+Plus
+Zoom out | Ctrl+Minus
+Actual size | Ctrl+0
+Full screen | F11
+-
+Bookmarks bar | Ctrl+Shift+B
+Page source | Ctrl+U
+Developer tools | F12
+= History
+Back | Alt+Left
+Forward | Alt+Right
+Home page | Alt+Home
+-
+Show the whole history | Ctrl+Shift+H
+Downloads | Ctrl+J
+-
+Clear browsing data… | Ctrl+Shift+Delete
+= Bookmarks
+Bookmark this page… | Ctrl+D
+-
+All bookmarks | Ctrl+Shift+O
+= Tab
+Next tab | Ctrl+PageDown
+Previous tab | Ctrl+PageUp
+-
+Address bar | Ctrl+L
+Extensions | Ctrl+Shift+A
+
+@ code code_-_insiders vscodium cursor windsurf
+= File
+New file | Ctrl+N
+New window | Ctrl+Shift+N
+-
+Open… | Ctrl+O
+-
+Save | Ctrl+S
+Save as… | Ctrl+Shift+S
+-
+Settings | Ctrl+,
+-
+Close the editor | Ctrl+F4
+Close the window | !close
+= Edit
+Undo | Ctrl+Z
+Redo | Ctrl+Y
+-
+Cut | Ctrl+X
+Copy | Ctrl+C
+Paste | Ctrl+V
+-
+Find… | Ctrl+F
+Replace… | Ctrl+H
+Find in all files… | Ctrl+Shift+F
+-
+Comment the line | Ctrl+/
+What you copied | !clips
+= Selection
+Select all | Ctrl+A
+Select more | Shift+Alt+Right
+Select less | Shift+Alt+Left
+-
+Copy the line up | Shift+Alt+Up
+Copy the line down | Shift+Alt+Down
+Move the line up | Alt+Up
+Move the line down | Alt+Down
+-
+Add the next match | Ctrl+D
+Select all matches | Ctrl+Shift+L
+= View
+Command palette… | Ctrl+Shift+P
+-
+Explorer | Ctrl+Shift+E
+Search | Ctrl+Shift+F
+Source control | Ctrl+Shift+G
+Run and debug | Ctrl+Shift+D
+Extensions | Ctrl+Shift+X
+Problems | Ctrl+Shift+M
+-
+Side bar | Ctrl+B
+Panel | Ctrl+J
+Word wrap | Alt+Z
+-
+Zoom in | Ctrl+Plus
+Zoom out | Ctrl+Minus
+Full screen | F11
+= Go
+Back | Alt+Left
+Forward | Alt+Right
+-
+Go to file… | Ctrl+P
+Go to symbol… | Ctrl+Shift+O
+Go to line… | Ctrl+G
+-
+Definition | F12
+References | Shift+F12
+Next problem | F8
+= Run
+Start debugging | F5
+Run without debugging | Ctrl+F5
+Stop | Shift+F5
+-
+Step over | F10
+Step into | F11
+Step out | Shift+F11
+-
+Breakpoint | F9
+= Terminal
+New terminal | Ctrl+Shift+`
+Show the terminal | Ctrl+`
+-
+Run the build task… | Ctrl+Shift+B
+
+@ microsoft.windowsterminal windowsterminal
+= Shell
+New tab | Ctrl+Shift+T
+New window | Ctrl+Shift+N
+Duplicate the tab | Ctrl+Shift+D
+-
+Split to the right | Alt+Shift+Plus
+Split downwards | Alt+Shift+Minus
+-
+Settings | Ctrl+,
+-
+Close the pane | Ctrl+Shift+W
+Close the window | !close
+= Edit
+Copy | Ctrl+Shift+C
+Paste | Ctrl+Shift+V
+Select all | Ctrl+Shift+A
+-
+Find… | Ctrl+Shift+F
+What you copied | !clips
+= View
+Command palette… | Ctrl+Shift+P
+-
+Zoom in | Ctrl+Plus
+Zoom out | Ctrl+Minus
+Actual size | Ctrl+0
+Full screen | F11
+= Tab
+Next tab | Ctrl+Tab
+Previous tab | Ctrl+Shift+Tab
+
+@ explorer microsoft.windows.explorer
+= File
+New window | Ctrl+N
+New tab | Ctrl+T
+New folder | Ctrl+Shift+N
+-
+Open | Enter
+Rename | F2
+Properties | Alt+Enter
+-
+Move to Recycle Bin | Delete
+-
+Close the tab | Ctrl+W
+= Edit
+Undo | Ctrl+Z
+Redo | Ctrl+Y
+-
+Cut | Ctrl+X
+Copy | Ctrl+C
+Paste | Ctrl+V
+Select all | Ctrl+A
+-
+What you copied | !clips
+= View
+Large icons | Ctrl+Shift+2
+Small icons | Ctrl+Shift+4
+List | Ctrl+Shift+5
+Details | Ctrl+Shift+6
+-
+Preview pane | Alt+P
+Reload | F5
+Full screen | F11
+= Go
+Back | Alt+Left
+Forward | Alt+Right
+Up | Alt+Up
+-
+Address bar | Ctrl+L
+Find… | Ctrl+F
+
+@ rancor.files
+= File
+New window | Ctrl+N
+New tab | Ctrl+T
+New folder | Ctrl+Shift+N
+-
+Open | Enter
+Quick Look | Space
+Rename | F2
+Properties | Alt+Enter
+-
+Move to Recycle Bin | Delete
+-
+Close the tab | Ctrl+W
+Close the window | !close
+= Edit
+Undo | Ctrl+Z
+-
+Cut | Ctrl+X
+Copy | Ctrl+C
+Paste | Ctrl+V
+Copy as path | Ctrl+Shift+C
+Select all | Ctrl+A
+-
+Find… | Ctrl+F
+What you copied | !clips
+= View
+As icons | Ctrl+1
+As a list | Ctrl+2
+As columns | Ctrl+3
+-
+Larger | Ctrl+Plus
+Smaller | Ctrl+Minus
+-
+Hidden files | Ctrl+Shift+H
+Reload | F5
+= Go
+Back | Alt+Left
+Forward | Alt+Right
+Up | Alt+Up
+-
+Address bar | Ctrl+L
+Next tab | Ctrl+Tab
+Previous tab | Ctrl+Shift+Tab
+
+@ microsoft.windowsnotepad notepad
+= File
+New tab | Ctrl+N
+New window | Ctrl+Shift+N
+Open… | Ctrl+O
+-
+Save | Ctrl+S
+Save as… | Ctrl+Shift+S
+-
+Print… | Ctrl+P
+-
+Close the tab | Ctrl+W
+Close the window | !close
+= Edit
+Undo | Ctrl+Z
+Redo | Ctrl+Y
+-
+Cut | Ctrl+X
+Copy | Ctrl+C
+Paste | Ctrl+V
+Select all | Ctrl+A
+-
+Find… | Ctrl+F
+Find next | F3
+Replace… | Ctrl+H
+Go to line… | Ctrl+G
+-
+Date and time | F5
+What you copied | !clips
+= View
+Zoom in | Ctrl+Plus
+Zoom out | Ctrl+Minus
+Actual size | Ctrl+0
+
+@ winword
+= File
+New | Ctrl+N
+Open… | Ctrl+O
+-
+Save | Ctrl+S
+Save as… | F12
+-
+Print… | Ctrl+P
+-
+Close the window | !close
+= Edit
+= Insert
+Page break | Ctrl+Enter
+Link… | Ctrl+K
+Comment | Ctrl+Alt+M
+= Format
+Bold | Ctrl+B
+Italic | Ctrl+I
+Underline | Ctrl+U
+-
+Align left | Ctrl+L
+Centre | Ctrl+E
+Align right | Ctrl+R
+Justify | Ctrl+J
+= Tools
+Spelling | F7
+
+@ excel
+= File
+New | Ctrl+N
+Open… | Ctrl+O
+-
+Save | Ctrl+S
+Save as… | F12
+-
+Print… | Ctrl+P
+-
+Close the window | !close
+= Edit
+= Insert
+Table… | Ctrl+T
+Sheet | Shift+F11
+Chart | F11
+Link… | Ctrl+K
+= Format
+Cells… | Ctrl+1
+-
+Bold | Ctrl+B
+Italic | Ctrl+I
+Underline | Ctrl+U
+= Data
+Filter | Ctrl+Shift+L
+Calculate now | F9
+
+@ powerpnt
+= File
+New | Ctrl+N
+Open… | Ctrl+O
+-
+Save | Ctrl+S
+Save as… | F12
+-
+Print… | Ctrl+P
+-
+Close the window | !close
+= Edit
+= Insert
+Slide | Ctrl+M
+Link… | Ctrl+K
+= Format
+Bold | Ctrl+B
+Italic | Ctrl+I
+Underline | Ctrl+U
+= Slide show
+From the beginning | F5
+From this slide | Shift+F5
+
+@ discord
+= File
+Settings | Ctrl+,
+-
+Close the window | !close
+= Edit
+= Voice
+Mute | Ctrl+Shift+M
+Deafen | Ctrl+Shift+D
+= Go
+Quick switcher… | Ctrl+K
+-
+Channel above | Alt+Up
+Channel below | Alt+Down
+Mark the server as read | Shift+Escape
+= Help
+Shortcuts | Ctrl+/
+
+@ spotify spotifyab.spotifymusic
+= File
+Settings | Ctrl+,
+-
+Close the window | !close
+= Edit
+= Playback
+Play or pause | Space
+Next | Ctrl+Right
+Previous | Ctrl+Left
+-
+Louder | Ctrl+Up
+Quieter | Ctrl+Down
+-
+Shuffle | Ctrl+S
+Repeat | Ctrl+R

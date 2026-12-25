@@ -365,6 +365,12 @@ pub fn at(st: &State, ctx: Ctx, x: f32, y: f32, s: (f32, f32)) -> Rect {
     let top = if y + s.1 > ctx.h - MARGIN { y - s.1 } else { y };
     rect(x.clamp(MARGIN, (ctx.w - s.0 - MARGIN).max(MARGIN)), top.clamp(MARGIN, (ctx.h - s.1 - MARGIN).max(MARGIN)), s.0, s.1)
 }
+/// Next to the line of a menu it came out of: `from` is as wide as that menu. To the left if there is no room on the right.
+pub fn beside(ctx: Ctx, from: Rect, s: (f32, f32)) -> Rect {
+    let right = from.right() - 3.0;
+    let x = if right + s.0 > ctx.w - MARGIN { from.x - s.0 + 3.0 } else { right };
+    rect(x.max(MARGIN), (from.y - 7.0).clamp(MARGIN, (ctx.h - s.1 - MARGIN).max(MARGIN)), s.0, s.1)
+}
 /// On top of what it was opened from, so that `middle` of it, where the present choice is, does not seem to move.
 pub fn over(ctx: Ctx, from: Rect, s: (f32, f32), middle: f32) -> Rect {
     let x = (from.right() + 4.0 - s.0).clamp(MARGIN, (ctx.w - s.0 - MARGIN).max(MARGIN));
@@ -394,6 +400,12 @@ mod tests {
     }
     fn shared() -> Shared {
         Gfx::fonts().unwrap()
+    }
+    #[test]
+    fn a_menu_beside_a_menu_stays_on_the_screen() {
+        let (ctx, _) = screen(1536.0, 864.0);
+        assert_eq!(beside(ctx, rect(100.0, 200.0, 180.0, 28.0), (150.0, 90.0)), rect(277.0, 193.0, 150.0, 90.0));
+        assert_eq!(beside(ctx, rect(1340.0, 820.0, 180.0, 28.0), (150.0, 90.0)), rect(1193.0, 864.0 - 90.0 - MARGIN, 150.0, 90.0));
     }
     #[test]
     fn neighbours_make_room_for_an_open_panel() {

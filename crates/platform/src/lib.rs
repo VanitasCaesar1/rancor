@@ -13,6 +13,7 @@ pub mod folder;
 pub mod image;
 pub mod keys;
 pub mod media;
+pub mod menus;
 pub mod net;
 pub mod notify;
 pub mod pdf;

@@ -283,7 +283,7 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
             return;
         }
         Island::Apps => return apps(f, st, ctx),
-        Island::Menu => return super::mac::menus(f, st),
+        Island::Menu => return super::mac::menus(f, st, ctx.w * 0.6),
         Island::Status if st.mac() => return super::mac::status(f, st),
         Island::Status => {
             f.gap(6.0);

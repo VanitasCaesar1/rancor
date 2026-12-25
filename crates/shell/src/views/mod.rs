@@ -48,6 +48,7 @@ pub mod topic {
     pub const VIEW: u32 = 1 << 22;
     pub const UPDATE: u32 = 1 << 23;
     pub const SHELVES: u32 = 1 << 24;
+    pub const TITLES: u32 = 1 << 25;
     pub const ALL: u32 = u32::MAX;
 }
 
@@ -85,7 +86,7 @@ pub fn topics(w: &What) -> u32 {
         What::Island(I::Status) => CLOCK | NET | SOUND | POWER | WEATHER | PRIVACY,
         What::Island(I::Apps) => APPS | ICONS | NOTES | SHELVES,
         What::Widget(I::Apps) => APPS | ICONS,
-        What::Island(I::Menu) => APPS,
+        What::Island(I::Menu) => APPS | TITLES,
         What::Island(I::Memory | I::Cpu | I::Disk | I::Network) => STATS,
         What::Widget(I::Memory | I::Cpu | I::Disk | I::Network) => STATS | ICONS,
         What::Island(I::Ai) | What::Widget(I::Ai) => LIMITS | CLOCK,

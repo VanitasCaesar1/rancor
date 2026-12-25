@@ -26,6 +26,8 @@ use windows::Win32::UI::WindowsAndMessaging::PostMessageW;
 
 /// Everything that arrives from other threads.
 pub enum Msg {
+    /// What is in a menu of the program in front.
+    Lines(isize, Vec<Option<rancor_core::menubar::Line>>),
     Key(os::keys::Key),
     Track(Option<os::media::Track>),
     Levels([f32; os::audio::BANDS]),

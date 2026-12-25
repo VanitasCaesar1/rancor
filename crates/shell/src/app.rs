@@ -35,6 +35,8 @@ use windows::Win32::UI::WindowsAndMessaging::*;
 /// Things that happen at a time.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Tick {
+    /// The pointer has rested on a line of a menu: what is behind it comes out, or what came out of another goes.
+    Fly,
     /// What was opened gets the keyboard. Windows takes several frames for that, so it is shown first.
     Keyboard,
     Minute,
@@ -205,6 +207,12 @@ pub struct App {
     /// What has just appeared among the sound devices, and how often its battery will still be asked for.
     phones: Option<(String, u8)>,
     pub focus_tray: bool,
+    /// Which menu of a program was asked for, where it goes, and the line it comes out of.
+    pub asked: Option<(Menu, isize, Rect)>,
+    /// What is to come out of the menu, if anything, once the pointer rests: the line it is on.
+    pub fly: Option<(Slot, Option<(Menu, Rect)>)>,
+    /// The keyboard goes to what came out as soon as it is there.
+    pub enter_sub: bool,
     pub focus: Option<(isize, Slot, Place)>,
     /// The panel was opened by pointing, so it leaves with the pointer and never takes the keyboard.
     pub soft: bool,
@@ -318,6 +326,9 @@ impl App {
             over: None,
             phones: None,
             focus_tray: false,
+            asked: None,
+            fly: None,
+            enter_sub: false,
             focus: None,
             soft: false,
             before: 0,
@@ -457,7 +468,13 @@ impl App {
         self.timers.iter().map(|t| t.1).chain(next).min()
     }
 
-    fn refresh(&mut self, dirty: u32) {
+    fn refresh(&mut self, mut dirty: u32) {
+        let menu = |p: &Option<Panel>| if let Some(Panel { what: What::Menu(m), .. }) = p { Some(m.clone()) } else { None };
+        let lit = (menu(&self.shown.menu), menu(&self.shown.sub));
+        if lit != self.st.lit {
+            dirty |= topic::VIEW | if lit.0 != self.st.lit.0 { topic::TITLES } else { 0 };
+            self.st.lit = lit;
+        }
         let mut failed = false;
         for s in &mut self.screens {
             failed |= s.refresh(&self.st, self.motion, &self.shown, dirty).is_err();
@@ -660,6 +677,7 @@ impl App {
             }
             Tick::Icons => self.dirty |= topic::ICONS,
             Tick::Aim => self.aimed(),
+            Tick::Fly => self.flown(),
             Tick::Towns => {
                 let q = self.st.draft(Field::Town).trim().to_string();
                 if q.chars().count() >= 2 {
@@ -933,6 +951,7 @@ impl App {
         if self.st.active != h {
             self.screen_time();
             self.st.active = h;
+            self.read_titles();
             self.st.attention.remove(&h);
             self.dirty |= topic::APPS;
         }
@@ -941,6 +960,15 @@ impl App {
         if !id.is_empty() && rancor_core::dock::used(&mut self.st.lately, &id) {
             self.unsaved.dock = true;
             self.after(Tick::Save, 20_000);
+        }
+    }
+
+    /// Which menus has the window in front?
+    pub fn read_titles(&mut self) {
+        let v = if self.st.mac() && self.st.front().is_some() { os::menus::titles(self.st.active) } else { vec![] };
+        if v != self.st.titles {
+            self.st.titles = v;
+            self.dirty |= topic::APPS;
         }
     }
 
@@ -960,6 +988,7 @@ impl App {
     pub fn message(&mut self, m: Msg) {
         let st = &mut self.st;
         match m {
+            Msg::Lines(h, v) => self.lines(h, v),
             Msg::Key(k) => self.key(k),
             Msg::Track(t) => {
                 let new = t.as_ref().and_then(|t| t.cover.clone());
@@ -1897,7 +1926,11 @@ impl App {
         self.st.drafts.remove(&Field::WifiPassword);
     }
     pub fn close_menu(&mut self) {
+        self.shown.sub = None;
+        (self.asked, self.fly, self.enter_sub) = (None, None, false);
+        self.cancel(Tick::Fly);
         if self.shown.menu.take().is_some() {
+            self.st.lines.clear();
             self.focus = None;
             self.dirty |= topic::VIEW;
         }
@@ -1906,6 +1939,8 @@ impl App {
         self.shown.tip = None;
         self.cancel(Tick::Tip);
         self.focus = None;
+        self.shown.sub = None;
+        self.fly = None;
         self.shown.menu = Some(Panel { what, monitor, from: rect(x, y, 0.0, 0.0) });
         self.dirty |= topic::VIEW;
         if !self.run.hands_off {

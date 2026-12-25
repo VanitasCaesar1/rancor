@@ -234,8 +234,22 @@ fn mask_key() {
     }
 }
 
+/// Those with a twin among the numbers have to be told apart from it.
+fn apart(v: VIRTUAL_KEY) -> bool {
+    matches!(v, VK_LEFT | VK_RIGHT | VK_UP | VK_DOWN | VK_HOME | VK_END | VK_PRIOR | VK_NEXT | VK_DELETE | VK_INSERT)
+}
 fn press(v: VIRTUAL_KEY, up: bool) -> INPUT {
-    INPUT { r#type: INPUT_KEYBOARD, Anonymous: INPUT_0 { ki: KEYBDINPUT { wVk: v, dwFlags: if up { KEYEVENTF_KEYUP } else { Default::default() }, dwExtraInfo: OURS, ..Default::default() } } }
+    INPUT {
+        r#type: INPUT_KEYBOARD,
+        Anonymous: INPUT_0 {
+            ki: KEYBDINPUT {
+                wVk: v,
+                dwFlags: if up { KEYEVENTF_KEYUP } else { Default::default() } | if apart(v) { KEYEVENTF_EXTENDEDKEY } else { Default::default() },
+                dwExtraInfo: OURS,
+                ..Default::default()
+            },
+        },
+    }
 }
 /// Press Ctrl+V for the user.
 pub fn paste() {

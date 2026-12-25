@@ -10,7 +10,6 @@ use rancor_core::stash::StashKind;
 use std::rc::Rc;
 
 use rancor_platform::wins::Spot as To;
-use windows::Win32::UI::Input::KeyboardAndMouse::*;
 
 struct Item {
     glyph: char,
@@ -18,10 +17,8 @@ struct Item {
     act: Act,
     bad: bool,
     /// The keys that do the same.
-    keys: &'static str,
+    keys: String,
 }
-const CTRL: &[VIRTUAL_KEY] = &[VK_CONTROL];
-const CTRL_SHIFT: &[VIRTUAL_KEY] = &[VK_CONTROL, VK_SHIFT];
 /// How high a line is; the menus of the other style are as tight as those of a Mac.
 fn row(st: &State) -> f32 {
     if st.mac() {
@@ -48,11 +45,9 @@ pub fn question(st: &State, id: &str) -> String {
     tr("Uninstall {}?").replace("{}", &name)
 }
 fn items(st: &State, m: &Menu) -> Vec<Option<Item>> {
-    let i = |glyph, label: &str, act| Some(Item { glyph, label: label.into(), act, bad: false, keys: "" });
-    let head = |label: &str| Some(Item { glyph: HEAD, label: label.into(), act: Act::None, bad: false, keys: "" });
-    let bad = |glyph, label: &str, act| Some(Item { glyph, label: label.into(), act, bad: true, keys: "" });
-    // Windows does not tell others what is in the menus of a program, but nearly all of them know these keys.
-    let k = |glyph, label: &str, with, key, keys| Some(Item { glyph, label: label.into(), act: Act::Press(with, key), bad: false, keys });
+    let i = |glyph, label: &str, act| Some(Item { glyph, label: label.into(), act, bad: false, keys: String::new() });
+    let head = |label: &str| Some(Item { glyph: HEAD, label: label.into(), act: Act::None, bad: false, keys: String::new() });
+    let bad = |glyph, label: &str, act| Some(Item { glyph, label: label.into(), act, bad: true, keys: String::new() });
     match m {
         Menu::System => vec![
             i(g::INFO, tr("About this PC"), Act::Open(What::Settings(Page::Computer))),
@@ -89,39 +84,34 @@ fn items(st: &State, m: &Menu) -> Vec<Option<Item>> {
             }
             v
         }
-        Menu::Do => vec![
-            k(g::ADD, tr("New"), CTRL, VK_N, "Ctrl N"),
-            k(g::OPEN, tr("Open…"), CTRL, VK_O, "Ctrl O"),
-            None,
-            k(g::SAVE, tr("Save"), CTRL, VK_S, "Ctrl S"),
-            k(g::SAVE, tr("Save as…"), CTRL_SHIFT, VK_S, "Ctrl ⇧ S"),
-            None,
-            k(g::PRINT, tr("Print…"), CTRL, VK_P, "Ctrl P"),
-            None,
-            i(g::CLOSE, tr("Close the window"), Act::CloseWindow(st.active)),
-        ],
-        Menu::Edit => vec![
-            k(g::UNDO, tr("Undo"), CTRL, VK_Z, "Ctrl Z"),
-            k(g::REDO, tr("Redo"), CTRL, VK_Y, "Ctrl Y"),
-            None,
-            k(g::CUT, tr("Cut"), CTRL, VK_X, "Ctrl X"),
-            k(g::COPY, tr("Copy"), CTRL, VK_C, "Ctrl C"),
-            k(g::PASTE, tr("Paste"), CTRL, VK_V, "Ctrl V"),
-            k(g::ALL, tr("Select all"), CTRL, VK_A, "Ctrl A"),
-            None,
-            k(g::SEARCH, tr("Find…"), CTRL, VK_F, "Ctrl F"),
-            None,
-            i(g::STASH, tr("What you copied"), Act::Open(What::Clips)),
-            k(g::SMILE, tr("Emoji and symbols"), &[VK_LWIN], VK_OEM_PERIOD, "Win ."),
-        ],
-        Menu::View => vec![
-            k(g::LARGER, tr("Zoom in"), CTRL, VK_OEM_PLUS, "Ctrl +"),
-            k(g::SMALLER, tr("Zoom out"), CTRL, VK_OEM_MINUS, "Ctrl −"),
-            k(g::SEARCH, tr("Actual size"), CTRL, VK_0, "Ctrl 0"),
-            None,
-            k(g::RESTART, tr("Reload"), &[], VK_F5, "F5"),
-            k(g::FULL, tr("Full screen"), &[], VK_F11, "F11"),
-        ],
+        Menu::Known(n) => {
+            use rancor_core::menubar::Does;
+            let line = |(label, does): (&'static str, Does)| {
+                let (act, keys) = match does {
+                    Does::Keys(k) => (Act::Press(k), rancor_core::menubar::shown(k)),
+                    Does::Clips => (Act::Open(What::Clips), String::new()),
+                    Does::Close => (Act::CloseWindow(st.active), String::new()),
+                };
+                Item { glyph: sign(label), label: tr(label).into(), act, bad: false, keys }
+            };
+            st.known_menus().get(*n).map_or(vec![], |p| p.lines.iter().map(|l| l.map(line)).collect())
+        }
+        Menu::Real(h, _) | Menu::Further(h, _) => {
+            let line = |(at, l): &(usize, rancor_core::menubar::Line)| {
+                let act = match l.more {
+                    _ if l.off => Act::None,
+                    Some(m) => Act::Sub(Menu::Further(m, *at as u32)),
+                    None => Act::Command(*h, *at as u32),
+                };
+                Item { glyph: if l.tick { g::CHECK } else { BLANK }, label: l.label.clone(), act, bad: false, keys: l.keys.clone() }
+            };
+            let v: Vec<_> = st.lines.get(h).map_or(vec![], |v| v.iter().map(|l| l.as_ref().map(line)).collect());
+            if v.is_empty() {
+                vec![Some(Item { glyph: BLANK, label: tr("Nothing here").into(), act: Act::None, bad: false, keys: String::new() })]
+            } else {
+                v
+            }
+        }
         Menu::Window => {
             let mut v = vec![
                 i(g::MINIMIZE, tr("Minimise"), Act::Hide(String::new())),
@@ -149,7 +139,7 @@ fn items(st: &State, m: &Menu) -> Vec<Option<Item>> {
 
         Menu::Choices => st.choices.iter().map(|(name, on, act)| i(if *on { g::CHECK } else { BLANK }, name, act.clone())).collect(),
         Menu::EmptyBin => {
-            let first = Item { glyph: QUESTION, label: tr("Delete everything in it for good?").into(), act: Act::None, bad: false, keys: "" };
+            let first = Item { glyph: QUESTION, label: tr("Delete everything in it for good?").into(), act: Act::None, bad: false, keys: String::new() };
             vec![Some(first), None, bad(g::DELETE, tr("Empty"), Act::EmptyBin), i(g::CLOSE, tr("Cancel"), Act::None)]
         }
         Menu::App(id) if st.mac() => {
@@ -176,7 +166,7 @@ fn items(st: &State, m: &Menu) -> Vec<Option<Item>> {
                 v.push(i(g::ADD, tr("New window"), Act::NewWindow(id.clone())));
             }
             v.push(None);
-            v.push(i(g::MORE, tr("Options"), Act::Open(What::Menu(Menu::Options(id.clone())))));
+            v.push(i(g::MORE, tr("Options"), Act::Sub(Menu::Options(id.clone()))));
             if !wins.is_empty() {
                 v.push(None);
                 v.push(i(g::APPS, tr("Show all windows"), Act::Overview(Some(id.clone()))));
@@ -315,7 +305,7 @@ fn items(st: &State, m: &Menu) -> Vec<Option<Item>> {
         }
         Menu::Uninstall(id) => {
             // The question comes first, right under the pointer, so a second click hits nothing.
-            let first = Item { glyph: QUESTION, label: question(st, id), act: Act::None, bad: false, keys: "" };
+            let first = Item { glyph: QUESTION, label: question(st, id), act: Act::None, bad: false, keys: String::new() };
             vec![Some(first), None, bad(g::DELETE, tr("Uninstall"), Act::Uninstall(id.clone())), i(g::CLOSE, tr("Cancel"), Act::None)]
         }
         Menu::File(path) => {
@@ -376,6 +366,37 @@ fn items(st: &State, m: &Menu) -> Vec<Option<Item>> {
     }
 }
 
+/// Pictures for the lines nearly every program has.
+fn sign(label: &str) -> char {
+    match label {
+        "New" | "New tab" | "New window" | "New file" | "New terminal" => g::ADD,
+        "Open…" | "Open" => g::OPEN,
+        "New folder" => g::FOLDER,
+        "Save" | "Save as…" | "Save the page…" => g::SAVE,
+        "Print…" => g::PRINT,
+        "Undo" => g::UNDO,
+        "Redo" => g::REDO,
+        "Cut" => g::CUT,
+        "Copy" | "Copy as path" => g::COPY,
+        "Paste" => g::PASTE,
+        "Select all" => g::ALL,
+        "Find…" | "Actual size" | "Search" => g::SEARCH,
+        "What you copied" => g::STASH,
+        "Emoji and symbols" => g::SMILE,
+        "Zoom in" | "Larger" => g::LARGER,
+        "Zoom out" | "Smaller" => g::SMALLER,
+        "Reload" => g::RESTART,
+        "Full screen" => g::FULL,
+        "Settings" => g::SETTINGS,
+        "Rename" => g::EDIT,
+        "Move to Recycle Bin" => g::DELETE,
+        "Properties" => g::INFO,
+        "Quick Look" => '\u{E890}',
+        l if l.starts_with("Close the ") => g::CLOSE,
+        _ => BLANK,
+    }
+}
+
 /// How far down the middle of a line is, in a menu of nothing but lines.
 pub fn middle_of(st: &State, line: usize) -> f32 {
     7.0 + (line as f32 + 0.5) * row(st)
@@ -389,7 +410,7 @@ fn keys(sh: &Shared, k: &str) -> f32 {
 }
 pub fn size(st: &State, sh: &Shared, m: &Menu) -> (f32, f32) {
     let v = items(st, m);
-    let w = v.iter().flatten().map(|i| sh.measure(&i.label, 13.0, if i.glyph == QUESTION { 600 } else { 400 }, None).0 + keys(sh, i.keys) - if i.glyph == QUESTION { 28.0 } else { 0.0 });
+    let w = v.iter().flatten().map(|i| sh.measure(&i.label, 13.0, if i.glyph == QUESTION { 600 } else { 400 }, None).0 + keys(sh, &i.keys) - if i.glyph == QUESTION { 28.0 } else { 0.0 });
     let w = w.fold(120.0, f32::max).min(320.0);
     (w.ceil() + 68.0, v.iter().map(|i| i.as_ref().map_or(GAP, |i| if i.glyph == HEAD { HIGH } else { row(st) })).sum::<f32>() + 14.0)
 }
@@ -413,10 +434,27 @@ pub fn draw(ui: &mut Ui, m: &Menu) {
             ui.text(&i.label, r.inset(11.0, 0.0), 13.0, 600, c.text);
             continue;
         }
-        let deeper = matches!(i.act, Act::Open(What::Menu(Menu::Options(_))));
-        ui.spot(r, &i.label, 11.0, i.act);
+        let deeper = matches!(i.act, Act::Sub(_));
+        // What cannot be chosen now is there to be seen, not to be pointed at.
+        let off = matches!((m, &i.act), (Menu::Real(..) | Menu::Further(..), Act::None));
+        let lit = matches!((&i.act, &ui.st.lit.1), (Act::Sub(a), Some(b)) if a == b);
+        if lit {
+            ui.p.fill(r, 11.0, c.glow);
+        }
+        if !off {
+            let s = ui.spot(r, &i.label, 11.0, i.act);
+            if lit {
+                s.glow = None;
+            }
+        }
         let mut q = r.inset(11.0, 0.0);
-        let col = if i.bad { c.bad } else { c.text };
+        let col = if off {
+            c.faint
+        } else if i.bad {
+            c.bad
+        } else {
+            c.text
+        };
         let sign = q.cut_left(16.0);
         if i.glyph != BLANK {
             ui.p.icon(i.glyph, sign, 14.0, if i.bad { c.bad } else { c.dim });
@@ -426,7 +464,7 @@ pub fn draw(ui: &mut Ui, m: &Menu) {
             ui.p.icon(g::RIGHT, q.cut_right(10.0), 10.0, c.faint);
         }
         if !i.keys.is_empty() {
-            ui.right(i.keys, q, 12.0, 400, c.faint);
+            ui.right(&i.keys, q, 12.0, 400, c.faint);
         }
         ui.text(&i.label, q, 13.0, 400, col);
     }
