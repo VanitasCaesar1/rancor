@@ -214,11 +214,11 @@ fn bytes(key: &HSTRING, value: PCWSTR) -> Option<Vec<u8>> {
 }
 /// A GUID the way it lies in memory.
 fn ids(b: &[u8]) -> Vec<u128> {
-    let one = |c: &[u8]| {
+    let one = |c: &[u8; 16]| {
         let n = |r: std::ops::Range<usize>| c[r].iter().rev().fold(0u128, |a, b| a << 8 | *b as u128);
         n(0..4) << 96 | n(4..6) << 80 | n(6..8) << 64 | c[8..16].iter().fold(0u128, |a, b| a << 8 | *b as u128)
     };
-    b.chunks_exact(16).map(one).collect()
+    b.as_chunks::<16>().0.iter().map(one).collect()
 }
 /// What the shell has written down.
 fn written() -> (Vec<u128>, Option<u128>) {

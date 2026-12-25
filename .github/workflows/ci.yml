@@ -13,13 +13,15 @@ concurrency:
 
 env:
   RUSTFLAGS: -Dwarnings
+  # The version the program is tested with. A newer one may have new opinions about style; raise it on purpose.
+  RUSTUP_TOOLCHAIN: 1.91.1
 
 jobs:
   check:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-      - run: rustup update stable --no-self-update && rustup default stable && rustup component add rustfmt clippy
+      - run: rustup toolchain install 1.91.1 --profile minimal --component rustfmt,clippy
       - uses: actions/cache@v4
         with:
           path: |
@@ -35,7 +37,7 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-      - run: rustup update stable --no-self-update && rustup default stable
+      - run: rustup toolchain install 1.91.1 --profile minimal
       - run: cargo build --release --locked -p rancor-shell
       - run: target\release\rancor.exe --version
       - uses: actions/upload-artifact@v4

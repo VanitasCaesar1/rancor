@@ -485,7 +485,7 @@ fn restore(win: isize, want: &[String]) -> Result<Done> {
         ids.iter().for_each(|p| ILFree(Some(*p)));
         r?;
     }
-    Ok(Done { failed: back.is_empty(), undo: Some(Job::Bin(back.clone())).filter(|_| !back.is_empty()), made: back })
+    Ok(Done { failed: back.is_empty(), undo: (!back.is_empty()).then(|| Job::Bin(back.clone())), made: back })
 }
 /// Windows has had a program for archives for years; it knows more kinds than the shell.
 fn tar(args: &[&str], names: &[String]) -> bool {

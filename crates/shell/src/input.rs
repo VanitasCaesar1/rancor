@@ -1433,7 +1433,7 @@ impl App {
                 let over = self.hover;
                 let hit = self.screens[n].hit(&self.st, x, y).map(|(s, p)| (w, s, p));
                 if hit == over {
-                    self.lens(n, Some((x, y)).filter(|_| matches!(over, Some((_, Slot::Bar(Island::Apps), _)))));
+                    self.lens(n, matches!(over, Some((_, Slot::Bar(Island::Apps), _))).then_some((x, y)));
                     if let Some((_, slot, place)) = over {
                         let _ = self.screens[n].with(&self.st, self.motion, slot, |cx, s| s.page.hover(cx, place));
                     }

@@ -3,6 +3,8 @@
 A glass shell for Windows 11. It takes the place of the taskbar, the Start menu, Alt+Tab, the quick settings and the notification centre,
 and brings its own files, preview and screenshots. One small native program written in Rust, drawn by the compositor Windows itself uses.
 
+**[Have a look at it](https://vanitascaesar1.github.io/rancor/)** · [Download](../../releases/latest) · [What has changed](CHANGELOG.md)
+
 ![A menu bar, a dock and the Notification Centre](docs/images/desk.jpg)
 
 <sup>The pictures of the desktop are drawn by Rancor itself with made-up data (`rancor --render desk`).</sup>

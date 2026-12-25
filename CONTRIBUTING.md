@@ -30,6 +30,11 @@ cargo test --workspace
   one more such file.
 - New dependencies need a reason. There are few on purpose.
 
+## The site
+
+`site/` is plain HTML, CSS and one small script without anything to build. A push to `main` publishes it. Its panels are drawn by Rancor:
+`rancor --render layers folder centre:840 search home quick scale=2 accent=#ffb08a`.
+
 ## Making a release
 
 1. Write a section `## x.y.z` at the top of [CHANGELOG.md](CHANGELOG.md). It is the text of the release and what people read before they update.

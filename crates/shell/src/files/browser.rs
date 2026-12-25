@@ -854,7 +854,7 @@ impl Browser {
         }
         if let [i] = &v[..] {
             // A shortcut to a folder leads there, and stays in this window.
-            let to = if i.kind == Kind::Link { apps::link_target(&i.path).filter(|t| Path::new(t).is_dir()) } else { Some(i.path.clone()).filter(|_| i.folder()) };
+            let to = if i.kind == Kind::Link { apps::link_target(&i.path).filter(|t| Path::new(t).is_dir()) } else { i.folder().then(|| i.path.clone()) };
             if let Some(d) = to {
                 if apart {
                     e.wishes.push(Wish::Window(d));

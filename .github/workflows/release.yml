@@ -17,6 +17,7 @@ jobs:
       TAG: ${{ github.ref_name }}
       # Copies built here look for the next version here.
       RANCOR_REPO: ${{ github.repository }}
+      RUSTUP_TOOLCHAIN: 1.91.1
     steps:
       - uses: actions/checkout@v4
       - name: The tag, the program and the changelog agree
@@ -25,7 +26,7 @@ jobs:
           grep -qx "version = \"$v\"" Cargo.toml
           awk -v v="$v" '/^## /{on = ($2 == v)} on && !/^## /' CHANGELOG.md > notes.md
           grep -q '[^[:space:]]' notes.md
-      - run: rustup update stable --no-self-update && rustup default stable
+      - run: rustup toolchain install 1.91.1 --profile minimal
       - run: cargo test --workspace --locked
       - run: cargo build --release --locked -p rancor-shell
       - name: It says what it should
