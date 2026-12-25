@@ -207,6 +207,10 @@ impl Motion {
     pub fn panel(&self) -> Option<Spring> {
         self.spring(18.0, 0.8)
     }
+    /// Columns on their way to make room: large areas of text do not swing.
+    pub fn panel_calm(&self) -> Option<Spring> {
+        self.spring(22.0, 1.0)
+    }
     /// Shrinking back never overshoots: a bounce on the way out reads as a glitch.
     pub fn retreat(&self) -> Option<Spring> {
         self.spring(24.0, 1.0)

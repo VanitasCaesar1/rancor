@@ -16,6 +16,8 @@ use rancor_compose::{Bitmap, Gfx};
 use rancor_core::color::{rgb, Color, Palette};
 use rancor_core::config::{Config, Lang, MotionSpeed, MotionStyle, Theme};
 use rancor_core::listing::{Item, Kind};
+use rancor_core::store;
+use rancor_core::tags::Tags;
 use rancor_motion::{Motion, Speed, Style};
 use rancor_platform::{apps, util};
 use std::cell::RefCell;
@@ -107,6 +109,9 @@ pub struct Env {
     pub h24: bool,
     pub link: Link,
     pub wishes: Vec<Wish>,
+    pub tags: Tags,
+    /// Goes up with every change of them.
+    pub tagged: u32,
     thumbs: HashMap<String, Thumb>,
     wants: Arc<Wants>,
 }
@@ -135,6 +140,69 @@ impl Env {
         if self.thumbs.len() > 500 {
             self.thumbs.clear();
         }
+    }
+    fn tags_file() -> std::path::PathBuf {
+        util::data_dir().join("tags.json")
+    }
+    fn tags_changed(&mut self) {
+        self.tagged += 1;
+        let _ = store::save(&Self::tags_file(), &self.tags);
+    }
+    /// Mark these, or take the mark off.
+    pub fn tag(&mut self, paths: &[String], tag: usize, on: bool) {
+        for p in paths {
+            self.tags.set(p, tag, on, || rancor_platform::folder::identity(p));
+        }
+        self.tags_changed();
+    }
+    /// Something was moved by us: from where to where.
+    pub fn moved(&mut self, pairs: &[(String, String)]) {
+        let mut any = false;
+        for (a, b) in pairs {
+            any |= self.tags.moved(a, b);
+        }
+        if any {
+            self.tags_changed();
+        }
+    }
+    /// Look for what has marks and was moved by somebody else. On a thread, as a disk may sleep.
+    pub fn mend(&mut self) {
+        let all = self.tags.all();
+        if all.is_empty() {
+            return;
+        }
+        let link = self.link.clone();
+        util::thread("tags", move || {
+            use rancor_platform::folder::{identity, whereabouts};
+            let (mut moved, mut known, mut gone) = (vec![], vec![], vec![]);
+            for (path, id) in all {
+                match identity(&path) {
+                    // Programs that save by writing a new file and renaming it give it a new number.
+                    Some(now) => {
+                        if id != Some(now) {
+                            known.push((path, now));
+                        }
+                    }
+                    None => match id.and_then(|i| whereabouts(i, &path)) {
+                        // In the bin it keeps its place here, for the case that it comes back.
+                        Some(to) if to.to_lowercase().contains(r"\$recycle.bin\") => {}
+                        Some(to) => moved.push((path, to)),
+                        // The disk is there and the file is not.
+                        None if id.is_some_and(|i| path.get(..3).and_then(identity).is_some_and(|r| r.0 == i.0)) => gone.push(path),
+                        None => {}
+                    },
+                }
+            }
+            if !(moved.is_empty() && known.is_empty() && gone.is_empty()) {
+                link.send(move |a| {
+                    let e = &mut a.env;
+                    moved.iter().for_each(|(a, b)| _ = e.tags.moved(a, b));
+                    known.into_iter().for_each(|(p, i)| _ = e.tags.known(&p, i));
+                    gone.iter().for_each(|p| _ = e.tags.forget(p));
+                    e.tags_changed();
+                });
+            }
+        });
     }
     pub fn later(&mut self, f: impl FnOnce() + 'static) {
         self.wishes.push(Wish::Later(Box::new(f)));
@@ -377,8 +445,21 @@ pub fn start(preview: bool, path: &str) -> Result<()> {
     let link = Link { tx, host: win::host()? };
     let wants: Arc<Wants> = Arc::new((Mutex::new(vec![]), Condvar::new()));
     start_painters(&link, &wants);
-    let mut env = Env { gfx: Gfx::new()?, pal: Palette::new(true, rgb(0x3b9cff), 0.5), motion: Motion::default(), clear: true, h24: true, link, wishes: vec![], thumbs: HashMap::new(), wants };
+    let mut env = Env {
+        gfx: Gfx::new()?,
+        pal: Palette::new(true, rgb(0x3b9cff), 0.5),
+        motion: Motion::default(),
+        clear: true,
+        h24: true,
+        link,
+        wishes: vec![],
+        tags: store::load(&Env::tags_file()),
+        tagged: 0,
+        thumbs: HashMap::new(),
+        wants,
+    };
     look_up(&mut env);
+    env.mend();
     let mut app = App { env, browsers: vec![], look: None, said, painted: Instant::now() };
     if preview {
         let i = rancor_platform::folder::one(path).ok_or(windows::Win32::Foundation::E_INVALIDARG)?;

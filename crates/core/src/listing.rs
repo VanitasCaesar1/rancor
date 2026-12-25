@@ -358,6 +358,20 @@ pub fn crumbs(path: &str) -> Vec<(String, String)> {
 }
 
 /// `Today, 14:03`, `Yesterday, 9:12`, `3 Dec, 9:12`, `3 Dec 2024`.
+/// The folders on the way to `dir`, itself included. It begins at the nearest of the known ones, or at the disk.
+pub fn between<'a>(known: impl Iterator<Item = &'a str>, dir: &str) -> Vec<String> {
+    let low = dir.trim_end_matches('\\').to_lowercase();
+    let all: Vec<String> = crumbs(dir).into_iter().map(|c| c.1).collect();
+    let from = known
+        .map(|k| k.trim_end_matches('\\').to_lowercase())
+        .filter(|k| low == *k || low.starts_with(&format!("{k}\\")))
+        .map(|k| k.matches('\\').count())
+        // Of two on the way the one that is further along; the folder itself counts as well.
+        .max()
+        .and_then(|n| all.iter().position(|a| a.trim_end_matches('\\').matches('\\').count() == n));
+    all[from.unwrap_or(0).min(all.len().saturating_sub(1))..].to_vec()
+}
+
 pub fn when(secs: i64, now: i64, h24: bool) -> String {
     if secs <= 0 {
         return "—".into();
@@ -380,6 +394,17 @@ mod tests {
     }
     fn names(v: &[Item]) -> Vec<&str> {
         v.iter().map(|i| i.name.as_str()).collect()
+    }
+    #[test]
+    fn the_way_to_a_folder() {
+        let known = [r"C:\Users\Me", r"C:\Users\Me\Documents"];
+        let way = |d: &str| between(known.into_iter(), d);
+        assert_eq!(way(r"C:\Users\Me\documents\Work\2026"), [r"C:\Users\Me\documents", r"C:\Users\Me\documents\Work", r"C:\Users\Me\documents\Work\2026"]);
+        assert_eq!(way(r"C:\Users\Me\Documents"), [r"C:\Users\Me\Documents"]);
+        assert_eq!(way(r"C:\Users\Me\Documents 2"), [r"C:\Users\Me", r"C:\Users\Me\Documents 2"]);
+        assert_eq!(way(r"D:\a"), [r"D:\", r"D:\a"]);
+        assert_eq!(way(r"D:\"), [r"D:\"]);
+        assert_eq!(way(r"\\pc\share\x"), [r"\\pc\share", r"\\pc\share\x"]);
     }
     #[test]
     fn people_sort_numbers_by_value() {
@@ -466,7 +491,7 @@ mod tests {
         }
     }
     #[test]
-    fn the_way_to_a_folder() {
+    fn the_way_starts_at_a_known_place() {
         let v = |p: &str| crumbs(p).into_iter().map(|c| c.1).collect::<Vec<_>>();
         assert_eq!(v(r"C:\Users\Ann"), [r"C:\", r"C:\Users", r"C:\Users\Ann"]);
         assert_eq!(v(r"C:\"), [r"C:\"]);

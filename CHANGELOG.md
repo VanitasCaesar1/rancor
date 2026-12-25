@@ -20,8 +20,8 @@ The first version of Rancor.
   them, and drop files on an app, a folder, the bin or in between, where a gap opens for them. Recent apps stay for a while, a pale
   dot is for what runs without a window, and Win+T gives the dock the keyboard.
 - *Settings* has become an app: Wi-Fi, Bluetooth, displays, sound, power, startup apps and more of Windows next to Rancor's own.
-- **Files** and **Preview**, two apps in the same program. Files has icons and a list, search, undo, zip and drag and
-  drop, and the space bar for a quick look. Preview shows pictures, film, sound, PDF, Markdown, code and text.
+- **Files** and **Preview**, two apps in the same program. Files has icons, a list and columns next to each other, tabs,
+  coloured tags that stay with a file when it is renamed or moved, search, undo, zip, drag and drop, and the space bar for a quick look. Preview shows pictures, film, sound, PDF, Markdown, code and text.
 - **All windows at once**, with Win+Tab, from a corner of the screen, or for one app from its menu in the dock. The windows lift off
   from where they are and find a place next to each other, live. Click one, or use the arrows and Enter; Space takes a closer look,
   and the button on its corner closes it. At the top are the desktops: go to one, add one, drag a window onto one.

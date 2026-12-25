@@ -145,6 +145,37 @@ pub fn known(k: Known) -> Option<String> {
     };
     unsafe { SHGetKnownFolderPath(&id, KF_FLAG_DONT_VERIFY, None) }.ok().map(crate::util::take).filter(|p| !p.is_empty())
 }
+/// The number Windows gives a file, and that of its disk. It stays when the file is moved there or renamed.
+pub fn identity(path: &str) -> Option<(u64, u64)> {
+    unsafe {
+        let share = FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE;
+        let h = CreateFileW(&HSTRING::from(path), FILE_READ_ATTRIBUTES.0, share, None, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, None).ok()?;
+        let mut i = BY_HANDLE_FILE_INFORMATION::default();
+        let ok = GetFileInformationByHandle(h, &mut i).is_ok();
+        let _ = CloseHandle(h);
+        ok.then_some((i.dwVolumeSerialNumber as u64, (i.nFileIndexHigh as u64) << 32 | i.nFileIndexLow as u64))
+    }
+}
+/// Where the file with this number is now. `near`: some path on the same disk.
+pub fn whereabouts(id: (u64, u64), near: &str) -> Option<String> {
+    unsafe {
+        let root = near.get(..3).filter(|r| r.ends_with(":\\"))?;
+        if identity(root)?.0 != id.0 {
+            return None;
+        }
+        let share = FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE;
+        let disk = CreateFileW(&HSTRING::from(root), FILE_READ_ATTRIBUTES.0, share, None, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, None).ok()?;
+        let d = FILE_ID_DESCRIPTOR { dwSize: size_of::<FILE_ID_DESCRIPTOR>() as u32, Type: FileIdType, Anonymous: FILE_ID_DESCRIPTOR_0 { FileId: id.1 as i64 } };
+        let h = OpenFileById(disk, &d, FILE_READ_ATTRIBUTES.0, share, None, FILE_FLAG_BACKUP_SEMANTICS);
+        let _ = CloseHandle(disk);
+        let h = h.ok()?;
+        let mut b = [0u16; 1024];
+        let n = GetFinalPathNameByHandleW(h, &mut b, FILE_NAME_NORMALIZED) as usize;
+        let _ = CloseHandle(h);
+        let p = String::from_utf16_lossy(b.get(..n).filter(|p| !p.is_empty())?);
+        Some(p.strip_prefix(r"\\?\").unwrap_or(&p).to_string())
+    }
+}
 /// Free space where a folder is.
 pub fn free(dir: &str) -> Option<u64> {
     let mut n = 0;
@@ -630,6 +661,19 @@ mod tests {
         assert_eq!(run(gone.undo.unwrap()).made, [s("a.txt")]);
         assert_eq!(std::fs::read_to_string(d.join("a.txt")).unwrap(), "one");
         std::fs::remove_dir_all(&d).unwrap();
+    }
+    #[test]
+    fn found_again_by_its_number() {
+        let d = place();
+        let (a, b) = (d.join("one ü.txt"), d.join("two.txt"));
+        std::fs::write(&a, "x").unwrap();
+        let id = identity(&a.to_string_lossy()).unwrap();
+        std::fs::rename(&a, &b).unwrap();
+        let there = whereabouts(id, &a.to_string_lossy()).unwrap();
+        assert!(there.to_lowercase().ends_with(r"\two.txt"), "{there}");
+        assert_eq!(identity(&there), Some(id));
+        std::fs::remove_dir_all(&d).unwrap();
+        assert_eq!(whereabouts(id, &a.to_string_lossy()), None);
     }
     #[test]
     fn changes_are_noticed() {

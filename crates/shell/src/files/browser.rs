@@ -6,6 +6,7 @@ use super::win::{self, Button, Ev, Stage};
 use super::{art, drag, Env, Wish};
 use crate::ui::g;
 use crate::win::{capture, held};
+use columns::{Col, Which};
 use rancor_compose::glass::{fade, go};
 use rancor_compose::parts::{behind, Caret, Frame, Frost};
 use rancor_compose::{Align, Layer, Painter};
@@ -13,6 +14,7 @@ use rancor_core::color::{rgb, Color, Palette};
 use rancor_core::edit::TextBox;
 use rancor_core::i18n::{plural, tr};
 use rancor_core::listing::{self, allowed, crumbs, extension, free_name, typed, when, By, Grid, Item, Kind, Order, Picks, Step};
+use rancor_core::tags::TAGS;
 use rancor_core::{rect, Rect};
 use rancor_platform::folder::{self, Done, Job, Known, Watch};
 use rancor_platform::{apps, clipboard, stats, util};
@@ -25,10 +27,15 @@ use windows::Win32::UI::WindowsAndMessaging::{SC_MAXIMIZE, SC_MINIMIZE, SC_RESTO
 use windows::UI::Composition::*;
 use windows_numerics::Vector3;
 
+#[path = "columns.rs"]
+mod columns;
+
 const SIDE: f32 = 216.0;
 const TOP: f32 = 54.0;
 const HEAD: f32 = 28.0;
 const FOOT: f32 = 30.0;
+/// The row of tabs, when there is more than one.
+const TABS: f32 = 34.0;
 const ROW: f32 = 28.0;
 const ICONS: [f32; 5] = [40.0, 56.0, 76.0, 104.0, 144.0];
 const TEXT: f32 = 12.5;
@@ -38,11 +45,15 @@ pub enum Place {
     Dir(String),
     Recents,
     Bin,
+    /// Everything with this mark.
+    Tag(usize),
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum View {
     Icons,
     List,
+    /// Folders next to each other.
+    Columns,
 }
 #[derive(Clone, Debug, PartialEq)]
 pub enum Do {
@@ -81,6 +92,12 @@ pub enum Do {
     OpenWith,
     More,
     All,
+    Tab(usize),
+    ShutTab(usize),
+    NewTab,
+    OpenTab,
+    /// Put this mark on what is chosen, or take it off.
+    Tag(usize),
     Pin(String),
     Unpin(String),
     Terminal,
@@ -109,6 +126,19 @@ enum Press {
     Band((f32, f32), Picks),
     Bar(f32, f32),
     Text(Rect, f32),
+    /// A tab on its way to another place in the row.
+    Tab,
+    /// The line between two columns: how many are left of it.
+    Width(usize),
+}
+
+/// One folder of several in the same window, while another one is shown.
+#[derive(Clone, Debug)]
+struct Tab {
+    place: Place,
+    back: Vec<(Place, f32)>,
+    next: Vec<(Place, f32)>,
+    y: f32,
 }
 
 /// What is remembered from one time to the next.
@@ -119,6 +149,8 @@ struct Keep {
     zoom: usize,
     pins: Vec<String>,
     size: (f32, f32),
+    /// How wide a column is.
+    col: f32,
 }
 impl Keep {
     fn file() -> std::path::PathBuf {
@@ -128,7 +160,12 @@ impl Keep {
         let v: serde_json::Value = std::fs::read(Self::file()).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
         let n = |k: &str, d: f64| v[k].as_f64().unwrap_or(d);
         Keep {
-            view: if v["list"] == true { View::List } else { View::Icons },
+            view: match v["view"].as_u64() {
+                Some(2) => View::Columns,
+                _ if v["list"] == true => View::List,
+                _ => View::Icons,
+            },
+            col: n("col", 236.0).clamp(150.0, 480.0) as f32,
             order: Order { by: [By::Name, By::Date, By::Size, By::Kind][n("by", 0.0) as usize % 4], down: v["down"] == true },
             hidden: v["hidden"] == true,
             zoom: (n("zoom", 2.0) as usize).min(ICONS.len() - 1),
@@ -138,7 +175,7 @@ impl Keep {
     }
     fn save(&self) {
         let v = serde_json::json!({
-            "list": self.view == View::List, "by": self.order.by as u8, "down": self.order.down, "hidden": self.hidden,
+            "list": self.view == View::List, "view": self.view as u8, "col": self.col, "by": self.order.by as u8, "down": self.order.down, "hidden": self.hidden,
             "zoom": self.zoom, "pins": self.pins, "w": self.size.0, "h": self.size.1,
         });
         let _ = std::fs::create_dir_all(util::data_dir());
@@ -150,6 +187,8 @@ impl Keep {
 struct Side {
     r: Rect,
     glyph: char,
+    /// A dot of this colour instead of the glyph.
+    dot: Option<Color>,
     label: String,
     place: Option<Place>,
 }
@@ -168,6 +207,14 @@ pub struct Browser {
     top: Pane<Do>,
     foot: Pane<Do>,
     lights: Lights,
+    /// With columns: those left of the one with the keyboard, the one right of it, and the lines between.
+    cols: Vec<Col>,
+    next_col: Option<Col>,
+    lines: Vec<Frame>,
+    /// How far they are moved to the left.
+    off: f32,
+    info: Pane<Do>,
+    info_of: Option<Item>,
     here: Frame,
     hover: Frame,
     pointed: Frame,
@@ -181,6 +228,11 @@ pub struct Browser {
     disks: Vec<stats::Disk>,
     rows: Vec<Side>,
 
+    /// All tabs; what is said here about the one that is shown is out of date.
+    tabs: Vec<Tab>,
+    tab: usize,
+    /// The state of the marks that was painted.
+    tagged: u32,
     place: Place,
     back: Vec<(Place, f32)>,
     next: Vec<(Place, f32)>,
@@ -221,6 +273,12 @@ struct Dirty {
     side: bool,
     bars: bool,
     field: bool,
+    /// What is right of the column with the keyboard.
+    next: bool,
+    info: bool,
+}
+impl Dirty {
+    const ALL: Dirty = Dirty { size: true, side: true, bars: true, field: true, next: true, info: true };
 }
 
 fn same(a: &str, b: &str) -> bool {
@@ -252,6 +310,12 @@ impl Browser {
             top: Pane::new(e)?,
             foot: Pane::new(e)?,
             lights: Lights::new(e)?,
+            cols: vec![],
+            next_col: None,
+            lines: (0..16).map(|_| Frame::new(&e.gfx, (1.0, 1.0), 0.0, Color::WHITE)).collect::<Result<_>>()?,
+            off: 0.0,
+            info: Pane::new(e)?,
+            info_of: None,
             here: Frame::new(&e.gfx, (1.0, 1.0), 0.0, Color::WHITE)?,
             hover: Frame::new(&e.gfx, (1.0, 1.0), 0.0, Color::WHITE)?,
             pointed: Frame::new(&e.gfx, (1.0, 1.0), 0.0, Color::WHITE)?,
@@ -269,6 +333,9 @@ impl Browser {
             places,
             disks: vec![],
             rows: vec![],
+            tabs: vec![Tab { place: Place::Recents, back: vec![], next: vec![], y: 0.0 }],
+            tab: 0,
+            tagged: e.tagged,
             place: Place::Recents,
             back: vec![],
             next: vec![],
@@ -296,7 +363,7 @@ impl Browser {
             drop_on: None,
             active: true,
             over_lights: false,
-            dirty: Dirty { size: true, side: true, bars: true, field: true },
+            dirty: Dirty::ALL,
         };
         b.dress(e)?;
         b.s.icon();
@@ -322,6 +389,7 @@ impl Browser {
         };
         b.want = pick.map(|p| (vec![p], false));
         b.load(e, dir)?;
+        b.fill_cols(e)?;
         b.paint(e)?;
         b.s.show();
         Ok(b)
@@ -332,6 +400,7 @@ impl Browser {
             Place::Dir(d) => path.is_empty() || same(d, path),
             Place::Bin => path == "bin",
             Place::Recents => path == "recents",
+            Place::Tag(_) => false,
         }
     }
     pub fn front(&self) {
@@ -365,12 +434,17 @@ impl Browser {
         self.hover.color(&e.gfx, light(0.075))?;
         self.pointed.color(&e.gfx, light(0.05))?;
         self.band.color(&e.gfx, light(0.13))?;
+        for l in &self.lines {
+            l.color(&e.gfx, light(0.11))?;
+        }
         self.caret = Caret::new(&e.gfx, c.accent)?;
         kit::above(root, &self.base)?;
         self.leaving.clear();
         self.page = e.gfx.compositor.CreateContainerVisual()?;
         kit::above(root, &self.page)?;
+        self.clear_cols();
         self.fresh_page(e)?;
+        self.fill_cols(e)?;
         kit::above(root, &self.frost[0].visual)?;
         kit::above(root, &self.frost[1].visual)?;
         kit::above(root, &self.top.layer.visual)?;
@@ -383,7 +457,7 @@ impl Browser {
         kit::above(root, &self.caret.visual)?;
         self.menu = None;
         self.gone.clear();
-        self.dirty = Dirty { size: true, side: true, bars: true, field: true };
+        self.dirty = Dirty::ALL;
         Ok(())
     }
     pub fn restyle(&mut self, e: &Env) {
@@ -395,19 +469,42 @@ impl Browser {
         s.place(self.view_rect(), self.pads(), 0.0, self.s.scale)?;
         self.scroll = s;
         self.page.Children()?.RemoveAll()?;
+        // Columns that are pushed out on the left do not show below the sidebar.
+        let clip = e.gfx.compositor.CreateInsetClip()?;
+        if self.in_columns() {
+            clip.SetLeftInset((SIDE * self.s.scale).round() - 1.0)?;
+        }
+        let all = windows_numerics::Vector2 { X: self.s.w * self.s.scale, Y: self.s.hgt * self.s.scale };
+        self.page.SetSize(all)?;
+        self.page.SetClip(&clip)?;
         kit::above(&self.page, &self.pointed.visual)?;
         kit::above(&self.page, &self.scroll.root)?;
+        kit::above(&self.page, &self.info.layer.visual)?;
+        for l in &self.lines {
+            kit::above(&self.page, &l.visual)?;
+        }
         kit::above(&self.page, &self.band.visual)?;
         kit::above(&self.page, self.scroll.bar())
     }
 
     // Where things are.
 
-    fn view_rect(&self) -> Rect {
+    /// Everything right of the sidebar.
+    fn area(&self) -> Rect {
         rect(SIDE, 0.0, (self.s.w - SIDE).max(1.0), self.s.hgt.max(1.0))
     }
+    fn view_rect(&self) -> Rect {
+        if self.in_columns() {
+            return self.main_col();
+        }
+        self.area()
+    }
     fn pads(&self) -> (f32, f32) {
-        (TOP + if self.keep.view == View::List { HEAD } else { 0.0 }, FOOT)
+        (self.head() + if self.keep.view == View::List { HEAD } else { 0.0 }, FOOT)
+    }
+    /// Where the row of buttons, and of tabs, ends.
+    fn head(&self) -> f32 {
+        TOP + if self.tabs.len() > 1 { TABS } else { 0.0 }
     }
     fn make_grid(&self) -> Grid {
         let (w, n) = (self.view_rect().w, self.items.len());
@@ -416,11 +513,14 @@ impl Browser {
                 let i = ICONS[self.keep.zoom];
                 Grid::icons(w, n, ((i + 40.0).max(96.0), i + 56.0))
             }
-            View::List => Grid::list(w, n, ROW),
+            View::List | View::Columns => Grid::list(w, n, ROW),
         }
     }
     fn lay_out(&mut self) -> Result<()> {
         self.grid = self.make_grid();
+        if self.in_columns() {
+            return self.lay_cols(None);
+        }
         self.scroll.place(self.view_rect(), self.pads(), self.grid.height(), self.s.scale)
     }
     fn px(&self, r: Rect) -> Rect {
@@ -442,6 +542,12 @@ impl Browser {
         self.picks = Picks::default();
         e.forget();
         self.s.title(&self.title());
+        self.watch_here(e);
+        self.dirty = Dirty::ALL;
+        self.ask(e);
+        Ok(())
+    }
+    fn watch_here(&mut self, e: &Env) {
         self._watch = match &self.place {
             Place::Dir(d) => {
                 let (h, t, link) = (self.h(), self.turn, e.link.clone());
@@ -455,18 +561,17 @@ impl Browser {
             }
             _ => None,
         };
-        self.dirty = Dirty { size: true, side: true, bars: true, field: true };
-        self.ask(e);
-        Ok(())
     }
     /// Read the folder on a thread. A folder that answers fast is shown at once, without a moment of nothing.
     fn ask(&mut self, e: &Env) {
         let (h, t, link, place) = (self.h(), self.turn, e.link.clone(), self.place.clone());
+        let marked = if let Place::Tag(n) = &place { e.tags.with(*n) } else { vec![] };
         util::thread("list", move || {
             let r = match &place {
                 Place::Dir(d) => folder::list(d),
                 Place::Bin => folder::bin(),
                 Place::Recents => Ok(apps::recent(80).into_iter().filter_map(|(_, p)| folder::one(&p)).collect()),
+                Place::Tag(_) => Ok(marked.iter().filter_map(|p| folder::one(p)).collect()),
             };
             let free = match &place {
                 Place::Dir(d) => folder::free(d),
@@ -478,6 +583,13 @@ impl Browser {
                     b.free = free;
                     let first = std::mem::take(&mut b.wait);
                     b.all = r.unwrap_or_default();
+                    // Something with a mark is not here any more: who knows where it went?
+                    if let Some(d) = b.dir().filter(|_| !b.failed) {
+                        let here = |p: &str| Path::new(p).parent().is_some_and(|x| same(&x.to_string_lossy(), d));
+                        if e.tags.all().iter().any(|(p, _)| here(p) && !b.all.iter().any(|i| same(&i.path, p))) {
+                            e.mend();
+                        }
+                    }
                     b.arrange(e);
                     if first {
                         let _ = b.arrive(e);
@@ -513,6 +625,7 @@ impl Browser {
         let want = wanted.is_some().then(|| self.want.take()).flatten();
         self.picks = wanted.unwrap_or_else(|| find(&chosen));
         self.dirty.bars = true;
+        self.dirty.next = true;
         let _ = self.lay_out();
         self.scroll.spoil();
         if let Some((_, name)) = want {
@@ -538,15 +651,21 @@ impl Browser {
         if to == self.place {
             return Ok(());
         }
+        self.turn_to(e, to, if deeper { 1.0 } else { -1.0 }, y)
+    }
+    /// Show another place. `way`: from which side it comes.
+    fn turn_to(&mut self, e: &mut Env, to: Place, way: f32, y: f32) -> Result<()> {
         self.close_edit();
         // What is there moves aside and fades; what comes follows from the other side.
+        self.next_col.iter_mut().for_each(|c| c.scroll.hide_bar().unwrap_or_default());
         let old = std::mem::replace(&mut self.page, e.gfx.compositor.CreateContainerVisual()?);
         self.s.root.Children()?.InsertAbove(&self.page, &old)?;
         let t = e.motion.content_in();
-        let way = if deeper { 1.0 } else { -1.0 } * 26.0 * self.s.scale;
-        for v in [&self.pointed.visual, &self.band.visual] {
+        let way = way * 26.0 * self.s.scale;
+        for v in [&self.pointed.visual, &self.band.visual].into_iter().chain(self.lines.iter().map(|l| &l.visual)) {
             old.Children()?.Remove(v)?;
         }
+        old.Children()?.Remove(&self.info.layer.visual)?;
         fade(&old, None, 0.0, e.motion.content_out(), Duration::ZERO)?;
         go(&old, h!("Offset.X"), None, -way, e.motion.retreat(), Duration::ZERO)?;
         self.leaving.push((old, Instant::now() + t));
@@ -557,7 +676,9 @@ impl Browser {
         self.fresh_page(e)?;
         self.items.clear();
         self.all.clear();
+        self.clear_cols();
         self.load(e, to)?;
+        self.fill_cols(e)?;
         self.lay_out()?;
         if y > 0.0 {
             // Back to where it was left, as soon as it is there again.
@@ -577,16 +698,77 @@ impl Browser {
         };
         self.back.push((self.place.clone(), self.scroll.goal()));
         self.next.clear();
+        if let Some(w) = self.dir_of(&to).and_then(|d| self.col_with(d)) {
+            return self.become_col(e, w);
+        }
         self.travel(e, to, deeper, 0.0)
     }
+    // Several folders in one window.
+
+    fn now(&self) -> Tab {
+        Tab { place: self.place.clone(), back: self.back.clone(), next: self.next.clone(), y: self.scroll.goal() }
+    }
+    fn show_tab(&mut self, e: &mut Env, i: usize) -> Result<()> {
+        if i == self.tab || i >= self.tabs.len() {
+            return Ok(());
+        }
+        self.tabs[self.tab] = self.now();
+        self.switch(e, i)
+    }
+    fn switch(&mut self, e: &mut Env, i: usize) -> Result<()> {
+        self.tab = i;
+        let t = self.tabs[i].clone();
+        (self.back, self.next) = (t.back, t.next);
+        self.turn_to(e, t.place, 0.0, t.y)
+    }
+    /// One more, next to this one.
+    fn add_tab(&mut self, e: &mut Env, p: Place) -> Result<()> {
+        let one = self.tabs.len() == 1;
+        self.tabs[self.tab] = self.now();
+        self.tabs.insert(self.tab + 1, Tab { place: p, back: vec![], next: vec![], y: 0.0 });
+        self.dirty.size |= one;
+        self.switch(e, self.tab + 1)
+    }
+    fn shut_tab(&mut self, e: &mut Env, i: usize) -> Result<()> {
+        if self.tabs.len() < 2 {
+            e.wishes.push(Wish::Close(self.h()));
+            return Ok(());
+        }
+        self.tabs.remove(i);
+        self.dirty.size |= self.tabs.len() == 1;
+        self.dirty.bars = true;
+        if i == self.tab {
+            self.switch(e, i.min(self.tabs.len() - 1))
+        } else {
+            self.tab -= (i < self.tab) as usize;
+            self.lay_out()
+        }
+    }
+    /// Where the tab with this number is.
+    fn tab_place(&self, i: usize) -> Rect {
+        let v = self.area();
+        let w = ((v.w - 24.0 - 34.0) / self.tabs.len() as f32).min(260.0);
+        rect(v.x + 12.0 + i as f32 * w, TOP - 1.0, w - 4.0, TABS - 6.0)
+    }
+
     fn title(&self) -> String {
-        match &self.place {
+        self.name_of(&self.place)
+    }
+    fn name_of(&self, p: &Place) -> String {
+        match p {
             Place::Recents => tr("Recents").into(),
             Place::Bin => tr("Recycle Bin").into(),
+            Place::Tag(n) => tr(TAGS[*n].0).into(),
             Place::Dir(d) => {
                 let known = self.places.iter().find(|p| matches!(&p.2, Place::Dir(x) if same(x, d)));
                 known.map(|p| p.1.clone()).or_else(|| crumbs(d).pop().map(|c| c.0)).unwrap_or_default()
             }
+        }
+    }
+    fn dir_of<'a>(&self, p: &'a Place) -> Option<&'a str> {
+        match p {
+            Place::Dir(d) => Some(d),
+            _ => None,
         }
     }
     fn dir(&self) -> Option<&str> {
@@ -605,6 +787,10 @@ impl Browser {
         if let Some(i) = self.items.iter().position(|i| i.path == path) {
             self.spoil(i);
         }
+        if self.in_columns() {
+            self.cols.iter_mut().chain(&mut self.next_col).filter(|c| c.items.iter().any(|i| i.path == path)).for_each(|c| c.scroll.spoil());
+            self.dirty.info |= self.info_of.as_ref().is_some_and(|i| i.path == path);
+        }
     }
     fn spoil(&mut self, i: usize) {
         let r = self.grid.of(i);
@@ -619,6 +805,7 @@ impl Browser {
             changed.into_iter().for_each(|i| self.spoil(i));
         }
         self.dirty.bars |= self.picks.set.len() != p.set.len() || self.picks.set != p.set;
+        self.dirty.next |= self.picks.set != p.set;
         self.picks = p;
         let _ = e;
     }
@@ -636,6 +823,7 @@ impl Browser {
         changed.into_iter().for_each(|i| self.spoil(i));
         self.picks = p;
         self.dirty.bars = true;
+        self.dirty.next = true;
         self.reveal(e);
         self.items.get(self.picks.lead?).cloned()
     }
@@ -647,6 +835,7 @@ impl Browser {
         folder::work(h, j, move |d: Done| {
             link.send(move |a| {
                 if let Some((b, e)) = a.browser(h) {
+                    e.moved(&went(&d.undo));
                     if let Some(u) = d.undo {
                         b.undo.push(u);
                     }
@@ -790,11 +979,13 @@ impl Browser {
             Do::Sort(by) => {
                 self.keep.order = self.keep.order.choose(by);
                 self.keep.save();
+                self.arrange_cols();
                 self.arrange(e);
             }
             Do::Hidden => {
                 self.keep.hidden ^= true;
                 self.keep.save();
+                self.arrange_cols();
                 self.arrange(e);
             }
             Do::SortMenu => {
@@ -819,6 +1010,7 @@ impl Browser {
                 if self.undo.last().is_some() {
                     v.push(entry(g::UNDO, tr("Undo"), "Ctrl+Z", Do::Undo));
                 }
+                v.push(entry(g::ADD, tr("New tab"), "Ctrl+T", Do::NewTab));
                 v.push(entry(g::ALL, tr("Select all"), "Ctrl+A", Do::All));
                 v.push(tick(self.keep.hidden, tr("Show hidden files"), Do::Hidden));
                 if let Some(d) = self.dir().map(String::from) {
@@ -933,6 +1125,7 @@ impl Browser {
                     folder::work(h, j, move |d| {
                         link.send(move |a| {
                             if let Some((b, e)) = a.browser(h) {
+                                e.moved(&went(&d.undo));
                                 b.want = Some((d.made, false)).filter(|w| !w.0.is_empty());
                                 b.ask(e);
                             }
@@ -956,6 +1149,25 @@ impl Browser {
                 e.later(move || {
                     folder::menu(h, &v, x, y);
                 });
+            }
+            Do::Tab(i) => self.show_tab(e, i)?,
+            Do::ShutTab(i) => self.shut_tab(e, i)?,
+            Do::NewTab => {
+                let home = folder::known(Known::Home).map_or(Place::Recents, Place::Dir);
+                self.add_tab(e, home)?;
+            }
+            Do::OpenTab => {
+                if let [i] = &self.chosen()[..] {
+                    if i.folder() {
+                        let p = Place::Dir(i.path.clone());
+                        self.add_tab(e, p)?;
+                    }
+                }
+            }
+            Do::Tag(n) => {
+                let v = self.paths();
+                let on = !v.iter().all(|p| e.tags.of(p) & (1 << n) != 0);
+                e.tag(&v, n, on);
             }
             Do::All => self.pick(e, Picks::many(0..self.items.len())),
             Do::Pin(p) => {
@@ -988,15 +1200,19 @@ impl Browser {
         self.close_edit();
         let old = std::mem::replace(&mut self.page, e.gfx.compositor.CreateContainerVisual()?);
         self.s.root.Children()?.InsertAbove(&self.page, &old)?;
-        for v in [&self.pointed.visual, &self.band.visual] {
+        for v in [&self.pointed.visual, &self.band.visual].into_iter().chain(self.lines.iter().map(|l| &l.visual)) {
             old.Children()?.Remove(v)?;
         }
+        old.Children()?.Remove(&self.info.layer.visual)?;
         fade(&old, None, 0.0, e.motion.content_out(), Duration::ZERO)?;
         self.leaving.push((old, Instant::now()));
         self.s.timer(4, Some(260));
         self.pointed.hide(Duration::ZERO)?;
+        self.clear_cols();
         self.fresh_page(e)?;
+        self.fill_cols(e)?;
         self.lay_out()?;
+        self.dirty.next = true;
         if let Some(i) = self.picks.lead {
             let r = self.grid.of(i);
             self.scroll.show(r.y - 6.0, r.bottom() + 6.0, None)?;
@@ -1049,6 +1265,7 @@ impl Browser {
             }
             m.push(tick(self.keep.view == View::Icons, tr("As icons"), Do::View(View::Icons)));
             m.push(tick(self.keep.view == View::List, tr("As a list"), Do::View(View::List)));
+            m.push(tick(self.keep.view == View::Columns, tr("As columns"), Do::View(View::Columns)));
             m.push(tick(self.keep.hidden, tr("Show hidden files"), Do::Hidden));
         } else if self.place == Place::Bin {
             m.push(entry(g::UNDO, tr("Put back"), "", Do::Restore));
@@ -1058,6 +1275,7 @@ impl Browser {
             m.push(entry(g::OPEN, tr("Open"), "Enter", Do::Open));
             if let [i] = &v[..] {
                 if i.folder() {
+                    m.push(entry(g::ADD, tr("Open in new tab"), "", Do::OpenTab));
                     m.push(entry(g::NEW_WINDOW, tr("Open in new window"), "", Do::OpenNew));
                 } else {
                     m.push(entry(g::APPS, tr("Open with…"), "", Do::OpenWith));
@@ -1082,6 +1300,9 @@ impl Browser {
                     m.push(self.pin_entry(&i.path));
                 }
             }
+            m.push(Entry::Line);
+            m.extend(TAGS.iter().enumerate().map(|(n, t)| Entry::Dot { color: rgb(t.1), on: v.iter().all(|i| e.tags.of(&i.path) & (1 << n) != 0), act: Do::Tag(n) }));
+            m.push(Entry::Line);
             m.push(entry(g::INFO, tr("Properties"), "Alt+Enter", Do::Properties));
             m.push(entry(g::MORE, tr("More in Windows…"), "", Do::More));
             m.push(Entry::Line);
@@ -1102,7 +1323,7 @@ impl Browser {
                     if self.menu.is_some() {
                         self.close_menu(e)?;
                     }
-                    self.dirty = Dirty { size: true, side: true, bars: true, field: true };
+                    self.dirty = Dirty::ALL;
                     self.lay_out()?;
                 }
             }
@@ -1148,11 +1369,17 @@ impl Browser {
                 self.band.hide(Duration::from_millis(120))?;
                 self.s.timer(2, None);
             }
-            Ev::Wheel(d, ..) => {
+            Ev::Wheel(d, x, y) => {
                 if held(VK_CONTROL) {
                     return self.act(e, Do::Zoom(d.signum()));
                 }
                 self.close_menu(e)?;
+                let x = self.s.point(x, y).0;
+                if let Some(s) = self.wheel_col(x) {
+                    s.wheel(d, &e.motion)?;
+                    self.look_under();
+                    return Ok(());
+                }
                 self.scroll.wheel(d, &e.motion)?;
                 self.scrolled()?;
             }
@@ -1178,8 +1405,11 @@ impl Browser {
             Ev::Timer(3) => {
                 // Held over a folder for a moment: it opens, as if it were on a spring.
                 self.s.timer(3, None);
-                if let Some((d, Some(_))) = self.drop_on.clone() {
+                if let Some((d, Some(r))) = self.drop_on.clone() {
                     self.drop_on = None;
+                    if let Some(i) = (0..self.tabs.len()).find(|i| self.tabs.len() > 1 && r == self.tab_place(*i)) {
+                        return self.show_tab(e, i);
+                    }
                     self.go(e, Place::Dir(d))?;
                 }
             }
@@ -1203,12 +1433,14 @@ impl Browser {
                 self.dragged(e, None)?;
                 match to {
                     Some(t) if t == "bin" => self.work(e, Job::Bin(v), false),
+                    Some(t) if t.starts_with("tag:") => e.tag(&v, t[4..].parse().unwrap_or(0), true),
                     Some(t) => {
                         let here = self.dir().is_some_and(|d| same(d, &t));
                         let (h, link) = (self.h(), e.link.clone());
                         folder::work(h, if moves { Job::Move(v, t) } else { Job::Copy(v, t) }, move |d| {
                             link.send(move |a| {
                                 if let Some((b, e)) = a.browser(h) {
+                                    e.moved(&went(&d.undo));
                                     b.undo.extend(d.undo);
                                     if here {
                                         b.want = Some((d.made, false)).filter(|w| !w.0.is_empty());
@@ -1297,6 +1529,30 @@ impl Browser {
                 }
                 return Ok(());
             }
+            Some(Press::Spot(Do::Tab(i), _)) if (x - self.from.0).abs() > 9.0 => {
+                self.show_tab(e, i)?;
+                self.hover.squeeze(0.0, None)?;
+                self.press = Some(Press::Tab);
+                return self.hover.hide(Duration::ZERO);
+            }
+            Some(Press::Width(n)) => {
+                self.col_width((x - SIDE + self.off) / n as f32);
+                self.grid = self.make_grid();
+                self.spoil_cols();
+                self.scroll.spoil();
+                return self.lay_cols(None);
+            }
+            Some(Press::Tab) => {
+                let w = self.tab_place(1).x - self.tab_place(0).x;
+                let to = (((x - self.tab_place(0).x) / w).floor().max(0.0) as usize).min(self.tabs.len() - 1);
+                if to != self.tab {
+                    let t = self.tabs.remove(self.tab);
+                    self.tabs.insert(to, t);
+                    self.tab = to;
+                    self.dirty.bars = true;
+                }
+                return Ok(());
+            }
             Some(Press::Spot(_, r)) => {
                 if !r.contains(x, y) {
                     self.hover.hide(Duration::from_millis(80))?;
@@ -1305,6 +1561,7 @@ impl Browser {
             _ => {}
         }
         self.light(self.lights.all().inset(-6.0, -6.0).contains(x, y));
+        win::wide_cursor(self.on_line(x, y).is_some());
         win::text_cursor(self.edit.is_some() && self.text_at.0.inset(-6.0, 0.0).contains(x, y));
         let light = self.spot_at(x, y).filter(|s| s.glow >= 0.0).map(|s| (s.r, s.glow));
         match light {
@@ -1313,6 +1570,13 @@ impl Browser {
         }
         if self.scroll.on_bar(x, y) {
             self.s.timer(1, Some(900));
+        }
+        if let Some((w, i, r)) = self.other_at(x, y).filter(|_| light.is_none() && self.on_line(x, y).is_none()) {
+            let lead = i.is_some_and(|i| matches!(w, Which::Way(_)) && self.col(w).is_some_and(|c| c.leads(i)));
+            return match i.filter(|_| !lead) {
+                Some(_) => self.pointed.go(self.px(r.inset(0.0, 1.0)), 7.0 * k, None, Duration::from_millis(60)),
+                None => self.pointed.hide(Duration::from_millis(80)),
+            };
         }
         let item = self.scroll.inside(x, y).filter(|_| light.is_none()).and_then(|(a, b)| self.grid.at(a, b)).filter(|i| !self.picks.has(*i));
         match item {
@@ -1379,9 +1643,13 @@ impl Browser {
             match (b, &a) {
                 (Button::Right, Do::Go(Place::Dir(d))) if x < SIDE && self.keep.pins.iter().any(|p| same(p, d)) => return self.pop(e, (x, y), false, vec![self.pin_entry(d)]),
                 (Button::Right, _) => return Ok(()),
-                (Button::Middle, Do::Go(Place::Dir(d))) => {
-                    e.wishes.push(Wish::Window(d.clone()));
-                    return Ok(());
+                (Button::Middle, Do::Go(p)) => {
+                    let p = p.clone();
+                    return self.add_tab(e, p);
+                }
+                (Button::Middle, Do::Tab(i) | Do::ShutTab(i)) => {
+                    let i = *i;
+                    return self.shut_tab(e, i);
                 }
                 // Menus open on the press, as they do on a Mac.
                 (_, Do::SortMenu | Do::MoreMenu) => return self.act(e, a),
@@ -1390,6 +1658,29 @@ impl Browser {
             self.press = Some(Press::Spot(a, r));
             capture(Some(self.h()));
             return self.hover.squeeze(1.0 * self.s.scale, e.motion.feedback());
+        }
+        if let Some(n) = self.on_line(x, y).filter(|_| b == Button::Left) {
+            self.press = Some(Press::Width(n));
+            capture(Some(self.h()));
+            return Ok(());
+        }
+        if self.in_columns() && twice && b == Button::Left {
+            // The columns have moved since the first click, so this one is about the same thing, wherever that is now.
+            return if self.chosen().iter().all(|i| i.folder()) { Ok(()) } else { self.open(e, false) };
+        }
+        if let Some((w, i, _)) = self.other_at(x, y) {
+            self.become_col(e, w)?;
+            self.pick(e, i.map(Picks::one).unwrap_or_default());
+            match (b, i) {
+                (Button::Left, Some(i)) => {
+                    self.press = Some(Press::Item(i, false));
+                    capture(Some(self.h()));
+                }
+                (Button::Right, _) => self.context(e, (x, y))?,
+                (Button::Middle, Some(_)) => self.act(e, Do::OpenTab)?,
+                _ => {}
+            }
+            return Ok(());
         }
         let Some((cx, cy)) = self.scroll.inside(x, y) else { return Ok(()) };
         let (ctrl, shift) = (held(VK_CONTROL), held(VK_SHIFT));
@@ -1422,7 +1713,11 @@ impl Browser {
             }
             (Some(i), Button::Middle) => {
                 self.pick(e, Picks::one(i));
-                self.open(e, true)?;
+                if self.items[i].folder() {
+                    self.act(e, Do::OpenTab)?;
+                } else {
+                    self.open(e, true)?;
+                }
             }
             (None, Button::Left) => {
                 let was = if ctrl { self.picks.clone() } else { Picks::default() };
@@ -1467,6 +1762,7 @@ impl Browser {
                 self.s.timer(2, None);
             }
             Some(Press::Bar(..)) => self.s.timer(1, Some(900)),
+            Some(Press::Width(_)) => self.keep.save(),
             _ => {}
         }
         Ok(())
@@ -1521,7 +1817,7 @@ impl Browser {
             me.look_under();
             Ok(())
         };
-        let page = ((self.s.hgt - TOP - FOOT) / self.grid.cell.1).max(1.0) as i32;
+        let page = ((self.s.hgt - self.pads().0 - FOOT) / self.grid.cell.1).max(1.0) as i32;
         match key {
             VK_LEFT if alt => self.act(e, Do::Back),
             VK_RIGHT if alt => self.act(e, Do::Next),
@@ -1531,6 +1827,19 @@ impl Browser {
             VK_BROWSER_FORWARD => self.act(e, Do::Next),
             VK_BACK => self.act(e, Do::Up),
             VK_DOWN if ctrl => self.act(e, Do::Open),
+            VK_LEFT if self.in_columns() => match self.cols.len() {
+                0 => Ok(()),
+                n => self.become_col(e, Which::Way(n - 1)),
+            },
+            VK_RIGHT if self.in_columns() => {
+                if self.next_col.as_ref().is_some_and(|c| !c.items.is_empty()) {
+                    self.become_col(e, Which::Next)?;
+                    if self.picks.set.is_empty() {
+                        self.pick(e, Picks::one(0));
+                    }
+                }
+                Ok(())
+            }
             VK_LEFT => step(Step::Left, self, e),
             VK_RIGHT => step(Step::Right, self, e),
             VK_UP => step(Step::Up, self, e),
@@ -1569,10 +1878,17 @@ impl Browser {
                 e.wishes.push(Wish::Window(d));
                 Ok(())
             }
-            VK_W if ctrl => self.act(e, Do::Shut),
+            VK_W if ctrl && shift => self.act(e, Do::Shut),
+            VK_W if ctrl => self.act(e, Do::ShutTab(self.tab)),
+            VK_T if ctrl => self.act(e, Do::NewTab),
+            VK_TAB if ctrl => {
+                let n = self.tabs.len();
+                self.show_tab(e, (self.tab + if shift { n - 1 } else { 1 }) % n)
+            }
             VK_F if ctrl => self.act(e, Do::Search),
             VK_1 if ctrl => self.act(e, Do::View(View::Icons)),
             VK_2 if ctrl => self.act(e, Do::View(View::List)),
+            VK_3 if ctrl => self.act(e, Do::View(View::Columns)),
             VK_H if ctrl && shift => self.act(e, Do::Hidden),
             VK_OEM_PLUS | VK_ADD if ctrl => self.act(e, Do::Zoom(1)),
             VK_OEM_MINUS | VK_SUBTRACT if ctrl => self.act(e, Do::Zoom(-1)),
@@ -1672,8 +1988,24 @@ impl Browser {
             return match &s.act {
                 Do::Go(Place::Dir(d)) => Some((d.clone(), Some(s.r))),
                 Do::Go(Place::Bin) => Some(("bin".into(), Some(s.r))),
+                Do::Go(Place::Tag(n)) => Some((format!("tag:{n}"), Some(s.r))),
                 _ => None,
             };
+        }
+        if self.tabs.len() > 1 && x > SIDE && y < self.head() {
+            // The one that is shown is where the files are already, or below the row.
+            let i = (0..self.tabs.len()).find(|i| *i != self.tab && self.tab_place(*i).contains(x, y))?;
+            return match &self.tabs[i].place {
+                Place::Dir(d) => Some((d.clone(), Some(self.tab_place(i)))),
+                _ => None,
+            };
+        }
+        if let Some((w, i, r)) = self.other_at(x, y) {
+            let c = self.col(w)?;
+            return Some(match i.and_then(|i| c.items.get(i)).filter(|i| i.folder()) {
+                Some(i) => (i.path.clone(), Some(r.inset(0.0, 1.0))),
+                None => (c.dir.clone(), None),
+            });
         }
         if let Some((cx, cy)) = self.scroll.inside(x, y) {
             if let Some(i) = self.grid.at(cx, cy).filter(|i| self.items[*i].folder()) {
@@ -1688,6 +2020,7 @@ impl Browser {
         let to = at.and_then(|p| self.target(p)).filter(|t| {
             // Not into itself, and not to where it is already.
             t.0 == "bin"
+                || t.0.starts_with("tag:")
                 || !load.iter().any(|f| {
                     same(f, &t.0)
                         || t.0.to_lowercase().starts_with(&format!("{}\\", f.to_lowercase()))
@@ -1695,14 +2028,14 @@ impl Browser {
                 })
         });
         if let Some(t) = &to {
-            drag::answer(true, t.0 == "bin" || drag::moves(&t.0));
+            drag::answer(true, t.0 == "bin" || !t.0.starts_with("tag:") && drag::moves(&t.0));
         }
         if to != self.drop_on {
             self.s.timer(3, None);
             match &to {
                 Some((d, Some(r))) => {
                     self.hover.go(self.px(*r), 9.0 * self.s.scale, e.motion.follow(), Duration::from_millis(80))?;
-                    if d != "bin" && r.x >= SIDE {
+                    if !(d == "bin" || d.starts_with("tag:")) && r.x >= SIDE {
                         self.s.timer(3, Some(1100));
                     }
                 }
@@ -1753,15 +2086,30 @@ impl Browser {
         (s * self.s.scale).round() as u32
     }
     pub fn paint(&mut self, e: &mut Env) -> Result<()> {
+        if self.tagged != e.tagged {
+            self.tagged = e.tagged;
+            self.dirty.side = true;
+            self.scroll.spoil();
+            self.spoil_cols();
+            if matches!(self.place, Place::Tag(_)) {
+                self.ask(e);
+            }
+        }
+        if std::mem::take(&mut self.dirty.next) && self.in_columns() {
+            self.update_next(e)?;
+        }
+        let info = self.dirty.info;
         let d = std::mem::take(&mut self.dirty);
+        self.dirty.info = info || d.size;
         let k = self.s.scale;
         if d.size {
             let all = (self.s.w * k, self.s.hgt * k);
-            for f in [&self.here, &self.hover, &self.pointed, &self.band] {
+            self.page.SetSize(windows_numerics::Vector2 { X: all.0, Y: all.1 })?;
+            for f in [&self.here, &self.hover, &self.pointed, &self.band].into_iter().chain(&self.lines) {
                 f.visual.SetSize(windows_numerics::Vector2 { X: all.0, Y: all.1 })?;
             }
             self.lay_out()?;
-            let v = self.view_rect();
+            let v = self.area();
             let pad = self.pads();
             self.frost[0].place(self.px(rect(v.x, 0.0, v.w, pad.0)))?;
             self.frost[1].place(self.px(rect(v.x, self.s.hgt - FOOT, v.w, FOOT)))?;
@@ -1797,7 +2145,7 @@ impl Browser {
         let r = self.scroll.paint(|p| self.paint_items(e, p, &thumbs, &names));
         self.names = names;
         r?;
-        Ok(())
+        self.paint_cols(e)
     }
     /// Tell Windows where the window can be taken hold of.
     fn hold(&self) {
@@ -1821,7 +2169,8 @@ impl Browser {
         let mut y = card.y + 44.0;
         let row = |y: f32| rect(card.x + 8.0, y, card.w - 16.0, 28.0);
         let mut add = |y: &mut f32, glyph: char, label: String, place: Place| {
-            rows.push(Side { r: row(*y), glyph, label, place: Some(place) });
+            let dot = if let Place::Tag(n) = &place { Some(rgb(TAGS[*n].1)) } else { None };
+            rows.push(Side { r: row(*y), glyph, dot, label, place: Some(place) });
             *y += 29.0;
         };
         heads.push((row(y), tr("Favourites")));
@@ -1840,6 +2189,16 @@ impl Browser {
             add(&mut y, g::DISK, format!("{name} ({}:)", d.letter), Place::Dir(format!("{}:\\", d.letter)));
         }
         add(&mut y, g::DELETE, tr("Recycle Bin").into(), Place::Bin);
+        // Only those in use: with none of them there is nothing to go to.
+        let used = e.tags.used();
+        if used != 0 || matches!(self.place, Place::Tag(_)) {
+            y += 10.0;
+            heads.push((row(y), tr("Tags")));
+            y += 26.0;
+            for (n, t) in TAGS.iter().enumerate().filter(|(n, _)| used & (1 << n) != 0 || self.place == Place::Tag(*n)) {
+                add(&mut y, ' ', tr(t.0).into(), Place::Tag(n));
+            }
+        }
         let active = self.active;
         let at = rect(0.0, 0.0, SIDE + 2.0, self.s.hgt);
         let here = rows.iter().find(|r| match (&r.place, &self.place) {
@@ -1858,7 +2217,7 @@ impl Browser {
             let w = |a: f32| Color::WHITE.alpha(if c.dark { a } else { a * 3.0 });
             p.stroke(card.inset(-0.5, -0.5), q + 0.5, 1.0, Color::BLACK.alpha(if c.dark { 0.28 } else { 0.07 }));
             p.stroke_gradient(card.inset(0.5, 0.5), q - 0.5, 1.0, &[(0.0, w(0.24)), (0.3, w(0.08)), (0.7, w(0.05)), (1.0, w(0.12))], true);
-            for (r, t) in heads {
+            for (r, t) in heads.into_iter().filter(|h| h.0.bottom() < card.bottom() - 4.0) {
                 p.text(t, r.inset(9.0, 0.0), style(11.5, 600, c.faint, Align::Left));
             }
             for s in &rows {
@@ -1866,7 +2225,10 @@ impl Browser {
                     break;
                 }
                 let on = here == Some(s.r);
-                p.icon(s.glyph, rect(s.r.x + 6.0, s.r.y, 24.0, s.r.h), 15.0, if active { c.accent } else { c.dim });
+                match s.dot {
+                    Some(d) => p.fill(rect(s.r.x + 6.0, s.r.y, 24.0, s.r.h).center(11.0, 11.0), 5.5, d),
+                    None => p.icon(s.glyph, rect(s.r.x + 6.0, s.r.y, 24.0, s.r.h), 15.0, if active { c.accent } else { c.dim }),
+                }
                 p.text(&s.label, rect(s.r.x + 36.0, s.r.y, s.r.w - 42.0, s.r.h), style(13.0, if on { 600 } else { 400 }, c.text, Align::Left));
                 if let Some(pl) = &s.place {
                     spot(v, s.r, if on { -1.0 } else { 8.0 }, Do::Go(pl.clone()));
@@ -1878,8 +2240,12 @@ impl Browser {
     }
     fn paint_top(&mut self, e: &Env) -> Result<()> {
         let c = e.pal;
-        let v = self.view_rect();
+        let v = self.area();
         let at = rect(v.x, 0.0, v.w, self.pads().0 + 1.0);
+        let head = self.head();
+        let tabs: Vec<(Rect, String)> =
+            if self.tabs.len() > 1 { (0..self.tabs.len()).map(|i| (self.tab_place(i), self.name_of(if i == self.tab { &self.place } else { &self.tabs[i].place }))).collect() } else { vec![] };
+        let tab = self.tab;
         let title = self.title();
         let (back, next) = (!self.back.is_empty(), !self.next.is_empty());
         let (view, order, list) = (self.keep.view, self.keep.order, self.keep.view == View::List);
@@ -1915,12 +2281,12 @@ impl Browser {
             glyph(p, &c, s, rect(more.x, more.y, 36.0, more.h), '\u{E8CB}', true, Do::SortMenu);
             glyph(p, &c, s, rect(more.x + 36.0, more.y, 36.0, more.h), g::MORE, true, Do::MoreMenu);
             // Without room for both, the name of the folder is worth more than what the keys do too.
-            let both = v.w > 430.0;
-            let views = if both { bar(more.x - 10.0 - 72.0, 72.0) } else { bar(more.x, 0.0) };
+            let both = v.w > 470.0;
+            let views = if both { bar(more.x - 10.0 - 108.0, 108.0) } else { bar(more.x, 0.0) };
             if both {
                 capsule(p, &c, views);
             }
-            for (i, (icon, w)) in [('\u{F0E2}', View::Icons), ('\u{E8FD}', View::List)].into_iter().enumerate().filter(|_| both) {
+            for (i, (icon, w)) in [('\u{F0E2}', View::Icons), ('\u{E8FD}', View::List), ('\u{E90D}', View::Columns)].into_iter().enumerate().filter(|_| both) {
                 let r = rect(views.x + i as f32 * 36.0, views.y, 36.0, views.h);
                 let on = view == w;
                 if on {
@@ -1932,8 +2298,27 @@ impl Browser {
                 }
             }
             p.text(&title, rect(nav.right() + 14.0, 0.0, views.x - nav.right() - 28.0, 56.0), style(15.5, 650, if active { c.text } else { c.dim }, Align::Left));
+            for (i, (r, name)) in tabs.iter().enumerate() {
+                let on = i == tab;
+                if on {
+                    p.fill(*r, 9.0, if c.dark { Color::WHITE.alpha(0.13) } else { Color::BLACK.alpha(0.075) });
+                } else if i + 1 != tab && i + 1 < tabs.len() {
+                    p.fill(rect(r.right() + 1.5, r.y + 7.0, 1.0, r.h - 14.0), 0.0, c.line);
+                }
+                p.text(name, r.inset(26.0, 0.0), style(12.5, if on { 600 } else { 400 }, if on { c.text } else { c.dim }, Align::Center));
+                // The button of one lies on it, so it is asked first.
+                let x = rect(r.x + 5.0, r.cy() - 9.0, 18.0, 18.0);
+                p.icon(g::CLOSE, x, 8.0, if on { c.dim } else { c.faint });
+                spot(s, x, 9.0, Do::ShutTab(i));
+                spot(s, *r, if on { -1.0 } else { 9.0 }, Do::Tab(i));
+            }
+            if let Some((r, _)) = tabs.last() {
+                let x = rect(r.right() + 6.0, r.cy() - 13.0, 26.0, 26.0);
+                p.icon(g::ADD, x, 12.0, c.dim);
+                spot(s, x, 13.0, Do::NewTab);
+            }
             if list {
-                let y = TOP - 1.0;
+                let y = head - 1.0;
                 for (r, by, name) in [(cols.0, By::Name, tr("Name")), (cols.1, By::Date, tr("Date modified")), (cols.2, By::Size, tr("Size")), (cols.3, By::Kind, tr("Kind"))] {
                     if r.w <= 0.0 {
                         continue;
@@ -1958,7 +2343,7 @@ impl Browser {
     }
     fn paint_foot(&mut self, e: &Env) -> Result<()> {
         let c = e.pal;
-        let v = self.view_rect();
+        let v = self.area();
         let r = rect(v.x, self.s.hgt - FOOT, v.w, FOOT);
         let n = self.items.len() as u64;
         let things = |n| plural(n, "item", "items", ["element", "elementy", "elementów"]);
@@ -2011,7 +2396,7 @@ impl Browser {
                 _ if self.place == Place::Bin => (g::DELETE, tr("The bin is empty")),
                 _ => (g::FOLDER, tr("This folder is empty")),
             };
-            let y = (self.s.hgt - TOP - FOOT) / 2.0 - 50.0;
+            let y = (self.s.hgt - self.pads().0 - FOOT) / 2.0 - 50.0;
             // Only there while there is nothing else, so it may stick out of an empty content.
             p.icon(gl, rect(0.0, y, p.size.0, 34.0), 30.0, c.faint);
             p.text(t, rect(0.0, y + 42.0, p.size.0, 22.0), style(14.0, 600, c.dim, Align::Center));
@@ -2043,8 +2428,12 @@ impl Browser {
                     }
                     let Some(n) = names.get(it.shown()) else { continue };
                     let mut y = pic.bottom() + 8.0;
-                    for l in n.iter().filter(|l| !l.is_empty()) {
+                    let marks = e.tags.of(&it.path);
+                    for (k0, l) in n.iter().filter(|l| !l.is_empty()).enumerate() {
                         let w = p.measure(l, TEXT, 400) + 1.0;
+                        if k0 == 0 && marks != 0 {
+                            dots(p, &c, marks, (r.cx() - w / 2.0 - 8.0).max(r.x + 26.0), y + 9.0, true, None);
+                        }
                         if on {
                             p.fill(rect(r.cx() - w / 2.0 - 6.0, y, w + 12.0, 18.0), 5.0, fill);
                         }
@@ -2052,6 +2441,7 @@ impl Browser {
                         y += 17.0;
                     }
                 }
+                View::Columns => self.paint_row(e, p, it, r, t, on.then_some((fill, ink)), named),
                 View::List => {
                     let q = r.inset(0.0, 1.0);
                     if on {
@@ -2075,6 +2465,8 @@ impl Browser {
                     if !named {
                         let mut a = at(a);
                         a.w -= 12.0;
+                        let wide = dots(p, &c, e.tags.of(&it.path), a.right(), a.cy(), true, on.then_some(fill));
+                        a.w -= if wide > 0.0 { wide + 8.0 } else { 0.0 };
                         p.text(it.shown(), a, style(13.0, 400, main, Align::Left));
                         // Things from elsewhere say where that is.
                         if let Some(from) = it.from.as_ref().and_then(|f| crumbs(f).pop()) {
@@ -2113,8 +2505,8 @@ impl Browser {
         };
         let v = self.view_rect();
         let (r, size, plate) = match &d.what {
-            What::Search => (rect(v.right() - 202.0 + 34.0, 13.0, 190.0 - 68.0, 30.0), 13.0, false),
-            What::Path => (rect(v.x + 98.0, 13.0, (v.w - 98.0 - 400.0).max(180.0), 30.0), 13.0, true),
+            What::Search => (rect(self.area().right() - 202.0 + 34.0, 13.0, 190.0 - 68.0, 30.0), 13.0, false),
+            What::Path => (rect(self.area().x + 98.0, 13.0, (self.area().w - 98.0 - 400.0).max(180.0), 30.0), 13.0, true),
             What::Rename(p) => {
                 let Some(i) = self.items.iter().position(|i| same(&i.path, p)) else { return Ok(()) };
                 let q = self.scroll.seen(self.grid.of(i));
@@ -2123,6 +2515,7 @@ impl Browser {
                         let w = (e.gfx.shared.measure(&d.text.text, TEXT, 400, None).0 + 22.0).clamp(80.0, 240.0);
                         rect(q.cx() - w / 2.0, q.y + 8.0 + ICONS[self.keep.zoom] + 6.0, w, 22.0)
                     }
+                    View::Columns => rect(q.x + 28.0, q.y + 2.0, q.w - 32.0, q.h - 4.0),
                     View::List => {
                         let a = columns(rect(0.0, 0.0, v.w, v.h)).0;
                         rect(v.x + a.x - 7.0, q.y + 2.0, a.w, q.h - 4.0)
@@ -2155,6 +2548,32 @@ impl Browser {
         self.text_at = (text, size);
         Ok(())
     }
+}
+
+/// What has moved from where to where, as undoing it would bring it back.
+fn went(undo: &Option<Job>) -> Vec<(String, String)> {
+    match undo {
+        Some(Job::Put(v)) => v.iter().map(|(a, b)| (b.clone(), a.clone())).collect(),
+        Some(Job::Rename(now, name)) => Path::new(now).parent().map(|d| (d.join(name).to_string_lossy().into_owned(), now.clone())).into_iter().collect(),
+        _ => vec![],
+    }
+}
+
+/// The marks of something as small dots, the first in front. `x` is where they begin, or end if `left`.
+fn dots(p: &Painter, c: &Palette, tags: u8, x: f32, y: f32, left: bool, ring: Option<Color>) -> f32 {
+    let v: Vec<u32> = TAGS.iter().enumerate().filter(|(i, _)| tags & (1 << i) != 0).map(|(_, t)| t.1).collect();
+    if v.is_empty() {
+        return 0.0;
+    }
+    const D: f32 = 9.0;
+    let wide = D + (v.len() - 1) as f32 * 5.0;
+    let x = if left { x - wide } else { x };
+    for (i, col) in v.iter().enumerate().rev() {
+        let r = rect(x + i as f32 * 5.0, y - D / 2.0, D, D);
+        p.fill(r.inset(-1.0, -1.0), D / 2.0 + 1.0, ring.unwrap_or(if c.dark { rgb(0x232326) } else { Color::WHITE }));
+        p.fill(r, D / 2.0, rgb(*col));
+    }
+    wide
 }
 
 /// The colour of what is chosen: deep enough for white text on it.
@@ -2202,7 +2621,7 @@ fn draw_picture(p: &Painter, i: &Item, t: Option<&rancor_compose::Bitmap>, r: Re
                 p.fill(a.inset(-0.5, -0.5).offset(0.0, 1.5), q + 0.5, Color::BLACK.alpha(0.20 * k));
             }
             p.image(b, a, q, k);
-            p.stroke(a.inset(0.25, 0.25), q, 0.75, Color::BLACK.alpha(0.18 * k));
+            p.stroke(a.inset(0.25, 0.25), q, 0.75, rgb(0x808080).alpha(0.38 * k));
         }
         _ => art::sheet(p, r, i.kind, &extension(&i.name), k),
     }

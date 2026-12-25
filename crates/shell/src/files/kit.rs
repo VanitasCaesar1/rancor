@@ -94,9 +94,21 @@ impl Lights {
 }
 
 pub enum Entry<A> {
-    Do { glyph: Option<char>, label: String, keys: &'static str, act: A, ticked: bool },
+    Do {
+        glyph: Option<char>,
+        label: String,
+        keys: &'static str,
+        act: A,
+        ticked: bool,
+    },
     Line,
     Head(String),
+    /// One of a row of coloured dots.
+    Dot {
+        color: Color,
+        on: bool,
+        act: A,
+    },
 }
 pub fn entry<A>(glyph: char, label: &str, keys: &'static str, act: A) -> Entry<A> {
     Entry::Do { glyph: Some(glyph), label: label.into(), keys, act, ticked: false }
@@ -118,6 +130,10 @@ pub struct Menu<A> {
     pub fresh: bool,
 }
 const PAD: f32 = 6.0;
+/// Where the dot with this number begins.
+fn left_of(n: usize) -> f32 {
+    PAD + 4.0 + n as f32 * 26.0
+}
 impl<A: Clone> Menu<A> {
     /// `at`: the upper left corner, or the upper right one. It stays inside the window.
     pub fn open(e: &Env, s: &Stage, at: (f32, f32), right: bool, entries: Vec<Entry<A>>) -> Result<Menu<A>> {
@@ -129,7 +145,16 @@ impl<A: Clone> Menu<A> {
         let ticks = entries.iter().any(|e| matches!(e, Entry::Do { glyph: None, .. }));
         let left = if glyphs || ticks { 32.0 } else { 12.0 };
         let mut rows = vec![];
+        const DOT: f32 = 25.0;
+        let mut dots = 0;
         for e in &entries {
+            if matches!(e, Entry::Dot { .. }) {
+                rows.push((h - if dots > 0 { DOT + 2.0 } else { 0.0 }, DOT));
+                h += if dots > 0 { 0.0 } else { DOT + 2.0 };
+                dots += 1;
+                w = w.max(left_of(dots) + PAD);
+                continue;
+            }
             let (y, high) = (
                 h,
                 match e {
@@ -137,6 +162,7 @@ impl<A: Clone> Menu<A> {
                         w = w.max(left + wide(label, 13.0) + if keys.is_empty() { 0.0 } else { 28.0 + wide(keys, 12.0) } + 26.0);
                         28.0
                     }
+                    Entry::Dot { .. } => 0.0,
                     Entry::Line => 11.0,
                     Entry::Head(_) => 24.0,
                 },
@@ -160,9 +186,19 @@ impl<A: Clone> Menu<A> {
         let layer = e.gfx.layer()?;
         layer.visual.SetOffset(Vector3 { X: px(r).x, Y: px(r).y, Z: 0.0 })?;
         layer.paint(r.w, r.h, k, |p| {
+            let mut n = 0;
             for (e, (y, high)) in entries.iter().zip(&rows) {
                 let row = rect(PAD, *y, w - 2.0 * PAD, *high);
                 match e {
+                    Entry::Dot { color, on, .. } => {
+                        let r = rect(left_of(n), *y, DOT, DOT).center(15.0, 15.0);
+                        n += 1;
+                        p.fill(r, 7.5, *color);
+                        p.stroke(r.inset(0.5, 0.5), 7.0, 1.0, Color::BLACK.alpha(0.16));
+                        if *on {
+                            p.icon(g::CHECK, r, 8.5, Color::WHITE);
+                        }
+                    }
                     Entry::Line => p.fill(rect(row.x + 8.0, row.cy() - 0.5, row.w - 16.0, 1.0), 0.0, c.line),
                     Entry::Head(t) => p.text(t, rect(row.x + 9.0, row.y, row.w - 18.0, row.h), style(11.5, 600, c.dim, Align::Left)),
                     Entry::Do { glyph, label, keys, ticked, .. } => {
@@ -179,11 +215,19 @@ impl<A: Clone> Menu<A> {
         })?;
         glass.content.Children()?.InsertAtTop(&layer.visual)?;
         glass.pop_in(((if right { r.right() } else { r.x }) * k, (if y < at.1 { r.bottom() } else { r.y }) * k), 1.0, e.motion.popover().mul_f32(0.6))?;
-        let rows = rows.into_iter().map(|(y, high)| rect(r.x + PAD, r.y + y, w - 2.0 * PAD, high)).collect();
+        let mut n = 0;
+        let place = |(e, (y, high)): (&Entry<A>, (f32, f32))| match e {
+            Entry::Dot { .. } => {
+                n += 1;
+                rect(r.x + left_of(n - 1), r.y + y, DOT, DOT)
+            }
+            _ => rect(r.x + PAD, r.y + y, w - 2.0 * PAD, high),
+        };
+        let rows = entries.iter().zip(rows).map(place).collect();
         Ok(Menu { glass, _layer: layer, lead, r, rows, entries, at: None, fresh: true })
     }
     fn can(&self, i: usize) -> bool {
-        matches!(self.entries.get(i), Some(Entry::Do { .. }))
+        matches!(self.entries.get(i), Some(Entry::Do { .. } | Entry::Dot { .. }))
     }
     pub fn hit(&self, x: f32, y: f32) -> Option<usize> {
         self.rows.iter().position(|r| r.contains(x, y)).filter(|i| self.can(*i))
@@ -210,7 +254,7 @@ impl<A: Clone> Menu<A> {
     }
     pub fn act(&self, i: usize) -> Option<A> {
         match self.entries.get(i) {
-            Some(Entry::Do { act, .. }) => Some(act.clone()),
+            Some(Entry::Do { act, .. } | Entry::Dot { act, .. }) => Some(act.clone()),
             _ => None,
         }
     }

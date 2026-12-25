@@ -224,6 +224,14 @@ Both are windows of their own in a process of their own (`shell/files`), with th
 than the window is painted in bands, and only those near the view exist (`scroll.rs`). Everything slow, such as listing, sizes and pictures, is
 done by workers, and what has been scrolled past is not painted any more.
 
+A window always has one folder that the keyboard is in, whatever the view. In columns (`files/columns.rs`) that is one of them, and those to
+its left and the one to its right only show their folders. When one of them is clicked, it trades places with the first: nothing is read
+again, and the columns glide only as far as is needed to keep the chosen folder and what is in it in sight.
+
+Tags live in `tags.json`, not in the files, so nothing is written into anybody's documents and it works on every disk. Beside the path is
+the number the disk gave the file. When a file with a tag is not where it was, it is looked for by that number, so a tag survives
+renaming and moving in other programs too, as long as the file stays on the same disk. Copies and files on other disks begin without.
+
 ## Design
 
 - **One accent.** Colour means that something is on, chosen or needs you. All the rest is text in three strengths on glass.
@@ -313,7 +321,7 @@ In `%LOCALAPPDATA%\Rancor` (or the folder in `RANCOR_HOME`):
 | `config.toml` | settings; a wrong value falls back alone, an unreadable file is kept as `config.broken.toml` |
 | `todos.json`, `events.json`, `stash.json`, `screen.json` | your data |
 | `stash` | the pictures that were copied |
-| `files.json`, `dock.json` | places and pins of Files; apps used lately |
+| `files.json`, `tags.json`, `dock.json` | places and pins of Files; which file has which colours; apps used lately |
 | `taskbar.txt` | there only while the taskbar is hidden |
 | `timer.json` | there only during an update: the timer that was running |
 | `update.json` | which version ran last, and which one you have been told about |
@@ -337,4 +345,3 @@ Every file is written next to the old one and then swapped in, so a power cut le
 
 - An assistant to chat with: not before 1.0. It needs keys, a renderer for answers, and a good reason to be in a shell.
 - Updates that install themselves: a shell should not restart in the middle of something.
-- Replacing Win+Tab and virtual desktops: Windows has no public interface for them.

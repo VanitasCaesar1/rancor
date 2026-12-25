@@ -68,11 +68,18 @@ thread_local! {
     static HOLDS: RefCell<HashMap<isize, Hold>> = RefCell::new(HashMap::new());
     static WATCHED: Cell<(isize, bool)> = const { Cell::new((0, false)) };
     static CURSOR: Cell<bool> = const { Cell::new(false) };
+    static WIDE: Cell<bool> = const { Cell::new(false) };
     static HIGH: Cell<u16> = const { Cell::new(0) };
     static COUNT: Cell<u32> = const { Cell::new(0) };
 }
 pub fn hold(h: isize, v: Hold) {
     HOLDS.with_borrow_mut(|m| m.insert(h, v));
+}
+/// The pointer is over a line that can be pulled to the sides.
+pub fn wide_cursor(on: bool) {
+    if WIDE.replace(on) != on {
+        arrow();
+    }
 }
 /// The pointer is over text that can be edited.
 pub fn text_cursor(on: bool) {
@@ -82,7 +89,16 @@ pub fn text_cursor(on: bool) {
 }
 fn arrow() {
     unsafe {
-        if let Ok(c) = LoadCursorW(None, if CURSOR.get() { IDC_IBEAM } else { IDC_ARROW }) {
+        if let Ok(c) = LoadCursorW(
+            None,
+            if CURSOR.get() {
+                IDC_IBEAM
+            } else if WIDE.get() {
+                IDC_SIZEWE
+            } else {
+                IDC_ARROW
+            },
+        ) {
             SetCursor(Some(c));
         }
     }

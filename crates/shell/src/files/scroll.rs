@@ -71,6 +71,11 @@ impl Scroll {
         (BAND * self.scale).round() / self.scale
     }
     pub fn place(&mut self, view: Rect, pad: (f32, f32), total: f32, scale: f32) -> Result<()> {
+        self.slide(view, pad, total, scale, None)
+    }
+    /// The same, but it moves there sideways.
+    pub fn slide(&mut self, view: Rect, pad: (f32, f32), total: f32, scale: f32, on: Option<Spring>) -> Result<()> {
+        let was = (self.view, self.scale);
         if (view.w, scale) != (self.view.w, self.scale) {
             for (l, _) in self.bands.take().into_values() {
                 self.body.Children()?.Remove(&l.visual)?;
@@ -79,7 +84,10 @@ impl Scroll {
         let k = scale / self.scale;
         let y = self.y.target() * k;
         (self.view, self.pad, self.total, self.scale) = (view, pad, total, scale);
-        self.root.SetOffset(windows_numerics::Vector3 { X: (view.x * scale).round(), Y: (view.y * scale).round(), Z: 0.0 })?;
+        // One that is on its way there is left alone.
+        if (was.0.x, was.0.y, was.1) != (view.x, view.y, scale) || was.0.w == 0.0 {
+            glide(&self.root, (view.x * scale).round(), (view.y * scale).round(), on.filter(|_| was.0.w > 0.0))?;
+        }
         self.root.SetSize(Vector2 { X: (view.w * scale).round(), Y: (view.h * scale).round() })?;
         self.bar.visual.SetSize(Vector2 { X: view.right() * scale, Y: view.bottom() * scale })?;
         let y = y.clamp(0.0, self.most());
