@@ -14,6 +14,7 @@ use windows::Win32::Graphics::Dxgi::Common::DXGI_FORMAT_B8G8R8A8_UNORM;
 use windows_numerics::{Matrix3x2, Vector2};
 
 const ICONS: &str = "Segoe Fluent Icons";
+const MONO: PCWSTR = w!("Cascadia Mono");
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Default)]
 pub enum Align {
@@ -31,6 +32,20 @@ pub struct TextStyle {
     pub color: Color,
     /// Break into lines instead of ending with an ellipsis.
     pub wrap: bool,
+}
+
+/// How some of the bytes of a text differ from the rest.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Run {
+    pub at: std::ops::Range<usize>,
+    pub weight: Option<u16>,
+    pub italic: bool,
+    pub gone: bool,
+    /// The typeface of programmers.
+    pub mono: bool,
+    pub color: Option<Color>,
+    /// A round field behind it.
+    pub field: Option<Color>,
 }
 
 type Key = (u32, u16, Align, bool, bool);
@@ -136,6 +151,49 @@ impl Shared {
         }
         out
     }
+    /// Text whose parts differ, broken into lines of `w` or left on one.
+    fn rich(&self, text: &str, size: f32, weight: u16, w: Option<f32>, runs: &[Run]) -> Result<(IDWriteTextLayout, Vec<DWRITE_TEXT_RANGE>)> {
+        let l = self.layout(text, size, weight, w)?;
+        // From bytes to the halves of characters that Windows counts in.
+        let (mut byte, mut half) = (0, 0u32);
+        let mut to = |b: usize| {
+            if b < byte {
+                (byte, half) = (0, 0);
+            }
+            half += text.get(byte..b).map_or(0, |t| t.encode_utf16().count() as u32);
+            byte = b;
+            half
+        };
+        let mut at = vec![];
+        for r in runs {
+            let from = to(r.at.start);
+            let g = DWRITE_TEXT_RANGE { startPosition: from, length: to(r.at.end) - from };
+            at.push(g);
+            unsafe {
+                if let Some(w) = r.weight {
+                    l.SetFontWeight(DWRITE_FONT_WEIGHT(w as i32), g)?;
+                }
+                if r.italic {
+                    l.SetFontStyle(DWRITE_FONT_STYLE_ITALIC, g)?;
+                }
+                if r.gone {
+                    l.SetStrikethrough(true, g)?;
+                }
+                if r.mono {
+                    l.SetFontFamilyName(MONO, g)?;
+                    l.SetFontSize(size * 0.93, g)?;
+                }
+            }
+        }
+        Ok((l, at))
+    }
+    pub fn rich_size(&self, text: &str, size: f32, weight: u16, w: Option<f32>, runs: &[Run]) -> (f32, f32) {
+        let mut m = DWRITE_TEXT_METRICS::default();
+        match self.rich(text, size, weight, w, runs).and_then(|l| unsafe { l.0.GetMetrics(&mut m) }) {
+            Ok(()) => (m.widthIncludingTrailingWhitespace, m.height),
+            Err(_) => (0.0, 0.0),
+        }
+    }
     /// Which character is at `x`.
     pub fn char_at(&self, text: &str, size: f32, weight: u16, x: f32) -> usize {
         unsafe {
@@ -210,6 +268,10 @@ impl<'a> Painter<'a> {
     }
     pub fn area(&self) -> Rect {
         rect(0.0, 0.0, self.size.0, self.size.1)
+    }
+    /// The part of the area that can be seen.
+    pub fn seen(&self) -> Rect {
+        self.seen
     }
     /// Whether any of `a` shows.
     pub fn sees(&self, a: Rect) -> bool {
@@ -396,6 +458,43 @@ impl<'a> Painter<'a> {
             let Ok(l) = sh.dwrite.CreateTextLayout(&utf, &f, a.w, a.h) else { return };
             let _ = l.SetTypography(&sh.tabular, DWRITE_TEXT_RANGE { startPosition: 0, length: utf.len() as u32 });
             self.dc.DrawTextLayout(v2(a.x, a.y), &l, &b, D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT | D2D1_DRAW_TEXT_OPTIONS_CLIP);
+        }
+    }
+    /// Text whose parts differ, from the top left corner of `a`; `wrap` of the style counts.
+    pub fn rich(&self, s: &str, a: Rect, t: TextStyle, runs: &[Run]) {
+        if s.is_empty() || !self.sees(a) {
+            return;
+        }
+        let (Some(b), Ok((l, at))) = (self.brush(t.color), self.gfx.shared.rich(s, t.size, t.weight, t.wrap.then_some(a.w), runs)) else { return };
+        unsafe {
+            if !t.wrap {
+                let _ = l.SetMaxHeight(a.h);
+            }
+            for (r, g) in runs.iter().zip(at) {
+                if let Some(b) = r.color.and_then(|c| self.brush(c)) {
+                    let _ = l.SetDrawingEffect(&b, g);
+                }
+                if let Some(f) = r.field {
+                    let mut m = [DWRITE_HIT_TEST_METRICS::default(); 16];
+                    let mut n = 0;
+                    if l.HitTestTextRange(g.startPosition, g.length, a.x, a.y, Some(&mut m), &mut n).is_ok() {
+                        for m in &m[..n as usize] {
+                            self.fill(rect(m.left - 3.0, m.top + 1.0, m.width + 6.0, m.height - 1.0), 4.0, f);
+                        }
+                    }
+                }
+            }
+            self.dc.DrawTextLayout(v2(a.x, a.y), &l, &b, D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT);
+        }
+    }
+    /// A drawing in SVG, as big as `a`.
+    pub fn svg(&self, bytes: &[u8], a: Rect) -> Result<()> {
+        unsafe {
+            let dc: ID2D1DeviceContext5 = self.dc.cast()?;
+            let s = windows::Win32::UI::Shell::SHCreateMemStream(Some(bytes)).ok_or(Error::empty())?;
+            let d = dc.CreateSvgDocument(&s, D2D_SIZE_F { width: a.w, height: a.h })?;
+            dc.DrawSvgDocument(&d);
+            Ok(())
         }
     }
     pub fn measure(&self, s: &str, size: f32, weight: u16) -> f32 {

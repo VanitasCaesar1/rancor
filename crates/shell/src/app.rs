@@ -1019,6 +1019,10 @@ impl App {
             }
             Msg::Pins(v) => {
                 st.taskbar_pins = v.iter().map(|p| p.0.clone()).collect();
+                // Files stands first until someone arranges the pins, as Finder does.
+                if crate::install::has_files() && !st.taskbar_pins.iter().any(|p| p == crate::files::ID) {
+                    st.taskbar_pins.insert(0, crate::files::ID.into());
+                }
                 st.shortcuts = v;
                 self.mend_pins();
                 self.windows();

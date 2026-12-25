@@ -55,9 +55,18 @@ fn shortcut() -> PathBuf {
     folder("APPDATA", r"Microsoft\Windows\Start Menu\Programs\Rancor.lnk")
 }
 
+fn files_shortcut() -> PathBuf {
+    folder("APPDATA", r"Microsoft\Windows\Start Menu\Programs\Files.lnk")
+}
+/// Files is an app that Windows knows.
+pub fn has_files() -> bool {
+    apps::link_target(&files_shortcut().to_string_lossy()).is_some_and(|t| t.to_lowercase().ends_with("rancor.exe"))
+}
+
 /// Ask the running copy to leave, and wait until its file is free.
 fn stop(file: &Path) -> Done {
     call(Call::Quit);
+    crate::files::leave();
     for _ in 0..60 {
         if !file.exists() || std::fs::OpenOptions::new().write(true).open(file).is_ok() {
             return Ok(());
@@ -78,7 +87,11 @@ pub fn install() -> Done {
         std::fs::copy(&from, &to).map_err(wrong)?;
     }
     let path = to.to_string_lossy();
-    apps::write_link(&shortcut(), &path, "", tr("A shell for Windows 11"))?;
+    apps::write_link(&shortcut(), &path, "", tr("A shell for Windows 11"), None)?;
+    // Another app may have that name already.
+    if has_files() || !files_shortcut().exists() {
+        apps::write_link(&files_shortcut(), &path, "--files", tr("The files of this computer"), Some((1, crate::files::ID)))?;
+    }
     let size = to.metadata().map(|m| m.len() / 1024).unwrap_or(0) as u32;
     for (k, v) in [
         ("DisplayName", APP),
@@ -122,11 +135,15 @@ pub fn uninstall() -> Done {
     }
     let to = home().join("rancor.exe");
     call(Call::Quit);
+    crate::files::leave();
     std::thread::sleep(Duration::from_millis(1500));
     taskbar::restore();
     let _ = claude_undo();
     set_autostart(false)?;
     let _ = std::fs::remove_file(shortcut());
+    if has_files() {
+        let _ = std::fs::remove_file(files_shortcut());
+    }
     if exe() == to {
         crate::update::clean();
     }

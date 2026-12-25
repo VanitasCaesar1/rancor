@@ -40,6 +40,15 @@ pub fn run(args: &[String]) -> Result<()> {
         let scale: f32 = val("scale").and_then(|s| s.parse().ok()).unwrap_or(1.0);
         let mut st = demo(!has("light"), val("wall"), val("accent").and_then(Color::parse));
         let name = args.first().map_or("bar", |s| s.as_str());
+        if name == "files-icon" {
+            // One picture for each size, to be put into `res/files.ico`.
+            for px in [16u32, 20, 24, 32, 40, 48, 64, 128, 256] {
+                let bgra = gfx.offscreen(px, px, 1.0, |p| crate::files::icon(p, rect(0.0, 0.0, px as f32, px as f32)))?;
+                let dir = std::path::PathBuf::from(args.get(1).map_or(".", |s| s.as_str()));
+                os::image::save_png(&dir.join(format!("{px}.png")), &Pixels { w: px, h: px, bgra })?;
+            }
+            return Ok(());
+        }
         if name == "layers" {
             let dir = std::path::PathBuf::from(args.get(1).map_or(".", |s| s.as_str()));
             let names: Vec<_> = args[2.min(args.len())..].iter().filter(|a| *a != "light" && *a != "pl" && !a.contains('=')).collect();

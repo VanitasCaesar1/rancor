@@ -259,7 +259,6 @@ pub fn run(target: &str, args: &str, admin: bool) -> bool {
 pub fn edit(path: &str) -> bool {
     unsafe { ShellExecuteW(None, w!("edit"), &HSTRING::from(path), None, None, SW_SHOWNORMAL).0 as isize > 32 }
 }
-/// Show a file selected in its folder.
 /// Is there anything in the recycle bin? May take a while with many disks.
 pub fn bin_full() -> bool {
     let mut i = SHQUERYRBINFO { cbSize: size_of::<SHQUERYRBINFO>() as u32, ..Default::default() };
@@ -269,6 +268,11 @@ pub fn bin_full() -> bool {
 pub fn empty_bin() {
     let _ = unsafe { SHEmptyRecycleBinW(None, PCWSTR::null(), SHERB_NOCONFIRMATION | SHERB_NOPROGRESSUI | SHERB_NOSOUND) };
 }
+/// The same after Windows has asked, over `win`.
+pub fn ask_empty_bin(win: isize) {
+    let _ = unsafe { SHEmptyRecycleBinW(Some(hwnd(win)), PCWSTR::null(), SHERB_NOSOUND) };
+}
+/// Show a file selected in its folder.
 pub fn reveal(path: &str) {
     run("explorer.exe", &format!("/select,\"{path}\""), false);
 }

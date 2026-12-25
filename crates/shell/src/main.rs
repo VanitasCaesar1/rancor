@@ -3,6 +3,7 @@ mod acts;
 mod app;
 mod clips;
 mod drop;
+mod files;
 mod guard;
 mod icons;
 mod input;
@@ -32,6 +33,8 @@ const HELP: &str = "rancor [option]
   --try         start beside the Windows taskbar: nothing is hidden, no keys are taken
   --quit        end the running copy
   --restore     bring the Windows taskbar back
+  --files [folder]   the files of this computer
+  --preview file     look at a file without opening it
   --install     copy to your programs, with a shortcut
   --uninstall   remove that copy
   --version";
@@ -60,6 +63,8 @@ fn main() {
                 std::process::exit(1);
             }
         }
+        "--files" => end(files::start(false, arg(1))),
+        "--preview" => end(files::start(true, arg(1))),
         "--guard" => guard::detach(arg(1).parse().unwrap_or(0)),
         "--watch" => guard::watch(arg(1).parse().unwrap_or(0)),
         taskbar::PLACE => taskbar::place(&args[1..]),

@@ -1,0 +1,401 @@
+//! Files and their preview: two programs of their own, in the same executable. They share with the
+//! bar how everything looks and moves, and live in a process of their own, so that neither can take
+//! the other down.
+mod art;
+mod browser;
+mod drag;
+mod kit;
+mod look;
+mod scroll;
+mod win;
+
+pub use art::app as icon;
+use browser::Browser;
+use look::Look;
+use rancor_compose::{Bitmap, Gfx};
+use rancor_core::color::{rgb, Color, Palette};
+use rancor_core::config::{Config, Lang, MotionSpeed, MotionStyle, Theme};
+use rancor_core::listing::{Item, Kind};
+use rancor_motion::{Motion, Speed, Style};
+use rancor_platform::{apps, util};
+use std::cell::RefCell;
+use std::collections::{HashMap, VecDeque};
+use std::rc::Rc;
+use std::sync::mpsc::{channel, Receiver, Sender};
+use std::sync::{Arc, Condvar, Mutex};
+use std::time::{Duration, Instant};
+use win::Ev;
+use windows::core::Result;
+use windows::Win32::System::WinRT::*;
+use windows::Win32::UI::WindowsAndMessaging::*;
+
+/// What Windows knows the app by.
+pub const ID: &str = "Rancor.Files";
+
+/// Show a folder, the bin or a file in its folder. `what` may also be one of the names the shell
+/// has for them. False when it is none of these.
+pub fn open(what: &str) -> bool {
+    use rancor_platform::folder::{known, Known};
+    let to = match what {
+        "shell:RecycleBinFolder" => Some("bin".into()),
+        "shell:Downloads" => known(Known::Downloads),
+        "shell:Personal" => known(Known::Documents),
+        "shell:My Pictures" => known(Known::Pictures),
+        "shell:My Video" => known(Known::Videos),
+        _ => std::path::Path::new(what).is_dir().then(|| what.to_string()),
+    };
+    to.is_some_and(|t| open_with(&t))
+}
+/// The same for something in its folder.
+pub fn open_with(path: &str) -> bool {
+    use std::os::windows::process::CommandExt;
+    if win::ask(false, path) {
+        return true;
+    }
+    // A backslash before the closing quote would become part of the path.
+    let slash = if path.ends_with('\\') { "\\" } else { "" };
+    std::env::current_exe().and_then(|e| std::process::Command::new(e).arg("--files").raw_arg(format!("\"{path}{slash}\"")).spawn()).is_ok()
+}
+/// Whoever runs is to end, so that the program can be replaced.
+pub fn leave() {
+    win::leave();
+}
+
+type Said = Box<dyn FnOnce(&mut App) + Send>;
+/// How threads tell what they have found.
+#[derive(Clone)]
+pub struct Link {
+    tx: Sender<Said>,
+    host: isize,
+}
+impl Link {
+    pub fn send(&self, f: impl FnOnce(&mut App) + Send + 'static) {
+        if self.tx.send(Box::new(f)).is_ok() {
+            win::wake(self.host);
+        }
+    }
+}
+
+/// What windows ask of each other and of the program.
+pub enum Wish {
+    /// Look at one of these things of a window.
+    Look(isize, Item),
+    /// The preview is closed, or wants what is next to it.
+    Unlook,
+    Step(isize, rancor_core::listing::Step),
+    Window(String),
+    Close(isize),
+    /// Something that runs a message loop of its own, so it waits until nobody else is busy.
+    Later(Box<dyn FnOnce()>),
+}
+
+pub enum Thumb {
+    Asked,
+    None,
+    Here(Rc<Bitmap>),
+}
+
+type Wants = (Mutex<Vec<(String, String, u32, Kind)>>, Condvar);
+
+/// What all windows share.
+pub struct Env {
+    pub gfx: Rc<Gfx>,
+    pub pal: Palette,
+    pub motion: Motion,
+    /// Blur is wanted and possible.
+    pub clear: bool,
+    pub h24: bool,
+    pub link: Link,
+    pub wishes: Vec<Wish>,
+    thumbs: HashMap<String, Thumb>,
+    wants: Arc<Wants>,
+}
+impl Env {
+    /// The picture of a file, if it has one of its own. What is not there yet is asked for.
+    pub fn thumb(&mut self, i: &Item, px: u32) -> Option<Rc<Bitmap>> {
+        if !(i.kind.pictured() || matches!(i.kind, Kind::App | Kind::Link)) || i.name.to_lowercase().ends_with(".svg") {
+            return None;
+        }
+        let key = format!("{}|{}|{px}", i.path, i.modified);
+        match self.thumbs.get(&key) {
+            Some(Thumb::Here(b)) => return Some(b.clone()),
+            Some(_) => return None,
+            None => {}
+        }
+        self.thumbs.insert(key.clone(), Thumb::Asked);
+        self.wants.0.lock().unwrap().push((key, i.path.clone(), px, i.kind));
+        self.wants.1.notify_one();
+        None
+    }
+    /// Another folder: what has not been looked at yet need not be looked for.
+    pub fn forget(&mut self) {
+        for (k, ..) in self.wants.0.lock().unwrap().drain(..) {
+            self.thumbs.remove(&k);
+        }
+        if self.thumbs.len() > 500 {
+            self.thumbs.clear();
+        }
+    }
+    pub fn later(&mut self, f: impl FnOnce() + 'static) {
+        self.wishes.push(Wish::Later(Box::new(f)));
+    }
+}
+fn start_painters(link: &Link, wants: &Arc<Wants>) {
+    for _ in 0..2 {
+        let (link, wants) = (link.clone(), wants.clone());
+        util::thread("thumbs", move || loop {
+            let (key, path, px, kind) = {
+                let mut w = wants.0.lock().unwrap();
+                loop {
+                    // The last one asked for is the one being looked at.
+                    match w.pop() {
+                        Some(x) => break x,
+                        None => w = wants.1.wait(w).unwrap(),
+                    }
+                }
+            };
+            let p = if matches!(kind, Kind::App | Kind::Link) { apps::icon(&path, px as i32) } else { apps::thumbnail(&path, px as i32) };
+            link.send(move |a| {
+                let t = p.map_or(Thumb::None, |p| Thumb::Here(Bitmap::new(p.w, p.h, p.bgra)));
+                if let Some(old) = a.env.thumbs.get_mut(&key) {
+                    *old = t;
+                    a.browsers.iter_mut().for_each(|b| b.pictured(&path));
+                }
+            });
+        });
+    }
+}
+
+pub struct App {
+    pub env: Env,
+    pub browsers: Vec<Browser>,
+    pub look: Option<Look>,
+    said: Receiver<Said>,
+    painted: Instant,
+}
+
+thread_local! {
+    static APP: RefCell<Option<App>> = const { RefCell::new(None) };
+    static QUEUE: RefCell<VecDeque<(isize, Ev)>> = const { RefCell::new(VecDeque::new()) };
+}
+
+/// Something happened to a window. It is dealt with at once, unless something else is being dealt with.
+pub fn event(h: isize, e: Ev) {
+    QUEUE.with_borrow_mut(|q| q.push_back((h, e)));
+    pump();
+}
+pub fn woken() {
+    pump();
+}
+pub fn gone(h: isize) {
+    drag::refuse(h);
+}
+fn pump() {
+    loop {
+        let later = APP.with(|a| {
+            let Ok(mut a) = a.try_borrow_mut() else { return vec![] };
+            let Some(a) = a.as_mut() else { return vec![] };
+            a.work()
+        });
+        if later.is_empty() {
+            return;
+        }
+        // These read messages on their own, and end up here again while they do.
+        later.into_iter().for_each(|f| f());
+    }
+}
+
+impl App {
+    fn work(&mut self) -> Vec<Box<dyn FnOnce()>> {
+        let mut later = vec![];
+        loop {
+            while let Ok(f) = self.said.try_recv() {
+                f(self);
+            }
+            let Some((h, e)) = QUEUE.with_borrow_mut(|q| q.pop_front()) else { break };
+            if e == Ev::Settings {
+                self.env.pal = Palette::new(true, rgb(0), 0.5);
+                look_up(&mut self.env);
+                self.browsers.iter_mut().for_each(|b| b.restyle(&self.env));
+                if let Some(l) = &mut self.look {
+                    l.restyle(&self.env);
+                }
+                continue;
+            }
+            if let Ev::Ask(preview, path) = e {
+                self.asked(preview, &path);
+                self.wishes(&mut later);
+                continue;
+            }
+            let r = if let Some(b) = self.browsers.iter_mut().find(|b| b.h() == h) {
+                b.event(&mut self.env, e)
+            } else if let Some(l) = self.look.as_mut().filter(|l| l.h() == h) {
+                l.event(&mut self.env, e)
+            } else {
+                Ok(())
+            };
+            if let Err(e) = r {
+                eprintln!("{e}");
+            }
+            self.wishes(&mut later);
+        }
+        self.wishes(&mut later);
+        if self.env.gfx.recover() {
+            self.browsers.iter_mut().for_each(|b| b.restyle(&self.env));
+        }
+        // A wheel turned fast says so more often than any screen can show.
+        if self.painted.elapsed() < Duration::from_millis(10) && win::busy() {
+            win::soon(self.env.link.host);
+            return later;
+        }
+        self.painted = Instant::now();
+        for b in &mut self.browsers {
+            let _ = b.paint(&mut self.env);
+        }
+        if let Some(l) = &mut self.look {
+            let _ = l.paint(&mut self.env);
+        }
+        later
+    }
+    fn wishes(&mut self, later: &mut Vec<Box<dyn FnOnce()>>) {
+        while !self.env.wishes.is_empty() {
+            for w in std::mem::take(&mut self.env.wishes) {
+                match w {
+                    Wish::Later(f) => later.push(f),
+                    Wish::Look(owner, i) => {
+                        if let Some(l) = &mut self.look {
+                            let _ = l.show(&mut self.env, i);
+                        } else {
+                            self.look = Look::new(&mut self.env, i, Some(owner)).ok();
+                        }
+                    }
+                    Wish::Unlook => {
+                        if let Some(l) = self.look.take() {
+                            let (h, owner) = (l.h(), l.owner);
+                            drop(l);
+                            win::destroy(h);
+                            match owner {
+                                Some(o) if self.browsers.iter().any(|b| b.h() == o) => crate::win::focus(o),
+                                _ => {}
+                            }
+                        }
+                    }
+                    Wish::Step(owner, s) => {
+                        if let Some(b) = self.browsers.iter_mut().find(|b| b.h() == owner) {
+                            if let Some(i) = b.step(&self.env, s) {
+                                self.env.wishes.push(Wish::Look(owner, i));
+                            }
+                        }
+                    }
+                    Wish::Window(p) => self.window(&p),
+                    Wish::Close(h) => {
+                        self.browsers.retain(|b| b.h() != h);
+                        if self.look.as_ref().is_some_and(|l| l.owner == Some(h)) {
+                            self.env.wishes.push(Wish::Unlook);
+                        }
+                        win::destroy(h);
+                    }
+                }
+            }
+        }
+        if self.browsers.is_empty() && self.look.is_none() {
+            unsafe { PostQuitMessage(0) };
+        }
+    }
+    fn asked(&mut self, preview: bool, path: &str) {
+        if preview {
+            let Some(i) = rancor_platform::folder::one(path) else { return };
+            match &mut self.look {
+                Some(l) => {
+                    l.owner = None;
+                    let _ = l.show(&mut self.env, i);
+                    l.front();
+                }
+                None => self.look = Look::new(&mut self.env, i, None).ok(),
+            }
+        } else if let Some(b) = self.browsers.iter().find(|b| b.shows(path)) {
+            b.front();
+        } else {
+            self.window(path);
+        }
+    }
+    fn window(&mut self, path: &str) {
+        match Browser::new(&mut self.env, path) {
+            Ok(b) => self.browsers.push(b),
+            Err(e) => eprintln!("{e}"),
+        }
+    }
+    pub fn browser(&mut self, h: isize) -> Option<(&mut Browser, &mut Env)> {
+        self.browsers.iter_mut().find(|b| b.h() == h).map(|b| (b, &mut self.env))
+    }
+}
+
+/// How everything looks: as the settings of the bar say.
+fn look_up(e: &mut Env) {
+    let sys = util::system_look();
+    let cfg = Config::load(&util::data_dir().join("config.toml"));
+    rancor_core::i18n::set_polish(match cfg.general.language {
+        Lang::Auto => sys.polish,
+        Lang::En => false,
+        Lang::Pl => true,
+    });
+    let dark = match cfg.look.theme {
+        Theme::Dark => true,
+        Theme::Light => false,
+        Theme::Auto => sys.dark,
+    };
+    let blue = if dark { rgb(0x3b9cff) } else { rgb(0x0a6fe0) };
+    e.pal = Palette::new(dark, Color::parse(&cfg.look.accent).unwrap_or(blue), cfg.look.tint);
+    e.motion = Motion {
+        style: if cfg.look.style == MotionStyle::Calm { Style::Calm } else { Style::Springy },
+        speed: match cfg.look.speed {
+            MotionSpeed::Relaxed => Speed::Relaxed,
+            MotionSpeed::Normal => Speed::Normal,
+            MotionSpeed::Snappy => Speed::Snappy,
+        },
+        reduced: !sys.animations,
+    };
+    e.clear = sys.transparency && cfg.look.glass != rancor_core::config::Glass::Solid;
+    e.h24 = sys.h24;
+    e.gfx.shared.set_family(&cfg.look.font);
+}
+
+/// `--files [folder or file]` or `--preview file`.
+pub fn start(preview: bool, path: &str) -> Result<()> {
+    let full = |p: &str| if matches!(p, "" | "bin" | "recents") { p.to_string() } else { std::path::absolute(p).map_or(p.into(), |p| p.to_string_lossy().into_owned()) };
+    let path = &full(path);
+    if win::ask(preview, path) {
+        return Ok(());
+    }
+    unsafe { windows::Win32::UI::Shell::SetCurrentProcessExplicitAppUserModelID(&windows::core::HSTRING::from(ID))? };
+    unsafe { RoInitialize(RO_INIT_SINGLETHREADED)? };
+    let options = DispatcherQueueOptions { dwSize: size_of::<DispatcherQueueOptions>() as u32, threadType: DQTYPE_THREAD_CURRENT, apartmentType: DQTAT_COM_STA };
+    let _queue = unsafe { CreateDispatcherQueueController(options)? };
+    unsafe { windows::Win32::System::Ole::OleInitialize(None)? };
+    win::register()?;
+    let (tx, said) = channel();
+    let link = Link { tx, host: win::host()? };
+    let wants: Arc<Wants> = Arc::new((Mutex::new(vec![]), Condvar::new()));
+    start_painters(&link, &wants);
+    let mut env = Env { gfx: Gfx::new()?, pal: Palette::new(true, rgb(0x3b9cff), 0.5), motion: Motion::default(), clear: true, h24: true, link, wishes: vec![], thumbs: HashMap::new(), wants };
+    look_up(&mut env);
+    let mut app = App { env, browsers: vec![], look: None, said, painted: Instant::now() };
+    if preview {
+        let i = rancor_platform::folder::one(path).ok_or(windows::Win32::Foundation::E_INVALIDARG)?;
+        app.look = Some(Look::new(&mut app.env, i, None)?);
+    } else {
+        app.browsers.push(Browser::new(&mut app.env, path)?);
+    }
+    APP.set(Some(app));
+    pump();
+    let mut m = MSG::default();
+    unsafe {
+        while GetMessageW(&mut m, None, 0, 0).0 > 0 {
+            let _ = TranslateMessage(&m);
+            DispatchMessageW(&m);
+        }
+    }
+    // The windows go before the threads that draw for them.
+    APP.set(None);
+    Ok(())
+}

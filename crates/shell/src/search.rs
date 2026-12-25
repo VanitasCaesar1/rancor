@@ -315,6 +315,7 @@ mod tests {
         }
         let mut all: Vec<String> = PAGES.iter().map(|p| p.0.to_string()).collect();
         walk(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src"), &mut all);
+        walk(&std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../core/src"), &mut all);
         all.retain(|t| !t.contains("\").skip"));
         assert!(all.len() > 300);
         let missing: Vec<_> = all.iter().filter(|t| !rancor_core::i18n::known(t)).collect();

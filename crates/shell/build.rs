@@ -3,6 +3,7 @@ fn main() {
     println!("cargo:rerun-if-changed=res");
     let mut r = winresource::WindowsResource::new();
     r.set_icon("res/rancor.ico")
+        .set_icon_with_id("res/files.ico", "2")
         .set_manifest_file("res/rancor.manifest")
         .set("ProductName", "Rancor")
         .set("FileDescription", "Rancor")

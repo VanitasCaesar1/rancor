@@ -2,6 +2,7 @@
 pub mod agents;
 pub mod calc;
 pub mod codes;
+pub mod colouring;
 pub mod config;
 pub mod date;
 pub mod edit;
@@ -9,7 +10,9 @@ pub mod feeds;
 pub mod i18n;
 pub mod ics;
 pub mod layout;
+pub mod listing;
 pub mod lyrics;
+pub mod markdown;
 pub mod quickadd;
 pub mod release;
 pub mod removal;

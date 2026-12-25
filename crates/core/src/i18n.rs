@@ -73,6 +73,16 @@ pub fn month(m: u8) -> &'static str {
         MONTHS[i]
     }
 }
+/// `Dec`, `gru`.
+pub fn month_short(m: u8) -> &'static str {
+    const PL: [&str; 12] = ["sty", "lut", "mar", "kwi", "maj", "cze", "lip", "sie", "wrz", "paź", "lis", "gru"];
+    let i = (m.max(1) as usize - 1) % 12;
+    if polish() {
+        PL[i]
+    } else {
+        &MONTHS[i][..3]
+    }
+}
 /// Polish names of days are written small, but not at the beginning of a line.
 pub fn capital(s: &str) -> String {
     let mut c = s.chars();

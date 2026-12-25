@@ -113,7 +113,54 @@ pub fn load(path: &str, max: u32) -> Result<Pixels> {
             }
         }
         let (_, fr) = best.ok_or(Error::from(E_FAIL))?;
-        copy_out(&f, &fr.cast()?, max)
+        Ok(turned(copy_out(&f, &fr.cast()?, max)?, orientation(&fr)))
+    }
+}
+/// How the camera was held, as photos say it: 1 to 8.
+fn orientation(fr: &IWICBitmapFrameDecode) -> u16 {
+    unsafe {
+        let Ok(q) = fr.GetMetadataQueryReader() else { return 1 };
+        for name in [w!("/app1/ifd/{ushort=274}"), w!("/ifd/{ushort=274}")] {
+            let mut v = windows::Win32::System::Com::StructuredStorage::PROPVARIANT::default();
+            if q.GetMetadataByName(name, &mut v).is_ok() {
+                return u16::try_from(&v).unwrap_or(1);
+            }
+        }
+        1
+    }
+}
+fn turned(p: Pixels, how: u16) -> Pixels {
+    if !(2..=8).contains(&how) {
+        return p;
+    }
+    let (w, h) = (p.w as usize, p.h as usize);
+    let (nw, nh) = if how >= 5 { (h, w) } else { (w, h) };
+    let from = p.bgra.as_chunks::<4>().0;
+    let mut out = Vec::with_capacity(p.bgra.len());
+    for y in 0..nh {
+        for x in 0..nw {
+            let (a, b) = match how {
+                2 => (w - 1 - x, y),
+                3 => (w - 1 - x, h - 1 - y),
+                4 => (x, h - 1 - y),
+                5 => (y, x),
+                6 => (y, h - 1 - x),
+                7 => (w - 1 - y, h - 1 - x),
+                _ => (w - 1 - y, x),
+            };
+            out.extend_from_slice(&from[b * w + a]);
+        }
+    }
+    Pixels { w: nw as u32, h: nh as u32, bgra: out }
+}
+/// How big a picture is, without taking it apart.
+pub fn size(path: &str) -> Result<(u32, u32)> {
+    unsafe {
+        let d = wic()?.CreateDecoderFromFilename(&HSTRING::from(path), None, GENERIC_READ, WICDecodeMetadataCacheOnDemand)?;
+        let fr = d.GetFrame(0)?;
+        let (mut w, mut h) = (0, 0);
+        fr.GetSize(&mut w, &mut h)?;
+        Ok(if orientation(&fr) >= 5 { (h, w) } else { (w, h) })
     }
 }
 pub fn decode(bytes: &[u8], max: u32) -> Result<Pixels> {

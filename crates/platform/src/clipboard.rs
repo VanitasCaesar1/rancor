@@ -211,6 +211,31 @@ pub fn write(owner: isize, c: &Clip) -> bool {
         }
     }
 }
+/// Files on the clipboard, and whether they are to be moved from where they are.
+pub fn files(owner: isize) -> Option<(Vec<String>, bool)> {
+    unsafe {
+        let _open = Open::new(owner)?;
+        let v = dropped(HDROP(GetClipboardData(CF_HDROP.0 as u32).ok()?.0));
+        let how = bytes(RegisterClipboardFormatW(CFSTR_PREFERREDDROPEFFECT)).and_then(|b| b.first().copied());
+        Some((v, how == Some(DROPEFFECT_MOVE.0 as u8))).filter(|f| !f.0.is_empty())
+    }
+}
+/// The same, to be pasted by any program; `cut` things leave their place when that happens.
+pub fn put_files(owner: isize, f: &[String], cut: bool) -> bool {
+    let ok = write(owner, &Clip::Files(f.to_vec()));
+    unsafe {
+        let Some(_open) = Open::new(owner).filter(|_| ok) else { return false };
+        let how = if cut { DROPEFFECT_MOVE.0 } else { DROPEFFECT_COPY.0 | DROPEFFECT_LINK.0 };
+        put(RegisterClipboardFormatW(CFSTR_PREFERREDDROPEFFECT), &how.to_le_bytes())
+    }
+}
+pub fn clear(owner: isize) {
+    unsafe {
+        if let Some(_open) = Open::new(owner) {
+            let _ = EmptyClipboard();
+        }
+    }
+}
 
 #[cfg(test)]
 mod tests {

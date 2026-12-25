@@ -8,8 +8,10 @@ use windows::Win32::Foundation::*;
 use windows::Win32::Graphics::Gdi::DeleteObject;
 use windows::Win32::Storage::EnhancedStorage::*;
 use windows::Win32::Storage::Packaging::Appx::{GetStagedPackageOrigin, PackageOrigin, PackageOrigin_Inbox};
+use windows::Win32::System::Com::StructuredStorage::PROPVARIANT;
 use windows::Win32::System::Com::*;
 use windows::Win32::System::Registry::{HKEY, HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE};
+use windows::Win32::UI::Shell::PropertiesSystem::IPropertyStore;
 use windows::Win32::UI::Shell::*;
 use windows::Win32::UI::WindowsAndMessaging::{DestroyIcon, HICON};
 
@@ -244,6 +246,22 @@ fn drawn(it: &IShellItem, px: i32) -> Option<Pixels> {
         p
     }
 }
+/// What is in a file, as a small picture; nothing for files whose kind Windows cannot look into.
+pub fn thumbnail(path: &str, px: i32) -> Option<Pixels> {
+    unsafe {
+        let f: IShellItemImageFactory = item(path).ok()?.cast().ok()?;
+        let b = f.GetImage(SIZE { cx: px, cy: px }, SIIGBF_THUMBNAILONLY | SIIGBF_BIGGERSIZEOK).ok()?;
+        let p = image::from_hbitmap(b);
+        let _ = DeleteObject(b.into());
+        let mut p = p?;
+        // Some of what makes them knows nothing of transparency.
+        if p.bgra.as_chunks::<4>().0.iter().all(|q| q[3] == 0) {
+            p.bgra.as_chunks_mut::<4>().0.iter_mut().for_each(|q| q[3] = 255);
+        }
+        let most = p.w.max(p.h);
+        Some(if most > px as u32 * 3 / 2 { p.shrink(p.w * px as u32 / most, p.h * px as u32 / most) } else { p })
+    }
+}
 /// A small preview of a file: the picture itself, a page, a video frame, or else its icon.
 pub fn preview(path: &str, px: i32) -> Option<Pixels> {
     unsafe {
@@ -375,20 +393,28 @@ pub fn recent(max: usize) -> Vec<(String, String)> {
     }
     out
 }
-fn link_target(lnk: &str) -> Option<String> {
+/// Where a shortcut leads.
+pub fn link_target(lnk: &str) -> Option<String> {
     unsafe {
         let i: IShellItem2 = SHCreateItemFromParsingName(&HSTRING::from(lnk), None).ok()?;
         Some(prop(&i, &PKEY_Link_TargetParsingPath)).filter(|t| !t.is_empty())
     }
 }
 
-/// Put a shortcut to a program in a folder.
-pub fn write_link(at: &Path, exe: &str, args: &str, about: &str) -> Result<()> {
+/// Put a shortcut to a program in a folder. With `app` it is an app of its own: which of the icons
+/// in the program it has, and the id its windows carry.
+pub fn write_link(at: &Path, exe: &str, args: &str, about: &str, app: Option<(i32, &str)>) -> Result<()> {
     unsafe {
         let l: IShellLinkW = CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER)?;
         l.SetPath(&HSTRING::from(exe))?;
         l.SetArguments(&HSTRING::from(args))?;
         l.SetDescription(&HSTRING::from(about))?;
+        if let Some((icon, id)) = app {
+            l.SetIconLocation(&HSTRING::from(exe), icon)?;
+            let s: IPropertyStore = l.cast()?;
+            s.SetValue(&PKEY_AppUserModel_ID, &PROPVARIANT::from(id))?;
+            s.Commit()?;
+        }
         l.cast::<IPersistFile>()?.Save(&HSTRING::from(at.as_os_str()), true)
     }
 }

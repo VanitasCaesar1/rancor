@@ -1,5 +1,6 @@
 //! Small things that move on top of painted content. The compositor runs all of them; once
 //! started they cost the program nothing. Sizes are physical pixels.
+use crate::effect::Effect;
 use crate::gfx::{Gfx, Layer};
 use crate::glass::{ease, fade, go, put, span, ui_color};
 use crate::painter::TextStyle;
@@ -10,6 +11,7 @@ use std::cell::Cell;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 use windows::core::*;
+use windows::Graphics::Effects::IGraphicsEffectSource;
 use windows::UI::Composition::*;
 use windows_numerics::{Vector2, Vector3};
 
@@ -336,6 +338,57 @@ pub fn soft_edges(gfx: &Gfx, strip: &Layer, scroller: &Visual, y: f32, view: f32
     b.SetSource(strip.brush())?;
     b.SetMask(&g)?;
     strip.visual.SetBrush(&b)
+}
+
+/// A bar of frosted glass over scrolled content: what passes underneath shows through, blurred.
+pub struct Frost {
+    pub visual: ContainerVisual,
+    blur: SpriteVisual,
+    tint: SpriteVisual,
+}
+impl Frost {
+    /// `clear`: whether there is blur at all; otherwise the tint alone has to do.
+    pub fn new(gfx: &Gfx, sigma: f32, tint: Color, clear: bool) -> Result<Frost> {
+        let c = &gfx.compositor;
+        let f = Frost { visual: c.CreateContainerVisual()?, blur: c.CreateSpriteVisual()?, tint: c.CreateSpriteVisual()? };
+        if clear {
+            let src = CompositionEffectSourceParameter::Create(h!("below"))?;
+            let brush = c.CreateEffectFactory(&Effect::blur(src.cast::<IGraphicsEffectSource>()?, sigma))?.CreateBrush()?;
+            brush.SetSourceParameter(h!("below"), &c.CreateBackdropBrush()?)?;
+            f.blur.SetBrush(&brush)?;
+        }
+        f.tint.SetBrush(&c.CreateColorBrushWithColor(ui_color(if clear { tint } else { tint.alpha(1.0) }))?)?;
+        f.visual.Children()?.InsertAtTop(&f.blur)?;
+        f.visual.Children()?.InsertAtTop(&f.tint)?;
+        Ok(f)
+    }
+    pub fn place(&self, r: Rect) -> Result<()> {
+        self.visual.SetOffset(v3(r.x, r.y))?;
+        self.visual.SetClip(&self.visual.Compositor()?.CreateInsetClip()?)?;
+        [&self.blur, &self.tint].iter().try_for_each(|v| v.SetSize(v2(r.w, r.h)))?;
+        self.visual.SetSize(v2(r.w, r.h))
+    }
+}
+
+/// What is behind the window, blurred by the system, under a colour of our own.
+pub fn behind(gfx: &Gfx, tint: Color, clear: bool) -> Result<ContainerVisual> {
+    let c = &gfx.compositor;
+    let v = c.CreateContainerVisual()?;
+    v.SetRelativeSizeAdjustment(v2(1.0, 1.0))?;
+    let full = || -> Result<SpriteVisual> {
+        let s = c.CreateSpriteVisual()?;
+        s.SetRelativeSizeAdjustment(v2(1.0, 1.0))?;
+        v.Children()?.InsertAtTop(&s)?;
+        Ok(s)
+    };
+    if clear {
+        let src = CompositionEffectSourceParameter::Create(h!("behind"))?;
+        let brush = c.CreateEffectFactory(&Effect::saturation(src.cast::<IGraphicsEffectSource>()?, 1.5))?.CreateBrush()?;
+        brush.SetSourceParameter(h!("behind"), &c.CreateHostBackdropBrush()?)?;
+        full()?.SetBrush(&brush)?;
+    }
+    full()?.SetBrush(&c.CreateColorBrushWithColor(ui_color(if clear { tint } else { tint.alpha(1.0) }))?)?;
+    Ok(v)
 }
 
 /// The blinking line in a text field.
