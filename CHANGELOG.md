@@ -16,10 +16,19 @@ The first version of Rancor.
   Ctrl+Shift+Enter runs as administrator, Ctrl+Enter shows the file in its folder, Shift+Enter opens another window and
   Ctrl+Shift+C copies the path. Pointing at a result chooses it, and an app that is open comes forward instead of starting again.
   Files that programs keep for themselves, such as `node_modules`, are left out, and searching the web is always within reach.
+- Home is made of cards: the song, timer and focus, the latest of what was copied, to-dos and notifications, and the day. A card
+  opens its list in place, Esc goes back, and the panel always fits the screen.
 - A new kind of glass: a dark line outside, light gathered along the edge, and highlights that follow the light.
 - The tint slider goes from nearly clear to nearly solid, and text stays readable all the way.
 - Capsule tiles, light sliders and wide switches. The corners of panels follow what is in them.
 - A name, an icon and a settings folder of its own. It does not look for updates.
+
+### Lighter and faster
+
+- When nothing moves, the screen rests. A long title used to go round for ever and the bars of the song never stood still, so
+  Windows drew every frame of the screen for them. A title now passes by once, and again when pointed at.
+- Far fewer wake-ups while idle, and about a fifth less memory.
+- The icons of Start are there before it is opened, and panels open a little quicker.
 
 ### Better, from Smooth after 0.4.0
 
