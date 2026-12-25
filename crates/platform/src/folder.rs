@@ -605,7 +605,8 @@ mod tests {
         let d = std::env::temp_dir().join(format!("rancor-folder-{}-{:?}", std::process::id(), std::thread::current().id()).replace(['(', ')'], ""));
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();
-        d
+        // By its full name: the temporary folder may be given by a short one, and Windows answers with the full.
+        std::fs::canonicalize(&d).unwrap().to_string_lossy().trim_start_matches(r"\\?\").into()
     }
     fn names(d: &Path) -> Vec<String> {
         let mut v: Vec<_> = list(&d.to_string_lossy()).unwrap().into_iter().map(|i| i.name).collect();
