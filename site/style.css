@@ -112,7 +112,7 @@ section p { color: var(--soft); text-shadow: 0 1px 12px rgb(12 14 36 / .45); }
 .hero { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 40px 72px; min-height: 100vh; padding-block: 88px 110px; align-items: start; }
 .hero .words { padding-top: clamp(20px, 11vh, 130px); }
 .hero p { font-size: 1.16rem; max-width: 46ch; color: #ece7f6; }
-.hero .small { font-size: .94rem; }
+.hero .small { font-size: .94rem; font-weight: 600; color: #fff; }
 .hero .panel { width: min(388px, 100%); }
 .wide { text-align: center; }
 .wide > p { margin: 1.3em auto 2.6em; }
