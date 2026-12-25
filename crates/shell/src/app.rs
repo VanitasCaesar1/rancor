@@ -2,7 +2,7 @@
 //! what the change touched. Between events it sleeps.
 use crate::icons::FACE;
 use crate::jobs::{self, Link, Loader, Msg};
-use crate::overlay::{in_the_middle, Overlay, Panel, Scene, Shown, Side, Slot};
+use crate::overlay::{in_the_middle, Ground, Overlay, Panel, Scene, Shown, Side, Slot};
 use crate::state::*;
 use crate::surface::{Place, Poke, LEAP};
 use crate::update::Answer;
@@ -48,6 +48,8 @@ pub enum Tick {
     /// Is anything covering a screen?
     Look,
     Cover,
+    /// Tell Windows what the bar needs of the screen now.
+    Reserve,
     Tip,
     /// The pointer left a preview.
     Unhover,
@@ -657,6 +659,7 @@ impl App {
                 self.look_around();
                 self.after(Tick::Look, 2000);
             }
+            Tick::Reserve => self.reserve(),
             Tick::Cover => taskbar::cover(),
             Tick::Tip => self.show_tip(),
             Tick::Unhover => {
@@ -1343,9 +1346,21 @@ impl App {
     fn build(&mut self) -> Result<()> {
         self.modest = rancor_platform::system::modest();
         self.look();
-        self.screens.clear();
+        let mut left: Vec<(util::Monitor, Ground)> = self.screens.drain(..).map(|s| (s.m.clone(), s.vacate())).collect();
+        let (mut wrong, again) = (None, !left.is_empty());
         for m in self.monitors() {
-            self.screens.push(Overlay::new(&self.gfx, &self.st, &m)?);
+            let seat = left.iter().position(|(of, _)| *of == m).map(|i| left.swap_remove(i).1);
+            match Overlay::new(&self.gfx, &self.st, &m, seat) {
+                Ok(o) => self.screens.push(o),
+                Err(e) => {
+                    wrong = Some(e);
+                    break;
+                }
+            }
+        }
+        left.into_iter().for_each(|(_, s)| s.give_up());
+        if let Some(e) = wrong {
+            return Err(e);
         }
         for s in &self.screens {
             crate::drop::accept(s.input);
@@ -1353,7 +1368,12 @@ impl App {
         self.st.monitor = self.screens.first().map_or(0, |s| s.m.id);
         self.sharpen();
         self.restyle();
-        self.reserve();
+        if again {
+            // Every maximised window moves for that, and nobody gets a word in meanwhile. What has changed is to be seen first.
+            self.after(Tick::Reserve, 450);
+        } else {
+            self.reserve();
+        }
         Ok(())
     }
     /// Pictures of apps as large as they get, and no larger.

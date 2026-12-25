@@ -1,12 +1,13 @@
 //! The first run: three short questions and nothing else.
 use crate::state::*;
 use crate::ui::*;
-use rancor_core::config::{Edge, Theme};
+use rancor_core::color::{rgb, Color};
+use rancor_core::config::{Edge, Style, Theme};
 use rancor_core::i18n::tr;
 use rancor_core::{rect, Rect};
 use std::rc::Rc;
 
-pub const SIZE: (f32, f32) = (520.0, 400.0);
+pub const SIZE: (f32, f32) = (520.0, 512.0);
 
 pub fn draw(ui: &mut Ui, step: u8) {
     let (st, c) = (ui.st, ui.c);
@@ -23,7 +24,7 @@ pub fn draw(ui: &mut Ui, step: u8) {
             a.cut_top(62.0);
             ui.text(&format!("{} {}", tr("This is"), rancor_core::APP), a.cut_top(36.0), 26.0, 600, c.text);
             a.cut_top(6.0);
-            let h = ui.para(tr("A floating bar instead of the taskbar, and one pill in the middle that turns into whatever you need: music, search, notes, a timer."), a, 14.0, c.dim);
+            let h = ui.para(tr("It takes the place of the taskbar, with search on the Windows key, and one pill that turns into whatever you need: music, notes, a timer."), a, 14.0, c.dim);
             a.cut_top(h + 20.0);
             for (gl, t) in [
                 (g::KEYBOARD, tr("The Windows key opens Start and search")),
@@ -39,6 +40,12 @@ pub fn draw(ui: &mut Ui, step: u8) {
         }
         1 => {
             head(ui, &mut a, tr("How should it look?"), tr("You can change all of this later in settings."));
+            let mac = st.mac();
+            let cells = a.cut_top(150.0).columns(2, 14.0);
+            for (r, style, name, sub) in [(cells[0], Style::Pill, tr("Pill"), tr("One row of islands around the pill")), (cells[1], Style::Mac, "Mac", tr("A menu bar and a dock"))] {
+                screen(ui, r, style, name, sub, mac == (style == Style::Mac));
+            }
+            a.cut_top(12.0);
             ui.text(tr("Theme"), a.cut_top(26.0), 12.5, 600, c.dim);
             let t = st.cfg.look.theme;
             let set = |t: Theme| Act::Set(Rc::new(move |c| c.look.theme = t));
@@ -48,9 +55,16 @@ pub fn draw(ui: &mut Ui, step: u8) {
             );
             a.cut_top(14.0);
             ui.text(tr("Place on the screen"), a.cut_top(26.0), 12.5, 600, c.dim);
-            let e = st.cfg.bar.edge;
-            let set = |e: Edge| Act::Set(Rc::new(move |c| c.bar.edge = e));
-            ui.segments(a.cut_top(42.0), &[(tr("Bottom").into(), e == Edge::Bottom, set(Edge::Bottom)), (tr("Top").into(), e == Edge::Top, set(Edge::Top))]);
+            let cell = a.cut_top(42.0);
+            if mac {
+                let e = st.cfg.bar.side;
+                let set = |e: Edge| Act::Set(Rc::new(move |c| c.bar.side = e));
+                ui.segments(cell, &[(tr("Left"), Edge::Left), (tr("Bottom"), Edge::Bottom), (tr("Right"), Edge::Right)].map(|(t, x)| (t.into(), e == x, set(x))));
+            } else {
+                let e = st.cfg.bar.edge;
+                let set = |e: Edge| Act::Set(Rc::new(move |c| c.bar.edge = e));
+                ui.segments(cell, &[(tr("Bottom"), Edge::Bottom), (tr("Top"), Edge::Top)].map(|(t, x)| (t.into(), e == x, set(x))));
+            }
             ui.button(foot.cut_right(110.0).inset(6.0, 0.0), None, tr("Back"), Kind::Quiet, Act::Open(What::Welcome(0)));
             ui.button(next, None, tr("Continue"), Kind::Primary, Act::Open(What::Welcome(2)));
         }
@@ -78,6 +92,48 @@ pub fn draw(ui: &mut Ui, step: u8) {
             ui.button(next, None, tr("Start"), Kind::Primary, Act::Close);
         }
     }
+}
+/// A small screen that shows a style, to be chosen by a click.
+fn screen(ui: &mut Ui, r: Rect, style: Style, name: &str, sub: &str, on: bool) {
+    let c = ui.c;
+    ui.card(r);
+    let mut a = r.inset(8.0, 8.0);
+    let s = a.cut_top(88.0);
+    ui.p.fill_gradient(s, 10.0, &[(0.0, rgb(0x3a3f86)), (0.6, rgb(0xb0608f)), (1.0, rgb(0xf0a07a))], false);
+    let (glass, ink) = if c.dark { (rgb(0x14151c).alpha(0.82), Color::WHITE.alpha(0.85)) } else { (rgb(0xf4f5fa).alpha(0.86), rgb(0x20222b).alpha(0.8)) };
+    let dots = [0x4aa8ff, 0xffc83d, 0xff6b6b, 0x4cd07d, 0xb07bff];
+    if style == Style::Mac {
+        let bar = rect(s.x, s.y, s.w, 9.0);
+        ui.p.clip(bar);
+        ui.p.fill(rect(s.x, s.y, s.w, 30.0), 10.0, glass);
+        ui.p.unclip();
+        for (x, w) in [(8.0, 12.0), (24.0, 9.0), (37.0, 9.0), (s.w - 34.0, 8.0), (s.w - 22.0, 14.0)] {
+            ui.p.fill(rect(s.x + x, s.y + 3.5, w, 2.0), 1.0, ink);
+        }
+        let dock = rect(s.cx() - 41.0, s.bottom() - 21.0, 82.0, 17.0);
+        ui.p.fill(dock, 6.0, glass);
+        for (i, d) in dots.into_iter().enumerate() {
+            ui.p.fill(rect(dock.x + 4.0 + i as f32 * 15.2, dock.y + 2.5, 12.0, 12.0), 3.5, rgb(d));
+        }
+    } else {
+        let y = if ui.st.cfg.bar.edge == Edge::Top { s.y + 5.0 } else { s.bottom() - 17.0 };
+        for (x, w) in [(6.0, 34.0), (s.w / 2.0 - 25.0, 50.0), (s.w - 46.0, 40.0)] {
+            ui.p.fill(rect(s.x + x, y, w, 12.0), 6.0, glass);
+        }
+        for (i, d) in dots.into_iter().take(3).enumerate() {
+            ui.p.fill(rect(s.x + 11.0 + i as f32 * 9.0, y + 3.0, 6.0, 6.0), 2.0, rgb(d));
+        }
+        for (x, w) in [(s.w / 2.0 - 16.0, 32.0), (s.w - 38.0, 24.0)] {
+            ui.p.fill(rect(s.x + x, y + 5.0, w, 2.0), 1.0, ink);
+        }
+    }
+    a.cut_top(5.0);
+    ui.text(name, a.cut_top(20.0).inset(4.0, 0.0), 13.5, 600, c.text);
+    ui.text(sub, a.cut_top(18.0).inset(4.0, 0.0), 12.0, 400, c.dim);
+    if on {
+        ui.p.stroke(r, 18.0, 2.0, c.accent);
+    }
+    ui.spot(r, name, 18.0, Act::Set(Rc::new(move |c| c.bar.style = style)));
 }
 fn head(ui: &mut Ui, a: &mut Rect, title: &str, sub: &str) {
     ui.text(title, a.cut_top(36.0), 24.0, 600, ui.c.text);

@@ -15,6 +15,8 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       TAG: ${{ github.ref_name }}
+      # Copies built here look for the next version here.
+      RANCOR_REPO: ${{ github.repository }}
     steps:
       - uses: actions/checkout@v4
       - name: The tag, the program and the changelog agree
@@ -28,5 +30,7 @@ jobs:
       - run: cargo build --release --locked -p rancor-shell
       - name: It says what it should
         run: test "$(target/release/rancor.exe --version | tr -d '\r')" = "Rancor ${TAG#v}"
-      # Running copies look for a file of this name, and compare it with the sum GitHub keeps.
-      - run: gh release create "$TAG" target/release/rancor.exe --verify-tag --title "Rancor ${TAG#v}" --notes-file notes.md
+      # Under this name the program installs itself when it is opened.
+      - run: cp target/release/rancor.exe rancor-setup.exe
+      # Running copies look for `rancor.exe`, and compare it with the sum GitHub keeps.
+      - run: gh release create "$TAG" rancor-setup.exe target/release/rancor.exe docs/THIRD-PARTY.txt --verify-tag --title "Rancor ${TAG#v}" --notes-file notes.md

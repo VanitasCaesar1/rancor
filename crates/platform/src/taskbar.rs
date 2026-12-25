@@ -146,12 +146,22 @@ impl Strip {
             Edge::Left => (ABE_LEFT, l, t, l + size, b),
             Edge::Right => (ABE_RIGHT, r - size, t, r, b),
         };
-        let _ = asker().send([crate::util::id(self.hwnd) as i64, edge as i64, l as i64, t as i64, r as i64, b as i64]);
+        self.ask([edge as i64, l as i64, t as i64, r as i64, b as i64]);
+    }
+    fn ask(&self, [edge, l, t, r, b]: [i64; 5]) {
+        let _ = asker().send([crate::util::id(self.hwnd) as i64, edge, l, t, r, b]);
+    }
+    /// Give the strip back without waiting for it.
+    pub fn leave(self) {
+        self.ask([GONE, 0, 0, 0, 0]);
+        std::mem::forget(self);
     }
 }
 
 /// How a second copy of the program is told to place a strip, see `place`.
 pub const PLACE: &str = "--strip";
+/// In place of an edge: the strip is not needed any more.
+const GONE: i64 = -1;
 
 /// Windows gives the rectangle of a strip to the process that owns `Shell_TrayWnd`, in shared memory. But where our tray
 /// host is in front that is ourselves, and to its own process it gives a mere address, which means nothing to Explorer when
@@ -182,6 +192,10 @@ pub fn place(args: &[String]) {
     let n: Vec<i64> = args.iter().filter_map(|a| a.parse().ok()).collect();
     let [h, edge, left, top, right, bottom] = n[..] else { return };
     let mut d = data(crate::util::hwnd(h as isize));
+    if edge == GONE {
+        unsafe { SHAppBarMessage(ABM_REMOVE, &mut d) };
+        return;
+    }
     d.uEdge = edge as u32;
     d.rc = RECT { left: left as i32, top: top as i32, right: right as i32, bottom: bottom as i32 };
     // No ABM_QUERYPOS: the bar's place is fixed, only the reservation matters.

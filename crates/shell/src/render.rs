@@ -72,13 +72,19 @@ pub fn run(args: &[String]) -> Result<()> {
             eprintln!("unknown view: {name}");
             std::process::exit(2);
         };
+        // What glass shows of the picture on a whole screen.
+        let soft = val("wall").filter(|_| name.starts_with("desk")).and_then(|f| os::image::load(f, 4096).ok()).map(|mut p| {
+            p.blur(p.w as usize / 60);
+            p
+        });
         let out = args.get(1).cloned().unwrap_or("out.png".into());
         // The first pass finds out which pictures are needed.
         for _ in 0..2 {
-            let (w, h, px) = paint(&gfx, &st, &list, scale)?;
+            let (w, h, px) = paint(&gfx, &st, &list, scale, name.starts_with("desk").then_some(soft.as_ref()))?;
             let wanted: Vec<String> = st.wanted.borrow_mut().drain().collect();
             for k in wanted {
-                let i = crate::icons::load(&k).map(|p| Bitmap::new(p.w, p.h, p.bgra));
+                let made = || if name.starts_with("desk") { made_up(&gfx, &st, &k) } else { None };
+                let i = made().or_else(|| crate::icons::load(&k)).map(|p| Bitmap::new(p.w, p.h, p.bgra));
                 st.icons.borrow_mut().insert(k, i);
             }
             os::image::save_png(std::path::Path::new(&out), &Pixels { w, h, bgra: px })?;
@@ -99,6 +105,15 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
             (st.code, st.bin_full) = (None, true);
             shelves(st);
             return Some(vec![]);
+        }
+        // A whole screen, for the pictures of the readme.
+        "desk" | "desk-find" => {
+            pick(st, "mac");
+            st.cfg.bar.order.retain(|i| *i != Island::World);
+            st.cfg.centre.widgets.retain(|w| *w != rancor_core::config::Piece::World);
+            st.cfg.bar.stacks.pop();
+            st.small.clear();
+            return pick(st, if name == "desk" { "centre" } else { "search" });
         }
         "mac-left" | "mac-right" => {
             pick(st, "mac");
@@ -503,10 +518,35 @@ pub fn view(p: &mut Painter, st: &State, ctx: Ctx, w: &What, r: Rect) -> Out {
     });
     out
 }
-fn paint(gfx: &Rc<Gfx>, st: &State, list: &[What], scale: f32) -> Result<(u32, u32, Vec<u8>)> {
+/// An icon for an app that is not on this computer.
+fn made_up(gfx: &Rc<Gfx>, st: &State, key: &str) -> Option<Pixels> {
+    if let Some((look, id)) = key.strip_prefix(crate::icons::TILE).and_then(|k| k.split_once(':')) {
+        let p = made_up(gfx, st, id)?;
+        return Some(os::tile::tile(&p, 112, os::tile::Look { clear: look.starts_with('c'), dark: look.ends_with('d') }));
+    }
+    let id = key;
+    let (glyph, top, low) = match st.apps.iter().find(|a| a.id == id)?.name.as_str() {
+        "Notepad" => ('\u{E70F}', 0x5cc8ff, 0x1d7be0),
+        "Calculator" => ('\u{E8EF}', 0x5b5f6b, 0x2c2f38),
+        "Paint" => ('\u{E790}', 0xff9f6b, 0xe0457b),
+        "Terminal" => ('\u{E756}', 0x3b3f4c, 0x15171d),
+        "Notes" => ('\u{E70B}', 0xffd95a, 0xf5a524),
+        _ => return None,
+    };
+    let all = rect(0.0, 0.0, 256.0, 256.0);
+    let bgra = gfx.offscreen(256, 256, 1.0, |p| {
+        p.fill_gradient(all, 58.0, &[(0.0, rgb(top)), (1.0, rgb(low))], false);
+        p.icon(glyph, all, 132.0, Color::WHITE);
+    });
+    Some(Pixels { w: 256, h: 256, bgra: bgra.ok()? })
+}
+
+/// With `soft` the views lie on a whole screen and have that picture under their glass, else the view is all there is.
+fn paint(gfx: &Rc<Gfx>, st: &State, list: &[What], scale: f32, soft: Option<Option<&Pixels>>) -> Result<(u32, u32, Vec<u8>)> {
     let sh = &gfx.shared;
     let mut ctx = Ctx { apps: 10, monitor: 1, w: 1920.0, h: 1080.0 };
     let (w, h) = match list.first() {
+        _ if soft.is_some() => (1536.0, 960.0),
         None if st.mac() => (1536.0, 864.0),
         None => (1920.0, 130.0),
         Some(x) => {
@@ -520,21 +560,43 @@ fn paint(gfx: &Rc<Gfx>, st: &State, list: &[What], scale: f32) -> Result<(u32, u
             Some(b) => p.image(b, p.area(), 0.0, 1.0),
             None => p.fill_gradient(p.area(), 0.0, &[(0.0, rgb(0x3a4a7a)), (1.0, rgb(0xb0688c))], true),
         }
-        match list.first() {
+        match list.first().filter(|_| soft.is_none()) {
             None => {
                 if st.mac() {
                     (ctx.w, ctx.h) = (w, h);
                 }
                 let all = layout::islands(st, sh, &mut ctx, None);
+                let under = |p: &Painter, r: Rect, q: f32| {
+                    if let Some(s) = soft.flatten() {
+                        let k = s.w as f32 / w;
+                        let c = s.cut(rect(r.x * k, r.y * k, r.w * k, r.h * k));
+                        p.image(&Bitmap::new(c.w, c.h, c.bgra), r, q, 1.0);
+                    }
+                };
                 for (i, r) in all {
                     let r = if st.cfg.bar.edge == Edge::Bottom { r.offset(0.0, h - ctx.h) } else { r };
                     let what = What::Island(i);
                     match crate::surface::Surface::coat(st, &what) {
-                        Coat::Full => glass(p, st, r, views::radius(&what, r.h)),
-                        Coat::Flat => plain(p, st, r, 0.0),
+                        Coat::Full => {
+                            under(p, r, views::radius(&what, r.h));
+                            glass(p, st, r, views::radius(&what, r.h));
+                        }
+                        Coat::Flat => {
+                            under(p, r, 0.0);
+                            plain(p, st, r, 0.0);
+                        }
                         Coat::Bare => {}
                     }
                     view(p, st, ctx, &what, r);
+                }
+                // Above the dock.
+                ctx.h = h - 90.0;
+                for x in list {
+                    let (vw, vh) = views::size(st, sh, ctx, x);
+                    let r = if *x == What::Centre { rect(w - vw - 10.0, 38.0, vw, vh) } else { rect((w - vw) / 2.0, 150.0, vw, vh) };
+                    under(p, r, views::radius(x, r.h));
+                    glass(p, st, r, views::radius(x, r.h));
+                    view(p, st, ctx, x, r);
                 }
             }
             Some(x) => {

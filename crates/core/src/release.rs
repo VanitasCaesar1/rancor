@@ -3,11 +3,16 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::fmt;
 
-/// Where releases come from, as `owner/name` on GitHub. `None`: nowhere yet, so nobody looks.
-/// Never the repository this was forked from, or its program would take the place of this one.
-pub const REPO: Option<&str> = None;
+/// Where releases come from, as `owner/name` on GitHub. The release workflow says so while it builds, so a copy looks where
+/// it came from, and a fork never takes the place of another. One built by hand has none and never looks.
+pub const REPO: Option<&str> = option_env!("RANCOR_REPO");
 /// The file of a release that is the program.
 const FILE: &str = "rancor.exe";
+
+/// The same program under a name like `rancor-setup.exe` or `rancor-setup (1).exe` installs itself when it is opened.
+pub fn sets_up(file: &str) -> bool {
+    file.to_lowercase().strip_prefix("rancor-setup").is_some_and(|rest| rest.ends_with(".exe"))
+}
 /// Nothing this program has a reason to be bigger than.
 pub const LARGEST: u64 = 64 << 20;
 
@@ -153,6 +158,16 @@ impl Memory {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn knows_a_setup_by_its_name() {
+        for yes in ["rancor-setup.exe", "Rancor-Setup.exe", "rancor-setup (1).exe"] {
+            assert!(sets_up(yes), "{yes}");
+        }
+        for no in ["rancor.exe", "rancor (1).exe", "rancor.new.exe", "rancor.old.exe", "rancor-setup", "my-rancor-setup.exe"] {
+            assert!(!sets_up(no), "{no}");
+        }
+    }
 
     fn answer(change: impl Fn(&mut Value)) -> Option<Release> {
         let mut v = serde_json::json!({

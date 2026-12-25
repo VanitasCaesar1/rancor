@@ -327,7 +327,8 @@ process means nothing. An app counts as gone when its entry is, and only then do
 
 ## Updating
 
-`shell/update.rs` does it, `core/release.rs` reads what GitHub says. Rancor looks 40 seconds after it starts and every six hours, and tells about each
+`shell/update.rs` does it, `core/release.rs` reads what GitHub says. Which repository to ask is put in while building, from `RANCOR_REPO`; the release
+workflow sets it, and a copy built by hand has none and never asks. Rancor looks 40 seconds after it starts and every six hours, and tells about each
 version once. It never installs anything by itself.
 
 A release counts if it is neither a draft nor a preview, its number is higher, and it has a file `rancor.exe` in this repository with a
@@ -342,6 +343,9 @@ A running program cannot be overwritten, but it can be renamed. So:
 3. `rancor.old.exe --handover` waits for the running copy to end, starts the new one and watches it for 20 seconds. If it ends badly or has no
    windows by then, the names are changed back, the old version starts, and says what happened.
 4. The new copy deletes `rancor.old.exe` once that is over.
+
+The other file of a release, `rancor-setup.exe`, is the same program: by its name it knows that it should install itself. Files that a browser fetched
+carry a mark, and a copy inherits it, so Windows would ask about Rancor at every start; installing takes the mark off the copy.
 
 So two things have to stay as they are, because older versions rely on them: the name of the file in a release, and the answer to `--version`.
 

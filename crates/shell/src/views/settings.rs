@@ -799,6 +799,9 @@ fn rows(l: &mut List, p: Page) {
             l.toggle(tr("Remember what I copy"), tr("Passwords from password managers are always skipped"), cfg.feeds.clipboard, |c| c.feeds.clipboard ^= true);
             l.section(tr("What goes online"));
             l.note(tr("Nothing, until you switch it on: weather (Open-Meteo), lyrics (LRCLIB gets the title and artist of the song), calendars at the addresses you add, public contributions from GitHub. Web searches open in your browser."));
+            if rancor_core::release::REPO.is_some() {
+                l.note(tr("One thing is on from the start: Rancor asks GitHub whether there is a new version. Turn it off under About."));
+            }
             l.button(tr("Your data"), "", tr("Open folder"), Act::Url(rancor_platform::util::data_dir().to_string_lossy().into_owned()));
         }
         Page::About => {

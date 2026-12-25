@@ -76,6 +76,29 @@ fn stop(file: &Path) -> Done {
     Err(wrong(tr("Rancor is still running")))
 }
 
+pub fn is_setup() -> bool {
+    exe().file_name().is_some_and(|n| rancor_core::release::sets_up(&n.to_string_lossy()))
+}
+/// Somebody opened the setup: say what it is going to do, and do it.
+pub fn set_up() -> Done {
+    let there = home().join("rancor.exe").exists();
+    let text = if there {
+        tr("Rancor is installed already. Replace it with this version? Your settings stay.").to_string()
+    } else {
+        [
+            tr("Rancor takes the place of the Windows taskbar, the Start menu and Alt+Tab."),
+            tr("It is installed for you only, and the taskbar comes back when you quit it. You can remove it under Installed apps."),
+            tr("Install it now?"),
+        ]
+        .join("\n\n")
+    };
+    let title = HSTRING::from(format!("{APP} {}", env!("CARGO_PKG_VERSION")));
+    if unsafe { MessageBoxW(None, &HSTRING::from(text), &title, MB_YESNO | MB_ICONQUESTION | MB_SETFOREGROUND) } != IDYES {
+        return Ok(());
+    }
+    install()
+}
+
 /// Copy this program to the user's programs, with a shortcut and an entry in Installed apps.
 pub fn install() -> Done {
     // Shortcuts are written by a COM object.
@@ -85,6 +108,9 @@ pub fn install() -> Done {
         stop(&to)?;
         std::fs::create_dir_all(home()).map_err(wrong)?;
         std::fs::copy(&from, &to).map_err(wrong)?;
+        // The mark of a download comes along with the copy, and Windows would ask about it at every start.
+        // Whoever installs has answered that already.
+        let _ = std::fs::remove_file(home().join("rancor.exe:Zone.Identifier"));
     }
     let path = to.to_string_lossy();
     apps::write_link(&shortcut(), &path, "", tr("A shell for Windows 11"), None)?;

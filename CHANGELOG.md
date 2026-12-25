@@ -53,7 +53,10 @@ The first version of Rancor.
 - A new kind of glass: a dark line outside, light gathered along the edge, and highlights that follow the light.
 - The tint slider goes from nearly clear to nearly solid, and text stays readable all the way.
 - Capsule tiles, light sliders and wide switches. The corners of panels follow what is in them.
-- A name, an icon and a settings folder of its own. It does not look for updates.
+- A name, an icon and a settings folder of its own.
+- The first start asks which of the two styles you would like.
+- `rancor-setup.exe` installs itself when it is opened. Copies from the release page look there for newer ones, and *Settings → About* has a switch
+  for it.
 
 ### Lighter and faster
 
@@ -61,6 +64,7 @@ The first version of Rancor.
   Windows drew every frame of the screen for them. A title now passes by once, and again when pointed at.
 - Far fewer wake-ups while idle, and about a fifth less memory after start.
 - Menus are there as soon as the button is down. Keep it down, go on to a line and let go to choose it.
+- Changing the style or the edge of the bar shows at once, and maximised windows no longer jump there and back.
 - What is scrolled follows a finger on the touchpad at once, and gives a little at its ends.
 - The icons of Start are there before it is opened, and panels open a little quicker.
 

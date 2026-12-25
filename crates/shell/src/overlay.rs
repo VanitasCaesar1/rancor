@@ -139,6 +139,20 @@ struct Mini {
 /// How long Windows takes to fly a window into the dock.
 const FLIGHT: Duration = Duration::from_millis(260);
 
+/// The two windows of a screen, and what they keep free along its edges.
+pub struct Ground {
+    show: isize,
+    input: isize,
+    strips: [Option<Strip>; 2],
+}
+impl Ground {
+    pub fn give_up(mut self) {
+        self.strips = [None, None];
+        win::destroy(self.input);
+        win::destroy(self.show);
+    }
+}
+
 pub struct Overlay {
     pub m: Monitor,
     pub scale: f32,
@@ -193,12 +207,38 @@ pub struct Overlay {
 }
 
 impl Overlay {
-    pub fn new(gfx: &Rc<Gfx>, st: &State, m: &Monitor) -> Result<Overlay> {
-        let (show, input) = win::pair(m.x, m.y, m.w, m.h)?;
-        Self::inside(gfx, st, m, show, input).inspect_err(|_| {
-            win::destroy(input);
-            win::destroy(show);
-        })
+    /// `seat`: what the one before has left on this screen.
+    pub fn new(gfx: &Rc<Gfx>, st: &State, m: &Monitor, seat: Option<Ground>) -> Result<Overlay> {
+        let s = match seat {
+            Some(s) => s,
+            None => {
+                let (show, input) = win::pair(m.x, m.y, m.w, m.h)?;
+                Ground { show, input, strips: [None, None] }
+            }
+        };
+        match Self::inside(gfx, st, m, s.show, s.input) {
+            Ok(mut o) => {
+                o.strips = s.strips;
+                Ok(o)
+            }
+            Err(e) => {
+                s.give_up();
+                Err(e)
+            }
+        }
+    }
+    /// Make room for another one that looks different. The windows and what they keep free at the edges stay: taking that back
+    /// would move every maximised window on the screen, there and back again, and take the better part of a second.
+    pub fn vacate(mut self) -> Ground {
+        self.clear_out();
+        let _ = self._target.Close();
+        win::region(self.input, &[]);
+        Ground { show: std::mem::take(&mut self.show), input: std::mem::take(&mut self.input), strips: std::mem::take(&mut self.strips) }
+    }
+    fn clear_out(&mut self) {
+        self.thumbs.clear();
+        crate::uia::forget(self.input);
+        crate::drop::refuse(self.input);
     }
     fn inside(gfx: &Rc<Gfx>, st: &State, m: &Monitor, show: isize, input: isize) -> Result<Overlay> {
         let scale = m.scale * st.cfg.general.size.factor();
@@ -304,7 +344,9 @@ impl Overlay {
         for (i, h) in [self.show, self.input].into_iter().enumerate() {
             let height = (all[i].1 * self.scale).round() as i32;
             if height == 0 {
-                self.strips[i] = None;
+                if let Some(s) = self.strips[i].take() {
+                    s.leave();
+                }
             } else {
                 self.strips[i].get_or_insert_with(|| Strip::new(h, win::STRIP)).set(&self.m, all[i].0, height);
             }
@@ -1106,10 +1148,12 @@ fn name_place(st: &State, ctx: Ctx, d: &layout::Dock, island: Rect, from: Rect, 
 
 impl Drop for Overlay {
     fn drop(&mut self) {
-        self.thumbs.clear();
+        if self.show == 0 {
+            // Somebody else has the windows.
+            return;
+        }
+        self.clear_out();
         self.strips = [None, None];
-        crate::uia::forget(self.input);
-        crate::drop::refuse(self.input);
         win::destroy(self.input);
         win::destroy(self.show);
     }

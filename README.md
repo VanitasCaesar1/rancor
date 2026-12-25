@@ -1,36 +1,65 @@
 # Rancor
 
-A glass shell for Windows 11: a floating bar of islands, and one pill that grows into whatever you need. It takes the place
-of the taskbar, the Start menu, Alt+Tab and the quick settings. One native program written in Rust, drawn by the compositor
-Windows itself uses.
+A glass shell for Windows 11. It takes the place of the taskbar, the Start menu, Alt+Tab, the quick settings and the notification centre,
+and brings its own files, preview and screenshots. One small native program written in Rust, drawn by the compositor Windows itself uses.
 
-**Rancor is a modified version of [Smooth](https://github.com/fursonek/smooth) by fursonek and contributors**, forked on
-25 December 2026 from commit `b814982`. What has changed since is in [CHANGELOG.md](CHANGELOG.md) and in the history of this
-repository. It is not endorsed by the authors of Smooth.
+![A menu bar, a dock and the Notification Centre](docs/images/desk.jpg)
 
-## What is different
+<sup>The pictures of the desktop are drawn by Rancor itself with made-up data (`rancor --render desk`).</sup>
 
-- Glass with depth: a dark line outside, light gathered in the edge, highlights where the light comes in and goes out.
-- Two styles: *Pill*, one row of islands around the pill, and *Mac*, a menu bar with a dock. The menus of the
-  program in front stand in the bar. Classic programs have theirs read as they are; for browsers, editors and others that draw
-  their own, Rancor knows the menus and presses the keys for them.
-- Mission Control, a Notification Centre with widgets, corners of the screen that do something, and screenshots of an area, a window or
-  the text on the screen.
-- Files, with columns, tabs and coloured tags, and Preview, which also draws on pictures.
-- One slider from clear to tinted. However clear the glass, text on it keeps a contrast of at least 4.5 : 1; a test makes sure.
-- Round controls: capsule tiles, light sliders, wide switches, panels whose corners follow what is in them.
-- Its own name, icon, settings folder and shortcuts, so it can be installed next to Smooth. Only one of them should replace
-  the taskbar at a time.
-- It never looks for updates, because it has no releases yet.
+## Install
 
-## Using it
+1. Get `rancor-setup.exe` from the [latest release](../../releases/latest) and open it.
+2. Windows may say that it does not know the publisher, because the file is not signed. Choose *More info*, then *Run anyway*. If you would rather
+   check first, compare the SHA-256 shown next to the file on the release page with `Get-FileHash rancor-setup.exe`.
+3. Choose between the two styles and you are done.
+
+It installs for you only and needs no administrator. To remove it, use *Installed apps* in Windows; the taskbar comes back. Just curious? Download
+`rancor.exe` instead and start it with `--try`: it then stands next to the taskbar and takes no keys.
+
+Needs Windows 11 on x64.
+
+## What it does
+
+- **Two styles.** *Mac* has a menu bar along the top, with the menus of the app in front, and a dock with magnification, folders that fan out, live
+  minimised windows and drag and drop. *Pill* is one row of floating islands around a pill that grows into whatever you need.
+- **Search** on Win: apps, files, windows, settings, sums and the web, and next to each result everything that can be done with it.
+- **All windows at once** on Win+Tab, live, with your desktops at the top.
+- **Notification Centre** on Win+N: one pile per program, and widgets for music, calendar, weather, batteries, world clock, screen time, to-dos and more.
+- **Screenshots** on Win+Shift+S: an area, a window, the screen, or the text on it.
+- **Files** with icons, list, columns, tabs, coloured tags and a quick look on Space. **Preview** for pictures, film, sound, PDF, Markdown and code,
+  with a pen, arrows, text, crop and blur.
+- **What you copied** on Win+V, a home panel, a timer with focus, lyrics, headphone batteries, and a settings app for Rancor and Windows alike.
+- **Glass to your taste**, from liquid to frosted to one plain colour, and from clear to tinted. However clear, text on it keeps a contrast of at least
+  4.5 : 1; a test makes sure.
+
+| | |
+|---|---|
+| ![Search in the light look](docs/images/find.jpg) | ![Drawing on a picture in Preview](docs/images/draw.png) |
+| ![Files](docs/images/files.png) | When nothing moves, nothing is drawn. *Automatic* picks the glass by what the computer can do, so an older laptop gets the frosted kind. |
+
+## What goes online
+
+Copies from the release page ask GitHub a few times a day whether there is a new version; nothing installs by itself, and there is a switch for it. A copy
+you built yourself never asks. Everything else is off until you turn it on: weather, lyrics, calendars and GitHub contributions. There is no
+account and nothing is measured or reported. Settings and lists stay in `%LOCALAPPDATA%\Rancor`.
+
+## Known limits
+
+- It works with parts of Windows that Microsoft does not document, so a large update of Windows can break something. `rancor --restore` always brings the
+  taskbar back, and if Rancor ends by itself, that happens on its own.
+- Browsers, editors and many others draw their own menus, which nobody else can read. For those Rancor knows the usual menus and presses the keys.
+- A few things stay with Windows: the lock screen, the sign-in and the prompts of the administrator.
+- Only one program should replace the taskbar at a time.
+
+## Options
 
 ```
+rancor.exe              start, or open the settings of the running copy
 rancor.exe --try        beside the Windows taskbar, no keys taken
-rancor.exe              the real thing
-rancor.exe --install    copies it to your programs, with a shortcut
-rancor.exe --quit       ends it, the taskbar comes back
-rancor.exe --restore    brings the taskbar back if all else fails
+rancor.exe --install    copy it to your programs, with a shortcut
+rancor.exe --quit       end it, the taskbar comes back
+rancor.exe --restore    bring the taskbar back if all else fails
 rancor.exe --files      a window of Files; a folder can follow
 rancor.exe --preview    a file in Preview
 rancor.exe --draw       draw on a picture
@@ -39,14 +68,16 @@ rancor.exe --draw       draw on a picture
 In the dock: Win+T for the keyboard, Ctrl+click shows an app in its folder, Alt+click hides the app in front, Ctrl+Alt+click all
 others, Shift+click opens another window, and the wheel shows its windows.
 
-Settings live in `%LOCALAPPDATA%\Rancor`. Needs Windows 11 on x64.
-
 ## Building
 
 Rust and the Visual Studio C++ build tools. `cargo build --release -p rancor-shell`, then look in `target\release`.
 [docs/DESIGN.md](docs/DESIGN.md) explains how it works, [CONTRIBUTING.md](CONTRIBUTING.md) how to change it.
 
-## Licence
+## Where it comes from
 
-[GNU GPL, version 3](LICENSE), like Smooth. `motion`, `shapes` and `compose` are under MIT or Apache 2.0. Weather data by
-[Open-Meteo](https://open-meteo.com), CC BY 4.0. Not affiliated with Microsoft or Apple.
+**Rancor is a modified version of [Smooth](https://github.com/fursonek/smooth) by fursonek and contributors**, forked on
+25 December 2026 from commit `b814982`. What has changed since is in [CHANGELOG.md](CHANGELOG.md) and in the history of this
+repository. It is not endorsed by the authors of Smooth. It has its own name, icon, settings folder and shortcuts, so both can be installed.
+
+[GNU GPL, version 3](LICENSE), like Smooth. `motion`, `shapes` and `compose` are under MIT or Apache 2.0. What else is inside, and under which licence,
+is in [docs/THIRD-PARTY.txt](docs/THIRD-PARTY.txt). Weather data by [Open-Meteo](https://open-meteo.com), CC BY 4.0. Not affiliated with Microsoft or Apple.

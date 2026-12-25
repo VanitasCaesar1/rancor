@@ -59,6 +59,7 @@ fn main() {
     let _ = unsafe { SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2) };
     rancor_core::i18n::set_polish(util::system_look().polish);
     match first {
+        "" if install::is_setup() => end(install::set_up()),
         "" | "--try" => run(first == "--try"),
         "--render" => {
             if let Err(e) = render::run(&args[1..]) {
