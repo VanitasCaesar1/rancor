@@ -121,6 +121,8 @@ pub fn key(st: &State, w: &What) -> String {
         What::Clips => format!("clips{:?}", st.sort),
         What::Start => format!("start{}", st.draft(Field::Search).is_empty()),
         What::Update => format!("update{:?}", std::mem::discriminant(&st.update.stage)),
+        // The list of pages stays, only what is next to it changes.
+        What::Settings(_) => "settings".into(),
         w => format!("{w:?}"),
     }
 }
@@ -146,9 +148,21 @@ pub fn size(st: &State, sh: &Shared, ctx: Ctx, w: &What) -> (f32, f32) {
     }
 }
 
+/// From where the scrolled part comes when `b` takes the place of `a`: from below for what is further down the list.
+pub fn way(a: &What, b: &What) -> f32 {
+    let at = |w: &What| match w {
+        What::Settings(p) => Page::ALL.iter().position(|x| x == p),
+        _ => None,
+    };
+    if at(b) < at(a) {
+        -16.0
+    } else {
+        16.0
+    }
+}
 /// Whether one simply takes the place of the other, as colours under a moving pointer do.
 pub fn flows(a: &What, b: &What) -> bool {
-    matches!((a, b), (What::Tip(a), What::Tip(b)) if swatch(a).is_some() && swatch(b).is_some())
+    matches!((a, b), (What::Settings(_), What::Settings(_))) || matches!((a, b), (What::Tip(a), What::Tip(b)) if swatch(a).is_some() && swatch(b).is_some())
 }
 /// A tip that names a colour shows it too.
 fn swatch(t: &str) -> Option<rancor_core::color::Color> {

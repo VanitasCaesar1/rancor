@@ -12,7 +12,7 @@ use rancor_platform::power::Mode;
 use rancor_platform::system::{Display, Do, Input, Rest};
 
 fn windows(l: &mut List, title: &str, sub: &str, page: &str) {
-    l.button(title, sub, tr("Open"), Act::Url(format!("ms-settings:{page}")));
+    l.link(title, sub, Act::Url(format!("ms-settings:{page}")));
 }
 
 pub(super) fn rows(l: &mut List, p: Page) {
@@ -122,7 +122,7 @@ fn displays(l: &mut List) {
         l.item(g::SCREEN, true, tr("Does it look right?"), tr("If nobody answers, it goes back by itself after 15 seconds"), tr("Keep it"), Act::System(Do::Keep(id.clone())));
         l.button(tr("Go back to what it was"), "", tr("Go back"), Act::System(Do::Back(id.clone())));
     }
-    for (i, d) in st.sys.displays.iter().enumerate() {
+    for d in &st.sys.displays {
         l.section(&name(d));
         // Which of the brightness controls belongs to it, only Windows' name for the screen tells.
         if let Some(s) = st.screens.iter().find(|s| rancor_platform::util::monitors().iter().any(|m| m.id == s.monitor && m.name == d.id)) {
@@ -131,9 +131,12 @@ fn displays(l: &mut List) {
         let near = d.scales.iter().filter(|s| **s <= d.best.max(d.scale) + 50).count().min(5);
         let v: Vec<_> = d.scales[..near].iter().map(|s| (format!("{s}%"), *s == d.scale, Act::System(Do::Scale(d.id.clone(), *s)))).collect();
         l.choose(tr("Size of everything"), &tr("Windows recommends {}").replace("{}", &format!("{}%", d.best)), &v);
-        l.button(tr("Resolution"), &size_name(d.size), tr("Change"), Act::Open(What::Menu(Menu::Sizes(i))));
+        let to = |s: (u32, u32), hz: u32| Act::System(Do::Mode(d.id.clone(), s.0, s.1, hz));
+        let v: Vec<_> = d.sizes.iter().take(14).map(|s| (size_name(*s), *s == d.size, to(*s, d.hz))).collect();
+        l.menu(tr("Resolution"), "", &v);
         if d.rates.len() > 1 {
-            l.button(tr("Refresh rate"), &format!("{} Hz", d.hz), tr("Change"), Act::Open(What::Menu(Menu::Rates(i))));
+            let v: Vec<_> = d.rates.iter().map(|r| (format!("{r} Hz"), *r == d.hz, to(d.size, *r))).collect();
+            l.menu(tr("Refresh rate"), "", &v);
         } else {
             l.value(tr("Refresh rate"), &format!("{} Hz", d.hz));
         }
@@ -242,6 +245,7 @@ fn storage(l: &mut List) {
             let (name, col) = parts(p);
             l.legend(col, name, &bytes(n), p.folder());
         }
+        l.air(8.0);
         if st.weighing {
             l.note(tr("Still adding up…"));
         }

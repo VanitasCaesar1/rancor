@@ -79,9 +79,9 @@ pub enum Menu {
     /// The recycle bin, and the question before it is emptied.
     Bin,
     EmptyBin,
-    /// How large and how often the screen with this number can be drawn.
-    Sizes(usize),
-    Rates(usize),
+
+    /// What `State::choices` holds.
+    Choices,
 }
 impl Menu {
     /// Does it hang from the menu bar?
@@ -278,6 +278,10 @@ pub enum Act {
     Field(Field),
     Submit(Field),
     Slide(Slide),
+    /// Offer these in a menu: the name, whether it is the one, what it does.
+    Choose(Rc<Vec<(String, bool, Act)>>),
+    /// To the page of the settings before or after this one.
+    Leaf(bool),
     Result(usize),
     Session(Session),
     Wifi(bool),
@@ -520,6 +524,12 @@ pub struct State {
     pub drives: Vec<os::stats::Disk>,
     pub parts: Vec<(Part, u64)>,
     pub weighing: bool,
+    /// What the open menu offers.
+    pub choices: Rc<Vec<(String, bool, Act)>>,
+    /// The pages of the settings one after another, and which of them is open.
+    pub trail: (Vec<Page>, usize),
+    /// The slider under the finger.
+    pub sliding: Option<Slide>,
     /// The screen that shows something new on trial.
     pub testing: Option<String>,
 }
@@ -604,6 +614,9 @@ impl State {
             drives: vec![],
             parts: vec![],
             weighing: false,
+            choices: Default::default(),
+            trail: Default::default(),
+            sliding: None,
             testing: None,
         }
     }

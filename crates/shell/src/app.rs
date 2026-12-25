@@ -1461,6 +1461,16 @@ impl App {
             s.island(island).or_else(|| s.island(Island::Pill)).or_else(|| s.island(Island::Status))
         });
         let fresh = self.panel() != Some(&what);
+        if let What::Settings(p) = what {
+            let (v, i) = &mut self.st.trail;
+            if !matches!(self.shown.panel.as_ref().map(|p| &p.what), Some(What::Settings(_))) {
+                (*v, *i) = (vec![p], 0);
+            } else if v.get(*i) != Some(&p) {
+                v.truncate(*i + 1);
+                v.push(p);
+                *i = v.len() - 1;
+            }
+        }
         let was = std::mem::take(&mut self.soft);
         self.shown.panel = Some(Panel { what: what.clone(), monitor, from: from.unwrap_or(rect(0.0, 0.0, 0.0, 0.0)) });
         self.passing = None;
@@ -1559,7 +1569,7 @@ impl App {
                     }
                     _ => {}
                 }
-                if p.of_windows() || *p == Page::Look {
+                {
                     jobs::system(&self.link, None);
                 }
                 let c = &self.st.cfg;

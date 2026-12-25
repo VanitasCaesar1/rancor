@@ -1,10 +1,10 @@
 //! A piece of glass together with what is in it. Painting happens only here; everything that
 //! moves is handed to the compositor.
 use crate::state::{Field, State, What};
-use crate::ui::{draw_sprite, Ctx, Drawn, Out, Spot, Sprite, Ui};
+use crate::ui::{draw_sprite, Ctx, Drawn, Mover, Out, Spot, Sprite, Ui};
 use crate::views;
 use rancor_compose::glass::{fade, go, scale, zoom};
-use rancor_compose::parts::{glide, soft_edges, Caret, Frame, Lens, Marquee, Wave};
+use rancor_compose::parts::{glide, soft_edge_of, soft_edges, Boxes, Caret, Frame, Lens, Marquee, Wave};
 use rancor_compose::play;
 use rancor_compose::{Coat, Gfx, Glass, GlassStyle, Layer, Shape};
 use rancor_core::color::Color;
@@ -45,8 +45,108 @@ pub enum Place {
     Body(usize),
 }
 
+/// The controls whose parts glide.
+#[derive(Default)]
+struct Movers(HashMap<String, Moving>);
+struct Moving {
+    is: Mover,
+    holder: ContainerVisual,
+    boxes: Boxes,
+    label: Option<Layer>,
+    /// It fades at the edges of what is scrolled.
+    soft: bool,
+}
+/// Something scrolled: what moves it, the height of the view and of everything.
+type Scrolled<'a> = (&'a ContainerVisual, f32, f32);
+
+impl Movers {
+    /// Room around a control for the shadow of its knob.
+    const ROOM: f32 = 4.0;
+    fn sync(&mut self, cx: &Cx, host: &ContainerVisual, list: &[Mover], near: (f32, f32), scrolled: Option<Scrolled>) -> Result<()> {
+        if list.is_empty() && self.0.is_empty() {
+            return Ok(());
+        }
+        let k = cx.scale;
+        let kids = host.Children()?;
+        let mut old = std::mem::take(&mut self.0);
+        for m in list.iter().filter(|m| m.r.bottom() > near.0 && m.r.y < near.1) {
+            let r = px(m.r.inset(-Self::ROOM, -Self::ROOM), k);
+            let local = |a: Rect| px(a, k).offset(-r.x, -r.y);
+            let boxes: Vec<_> = m.boxes.iter().map(|b| (local(b.0), b.1 * k, b.2)).collect();
+            let was = old.remove(&m.key).filter(|o| o.boxes.len() == boxes.len() && (o.is.r.w, o.is.r.h) == (m.r.w, m.r.h));
+            let fresh = was.is_none();
+            let mut o = match was {
+                Some(o) => o,
+                None => {
+                    let holder = cx.gfx.compositor.CreateContainerVisual()?;
+                    let b = Boxes::new(cx.gfx, (r.w, r.h), &boxes)?;
+                    holder.Children()?.InsertAtTop(&b.visual)?;
+                    kids.InsertAtTop(&holder)?;
+                    Moving { is: m.clone(), holder, boxes: b, label: None, soft: false }
+                }
+            };
+            // When the whole control moved, its parts go along at once.
+            let moved = o.is.r != m.r;
+            if fresh || moved {
+                o.holder.SetOffset(Vector3 { X: r.x, Y: r.y, Z: 0.0 })?;
+            }
+            let on = cx.motion.follow().filter(|_| !m.held && !fresh);
+            o.boxes.go(&boxes, on, cx.motion.content_in())?;
+            if let Some((a, s, t)) = &m.label {
+                let a = local(*a);
+                let new = o.label.is_none();
+                if new {
+                    o.label = Some(cx.gfx.layer()?);
+                    o.holder.Children()?.InsertAtTop(&o.label.as_ref().unwrap().visual)?;
+                }
+                let l = o.label.as_ref().unwrap();
+                if new || l.stale() || o.is.label.as_ref().is_none_or(|w| (&w.1, w.2, w.0.w) != (s, *t, a.w / k)) {
+                    l.paint(a.w / k, a.h / k, k, |p| p.text(s, p.area(), *t))?;
+                }
+                glide(&l.visual, a.x, a.y, None)?;
+                // The words do not travel; they light up where the box is going.
+                if !new && o.is.label.as_ref().is_some_and(|w| w.1 != *s) {
+                    fade(&l.visual, Some(0.0), 1.0, cx.motion.content_in(), Duration::ZERO)?;
+                }
+            }
+            match scrolled {
+                Some((s, view, total)) if total > view => {
+                    if !o.soft || moved {
+                        soft_edge_of(&o.holder.cast()?, &s.cast()?, r.y, r.h, view * k, total * k, 26.0 * k)?;
+                        o.soft = true;
+                    }
+                }
+                _ if o.soft => {
+                    fade(&o.holder, None, 1.0, Duration::ZERO, Duration::ZERO)?;
+                    o.soft = false;
+                }
+                _ => {}
+            }
+            o.is = m.clone();
+            self.0.insert(m.key.clone(), o);
+        }
+        for o in old.into_values() {
+            kids.Remove(&o.holder)?;
+        }
+        Ok(())
+    }
+    /// Take them along to another host, so that they go on from where they are.
+    fn take(&mut self, from: &ContainerVisual, to: &ContainerVisual) -> Result<Movers> {
+        for o in self.0.values_mut() {
+            from.Children()?.Remove(&o.holder)?;
+            to.Children()?.InsertAtTop(&o.holder)?;
+            if std::mem::take(&mut o.soft) {
+                fade(&o.holder, None, 1.0, Duration::ZERO, Duration::ZERO)?;
+            }
+        }
+        Ok(Movers(std::mem::take(&mut self.0)))
+    }
+}
+
 /// The scrolled part. It is painted in strips, and only the ones near the view exist.
 struct Body {
+    what: What,
+    movers: Movers,
     clip: ContainerVisual,
     scroller: ContainerVisual,
     strips: BTreeMap<i32, Layer>,
@@ -62,7 +162,7 @@ struct Body {
 }
 
 impl Body {
-    fn new(cx: &Cx, host: &ContainerVisual, area: Rect, total: f32) -> Result<Body> {
+    fn new(cx: &Cx, host: &ContainerVisual, what: &What, area: Rect, total: f32) -> Result<Body> {
         let c = &cx.gfx.compositor;
         let k = cx.scale;
         let a = px(area, k);
@@ -79,7 +179,22 @@ impl Body {
         thumb.SetOpacity(0.0)?;
         clip.Children()?.InsertAtTop(&thumb)?;
         host.Children()?.InsertAtTop(&clip)?;
-        Ok(Body { clip, scroller, strips: BTreeMap::new(), hover, ring: None, focus: None, caret: None, thumb, area, total, scroll: 0.0, out: Out::default() })
+        Ok(Body {
+            what: what.clone(),
+            movers: Movers::default(),
+            clip,
+            scroller,
+            strips: BTreeMap::new(),
+            hover,
+            ring: None,
+            focus: None,
+            caret: None,
+            thumb,
+            area,
+            total,
+            scroll: 0.0,
+            out: Out::default(),
+        })
     }
     fn paint(&mut self, cx: &Cx, w: &What, again: bool) -> Result<()> {
         let k = cx.scale;
@@ -122,6 +237,8 @@ impl Body {
                 kids.InsertAtBottom(&l.visual)?;
             }
         }
+        let near = (from as f32 * TILE, (to + 1) as f32 * TILE);
+        self.movers.sync(cx, &self.scroller, &self.out.movers, near, Some((&self.scroller, self.area.h, self.total)))?;
         match self.out.ring {
             Some((r, q)) => {
                 if self.ring.is_none() {
@@ -225,6 +342,7 @@ pub struct Page {
     chrome: Layer,
     size: Rect,
     body: Option<Body>,
+    movers: Movers,
     hover: Option<Frame>,
     choice: Option<Frame>,
     ring: Option<Frame>,
@@ -255,6 +373,7 @@ impl Page {
             chrome,
             size: Rect::default(),
             body: None,
+            movers: Movers::default(),
             hover: None,
             choice: None,
             ring: None,
@@ -296,19 +415,36 @@ impl Page {
             out = ui.out;
         })?;
         self.out = out;
+        self.movers.sync(cx, &self.root, &self.out.movers, (0.0, at.h), None)?;
         self.parts(cx)?;
         self.sprites(cx)?;
         match self.out.body {
             Some((area, total)) => {
-                if self.body.as_ref().is_none_or(|b| b.area != area || b.total != total) {
+                if self.body.as_ref().is_none_or(|b| b.area != area || b.total != total || b.what != *w) {
                     let was = self.body.take();
-                    if let Some(b) = &was {
-                        self.drop_part(&b.clip);
-                    }
-                    let mut b = Body::new(cx, &self.root, area, total)?;
-                    if let Some(old) = was {
-                        b.scroll = old.scroll.clamp(0.0, b.limit());
-                        glide(&b.scroller, 0.0, -(b.scroll * k).round(), None)?;
+                    let mut b = Body::new(cx, &self.root, w, area, total)?;
+                    match was {
+                        Some(mut old) if old.what == *w => {
+                            b.scroll = old.scroll.clamp(0.0, b.limit());
+                            glide(&b.scroller, 0.0, -(b.scroll * k).round(), None)?;
+                            b.movers = old.movers.take(&old.scroller, &b.scroller)?;
+                            self.drop_part(&old.clip);
+                        }
+                        // Another page of the same thing: this one leaves the way the next one comes in.
+                        Some(old) => {
+                            let (out, into) = (cx.motion.content_out(), cx.motion.content_in());
+                            if into.is_zero() {
+                                self.drop_part(&old.clip);
+                            } else {
+                                let way = views::way(&old.what, w) * k;
+                                let y = px(area, k).y;
+                                fade(&old.clip, None, 0.0, out, Duration::ZERO)?;
+                                self.gone.push((self.root.clone(), old.clip.cast()?, Instant::now() + out));
+                                fade(&b.clip, Some(0.0), 1.0, into, out.mul_f32(0.4))?;
+                                go(&b.clip, h!("Offset.Y"), Some(y + way), y, cx.motion.retreat(), Duration::ZERO)?;
+                            }
+                        }
+                        None => {}
                     }
                     // It must be in its place before it is seen for the first time.
                     b.mark(k, None)?;

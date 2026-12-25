@@ -406,6 +406,7 @@ impl App {
         self.grab = match (&spot.act, button) {
             (Act::Slide(s), Button::Left) => {
                 let thick = spot.r.h > 26.0;
+                self.st.sliding = Some(s.clone());
                 self.slide(s, r, thick, x);
                 Grab::Slide(s.clone(), r, thick)
             }
@@ -581,6 +582,7 @@ impl App {
         }
     }
     fn slide_end(&mut self, s: &Slide) {
+        self.st.sliding = None;
         // A song is moved once, when the finger lifts.
         if let (Slide::Seek, Some(t)) = (s, &self.st.track) {
             let _ = self.to.media.send(rancor_platform::media::Cmd::Seek(t.position));

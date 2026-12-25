@@ -121,14 +121,22 @@ pub fn draw(ui: &mut Ui, p: Page) {
     let mut a = a.inset(26.0, 16.0);
     let mut head = a.cut_top(42.0);
     ui.icon_button(head.cut_right(34.0).center(32.0, 32.0), g::CLOSE, tr("Close"), Act::Close);
-    ui.text(page(p).1, head, 20.0, 600, c.text);
+    let (trail, at) = &ui.st.trail;
+    let (back, on) = (*at > 0, at + 1 < trail.len());
+    let pair = head.cut_left(68.0).center(68.0, 32.0);
+    ui.p.fill(pair, 16.0, c.card);
+    ui.p.fill(rect(pair.cx() - 0.5, pair.y + 9.0, 1.0, 14.0), 0.0, c.line);
+    for (r, glyph, name, can, act) in [(rect(pair.x, pair.y, 34.0, 32.0), g::LEFT, tr("Back"), back, false), (rect(pair.cx(), pair.y, 34.0, 32.0), g::RIGHT, tr("Forward"), on, true)] {
+        ui.p.icon(glyph, r, 12.0, if can { c.text } else { c.faint.alpha(c.faint.a * 0.5) });
+        if can {
+            ui.spot(r.inset(2.0, 2.0), name, 14.0, Act::Leaf(act));
+        }
+    }
+    head.cut_left(14.0);
+    ui.text(page(p).1, head, 17.0, 600, c.text);
     a.cut_top(8.0);
     // Measure the page by laying it out without painting.
-    let h = {
-        let mut l = List { ui, a: rect(0.0, 0.0, a.w, 1e5), dry: true, names: None };
-        rows(&mut l, p);
-        1e5 - l.a.h
-    };
+    let h = List::measure(ui, a.w, p).0;
     ui.out.body = Some((a, h + 12.0));
 }
 /// A glyph on a small coloured tile.
@@ -141,7 +149,7 @@ fn tile(ui: &Ui, r: Rect, glyph: char, col: Color) {
 pub fn find(ui: &mut Ui, wanted: &str) -> Vec<(Page, String)> {
     let mut out: Vec<(Page, String)> = Page::ALL.into_iter().filter(|p| page(*p).1.to_lowercase().contains(wanted)).map(|p| (p, String::new())).collect();
     for p in Page::ALL {
-        let mut l = List { ui, a: rect(0.0, 0.0, 600.0, 1e5), dry: true, names: Some(vec![]) };
+        let mut l = List::new(ui, rect(0.0, 0.0, 600.0, 1e5), true, Some(vec![]));
         rows(&mut l, p);
         out.extend(l.names.unwrap_or_default().into_iter().filter(|n| n.to_lowercase().contains(wanted)).map(|n| (p, n)));
     }
@@ -151,7 +159,24 @@ pub fn find(ui: &mut Ui, wanted: &str) -> Vec<(Page, String)> {
 
 pub fn body(ui: &mut Ui, p: Page) {
     let a = ui.p.area();
-    rows(&mut List { ui, a, dry: false, names: None }, p);
+    let marks = List::measure(ui, a.w, p).1;
+    List::cards(ui, a.w, &marks);
+    let mut l = List::new(ui, a, false, None);
+    l.marks = marks;
+    rows(&mut l, p);
+}
+
+/// What a group of rows measures.
+const ROW: f32 = 42.0;
+const TALL: f32 = 56.0;
+const SIDE: f32 = 16.0;
+
+/// Where a row is, and where the line above it begins if there is one.
+#[derive(Clone, Copy)]
+struct Mark {
+    y: f32,
+    h: f32,
+    line: Option<f32>,
 }
 
 pub(super) struct List<'u, 'a, 'p> {
@@ -160,81 +185,116 @@ pub(super) struct List<'u, 'a, 'p> {
     dry: bool,
     /// The titles of the rows, when somebody searches.
     names: Option<Vec<String>>,
+    /// The rows found while measuring. Those that touch share a card.
+    marks: Vec<Mark>,
+    /// Whether the last thing was a row, so the next one joins it.
+    joined: bool,
+    first: bool,
 }
 
 type Pick<'x> = (&'x str, bool, Change);
 
-impl List<'_, '_, '_> {
-    pub fn section(&mut self, s: &str) {
-        self.a.cut_top(8.0);
-        let r = self.a.cut_top(28.0);
-        if !self.dry {
-            self.ui.text(s, r.inset(4.0, 0.0), 12.5, 600, self.ui.c.dim);
+impl<'u, 'a, 'p> List<'u, 'a, 'p> {
+    fn new(ui: &'u mut Ui<'a, 'p>, a: Rect, dry: bool, names: Option<Vec<String>>) -> Self {
+        List { ui, a, dry, names, marks: vec![], joined: false, first: true }
+    }
+    /// Lay a page out without painting it: how tall it is and where its rows are.
+    fn measure(ui: &mut Ui, w: f32, p: Page) -> (f32, Vec<Mark>) {
+        let mut l = List::new(ui, rect(0.0, 0.0, w, 1e5), true, None);
+        rows(&mut l, p);
+        (1e5 - l.a.h, l.marks)
+    }
+    /// The cards under the rows.
+    fn cards(ui: &Ui, w: f32, marks: &[Mark]) {
+        for g in marks.chunk_by(|a, b| (a.y + a.h - b.y).abs() < 0.5) {
+            let (top, last) = (g[0].y, g[g.len() - 1]);
+            ui.p.fill(rect(0.0, top, w, last.y + last.h - top), 14.0, ui.c.card);
+            for m in &g[1..] {
+                if let Some(x) = m.line {
+                    ui.p.fill(rect(x, m.y - 0.5, w - SIDE - x, 1.0), 0.0, ui.c.line);
+                }
+            }
         }
     }
-    /// The frame of one setting, with a control of width `ctl`; returns the place for it.
-    pub fn row(&mut self, title: &str, sub: &str, ctl: f32) -> Option<Rect> {
-        let r = self.a.cut_top(if sub.is_empty() { 50.0 } else { 62.0 }).inset(0.0, 3.0);
+    pub fn section(&mut self, s: &str) {
+        self.a.cut_top(if std::mem::take(&mut self.first) { 0.0 } else { 20.0 });
+        let r = self.a.cut_top(26.0);
+        self.joined = false;
+        if !self.dry {
+            self.ui.text(s, rect(r.x + SIDE, r.y, r.w - 2.0 * SIDE, 20.0), 13.0, 600, self.ui.c.dim);
+        }
+    }
+    /// Room for one row; `line`: where the line above it begins.
+    fn take(&mut self, h: f32, line: Option<f32>, name: &str) -> Rect {
+        if !self.joined && !std::mem::take(&mut self.first) && self.marks.last().is_some_and(|m| (m.y + m.h - self.a.y).abs() < 0.5) {
+            self.a.cut_top(10.0);
+        }
+        self.joined = true;
+        let r = self.a.cut_top(h);
         if self.dry {
-            if let Some(n) = &mut self.names {
-                n.push(title.into());
+            self.marks.push(Mark { y: r.y, h: r.h, line });
+            if let Some(n) = self.names.as_mut().filter(|_| !name.is_empty()) {
+                n.push(name.into());
             }
-            return None;
         }
-        // A long page is painted in pieces; most of it is not in this one.
-        if !self.ui.p.sees(r) {
-            return Some(r.inset(16.0, 0.0));
-        }
+        r
+    }
+    /// A title with something quieter below it.
+    fn words(&self, q: Rect, w: f32, title: &str, sub: &str) {
         let c = self.ui.c;
-        self.ui.p.fill(r, 14.0, c.card);
-        let q = r.inset(16.0, 0.0);
-        let w = q.w - ctl - 14.0;
         if sub.is_empty() {
             self.ui.text(title, rect(q.x, q.y, w, q.h), 13.5, 400, c.text);
         } else {
             self.ui.text(title, rect(q.x, q.y + 9.0, w, 20.0), 13.5, 400, c.text);
-            self.ui.text(sub, rect(q.x, q.y + 29.0, w, 18.0), 12.0, 400, c.faint);
+            self.ui.text(sub, rect(q.x, q.y + 28.0, w, 17.0), 12.0, 400, c.faint);
+        }
+    }
+    /// The frame of one setting, with a control of width `ctl`; returns the place for it.
+    pub fn row(&mut self, title: &str, sub: &str, ctl: f32) -> Option<Rect> {
+        let r = self.take(if sub.is_empty() { ROW } else { TALL }, Some(SIDE), title);
+        if self.dry {
+            return None;
+        }
+        let q = r.inset(SIDE, 0.0);
+        // A long page is painted in pieces; most of it is not in this one.
+        if self.ui.p.sees(r) {
+            self.words(q, q.w - ctl - 14.0, title, sub);
         }
         Some(q)
     }
     /// Room for something else.
     pub fn block(&mut self, h: f32) -> Option<Rect> {
+        self.joined = false;
+        self.first = false;
         let r = self.a.cut_top(h);
         (!self.dry).then_some(r)
     }
     /// Something with a picture in front.
     fn led(&mut self, title: &str, sub: &str, ctl: f32) -> Option<(Rect, Rect)> {
-        // The words of the frame begin further in, so it is drawn without them.
-        let r = self.a.cut_top(if sub.is_empty() { 50.0 } else { 58.0 }).inset(0.0, 3.0);
+        let r = self.take(if sub.is_empty() { ROW } else { TALL }, Some(SIDE + 38.0), title);
         if self.dry {
-            if let Some(n) = &mut self.names {
-                n.push(title.into());
-            }
             return None;
         }
-        let c = self.ui.c;
-        self.ui.p.fill(r, 14.0, c.card);
-        let mut q = r.inset(16.0, 0.0);
+        let mut q = r.inset(SIDE, 0.0);
         let i = q.cut_left(26.0);
         q.cut_left(12.0);
-        let w = q.w - ctl - 14.0;
-        if sub.is_empty() {
-            self.ui.text(title, rect(q.x, q.y, w, q.h), 13.5, 400, c.text);
-        } else {
-            self.ui.text(title, rect(q.x, q.y + 7.0, w, 20.0), 13.5, 400, c.text);
-            self.ui.text(sub, rect(q.x, q.y + 27.0, w, 18.0), 12.0, 400, c.faint);
-        }
+        self.words(q, q.w - ctl - 14.0, title, sub);
         Some((i, q))
     }
     pub fn item(&mut self, glyph: char, on: bool, title: &str, sub: &str, label: &str, act: Act) {
-        let w = if label.is_empty() { 0.0 } else { self.ui.p.measure(label, 13.0, 600) + 32.0 };
+        let w = if label.is_empty() { 0.0 } else { self.ui.p.measure(label, 13.0, 600) + 28.0 };
         let Some((i, q)) = self.led(title, sub, w) else { return };
         self.ui.p.icon(glyph, i, 17.0, if on { self.ui.c.accent } else { self.ui.c.dim });
         if !label.is_empty() {
-            self.ui.button(rect(q.right() - w, q.cy() - 16.0, w, 32.0), None, label, Kind::Normal, act).detail = title.into();
+            self.ui.button(rect(q.right() - w, q.cy() - 14.0, w, 28.0), None, label, Kind::Normal, act).detail = title.into();
         }
     }
-    /// One of several; the whole row is the button.
+    /// The whole row can be clicked.
+    fn all(&mut self, q: Rect, title: &str, act: Act) -> &mut Spot {
+        let r = rect(5.0, q.y + 4.0, q.right() + SIDE - 10.0, q.h - 8.0);
+        self.ui.spot(r, title, 10.0, act)
+    }
+    /// One of several.
     pub fn choice(&mut self, glyph: char, title: &str, on: bool, act: Act) {
         let Some((i, q)) = self.led(title, "", 24.0) else { return };
         let c = self.ui.c;
@@ -242,8 +302,16 @@ impl List<'_, '_, '_> {
         if on {
             self.ui.p.icon(g::CHECK, rect(q.right() - 20.0, q.y, 20.0, q.h), 13.0, c.accent);
         }
-        let r = rect(i.x - 16.0, q.y, q.right() + 16.0 - i.x + 16.0, q.h);
-        self.ui.spot(r, title, 14.0, act).role = Role::Radio(on);
+        self.all(q, title, act).role = Role::Radio(on);
+    }
+    /// A row that leads somewhere else.
+    pub fn link(&mut self, title: &str, sub: &str, act: Act) {
+        let Some(q) = self.row(title, sub, 20.0) else { return };
+        let (x, y, c) = (q.right() - 8.0, q.cy(), self.ui.c.faint);
+        self.ui.p.line((x - 7.0, y + 3.5), (x, y - 3.5), 1.5, c);
+        self.ui.p.line((x - 5.5, y - 3.5), (x, y - 3.5), 1.5, c);
+        self.ui.p.line((x, y - 3.5), (x, y + 2.0), 1.5, c);
+        self.all(q, title, act).detail = sub.into();
     }
     pub fn app(&mut self, exe: &str, title: &str, sub: &str, switch: Option<(bool, Act)>) {
         let Some((i, q)) = self.led(title, sub, 48.0) else { return };
@@ -259,68 +327,90 @@ impl List<'_, '_, '_> {
         }
     }
     pub fn slide(&mut self, title: &str, sub: &str, v: f32, glyph: Option<char>, s: Slide) {
-        if let Some(q) = self.row(title, sub, 270.0) {
-            self.ui.slider(rect(q.right() - 260.0, q.cy() - 14.0, 260.0, 28.0), v, glyph, title, s);
+        if let Some(q) = self.row(title, sub, 280.0) {
+            let r = rect(q.right() - 230.0, q.cy() - 14.0, 230.0, 28.0);
+            if let Some(gl) = glyph {
+                self.ui.p.icon(gl, rect(r.x - 28.0, r.y, 20.0, r.h), 15.0, self.ui.c.dim);
+            }
+            self.ui.knob(r, v, title, s);
         }
     }
     /// How full something is, in parts of different colours.
     pub fn meter(&mut self, title: &str, sub: &str, value: &str, parts: &[(f32, Color)]) {
-        let r = self.a.cut_top(92.0).inset(0.0, 3.0);
-        if self.dry {
+        let r = self.take(86.0, None, title);
+        if self.dry || !self.ui.p.sees(r) {
             return;
         }
         let c = self.ui.c;
-        self.ui.p.fill(r, 14.0, c.card);
-        let mut q = r.inset(16.0, 12.0);
+        let mut q = r.inset(SIDE, 12.0);
         let mut top = q.cut_top(20.0);
         self.ui.right(value, top.cut_right(200.0), 12.5, 400, c.dim);
         self.ui.text(title, top, 13.5, 600, c.text);
         self.ui.text(sub, q.cut_top(18.0), 12.0, 400, c.faint);
-        q.cut_top(6.0);
+        q.cut_top(8.0);
         let b = q.cut_top(14.0);
         self.ui.p.fill(b, 7.0, c.track);
-        self.ui.p.clip(b);
         let mut x = b.x;
-        for (i, (v, col)) in parts.iter().enumerate() {
+        let n = parts.iter().filter(|p| p.0 > 0.0).count();
+        for (i, (v, col)) in parts.iter().filter(|p| p.0 > 0.0).enumerate() {
             let w = b.w * v.clamp(0.0, 1.0);
-            // Round where the bar begins, straight between the parts.
-            self.ui.p.fill(rect(x, b.y, w, b.h), if i == 0 { 7.0 } else { 0.0 }, *col);
-            if i == 0 && w > 14.0 {
+            // Round where the bar begins and ends, straight between the parts.
+            let s = rect(x, b.y, w, b.h);
+            let q = 7.0_f32.min(w / 2.0);
+            self.ui.p.fill(s, if i == 0 || i + 1 == n { q } else { 0.0 }, *col);
+            if n > 1 && i == 0 {
                 self.ui.p.fill(rect(x + w / 2.0, b.y, w / 2.0, b.h), 0.0, *col);
+            } else if n > 1 && i + 1 == n {
+                self.ui.p.fill(rect(x, b.y, w / 2.0, b.h), 0.0, *col);
             }
             x += w;
-            self.ui.p.fill(rect(x - 1.0, b.y, 1.0, b.h), 0.0, Color::BLACK.alpha(0.3));
+            if i + 1 < n {
+                self.ui.p.fill(rect(x - 1.0, b.y, 1.0, b.h), 0.0, Color::BLACK.alpha(0.3));
+            }
         }
-        self.ui.p.unclip();
     }
     pub fn legend(&mut self, col: Color, name: &str, value: &str, open: &str) {
-        let r = self.a.cut_top(34.0);
+        let r = self.take(32.0, None, "");
         if self.dry {
             return;
         }
         let c = self.ui.c;
-        let mut q = r.inset(16.0, 0.0);
+        let mut q = r.inset(SIDE, 0.0);
         self.ui.p.circle(q.x + 5.0, q.cy(), 5.0, col);
         q.cut_left(20.0);
         if !open.is_empty() {
-            self.ui.spot(r.inset(0.0, 1.0), name, 10.0, Act::Url(open.into())).detail = value.into();
+            self.ui.spot(r.inset(6.0, 1.0), name, 9.0, Act::Url(open.into())).detail = value.into();
         }
         self.ui.right(value, q.cut_right(120.0), 12.5, 400, c.dim);
         self.ui.text(name, q, 13.0, 400, c.text);
     }
+    /// A little air at the end of a card.
+    pub fn air(&mut self, h: f32) {
+        self.take(h, None, "");
+    }
+    /// One of a few next to each other, one of many in a menu.
     pub fn choose(&mut self, title: &str, sub: &str, items: &[(String, bool, Act)]) {
-        let w = items.iter().map(|i| self.ui.p.measure(&i.0, 12.5, 600)).fold(0.0, f32::max) + 22.0;
-        let w = (w * items.len() as f32).min((self.a.w - 32.0) * 0.66);
+        let w = (items.iter().map(|i| self.ui.p.measure(&i.0, 12.5, 600)).fold(0.0, f32::max) + 24.0) * items.len() as f32;
+        if items.len() <= 3 && w < (self.a.w - 32.0) * 0.52 {
+            let Some(q) = self.row(title, sub, w) else { return };
+            let from = self.ui.out.spots.len();
+            self.ui.segments(rect(q.right() - w, q.cy() - 15.0, w, 30.0), items);
+            self.ui.out.spots[from..].iter_mut().for_each(|s| s.detail = title.into());
+            return;
+        }
+        self.menu(title, sub, items);
+    }
+    pub fn menu(&mut self, title: &str, sub: &str, items: &[(String, bool, Act)]) {
+        let now = items.iter().find(|i| i.1).map_or("", |i| &i.0);
+        let w = self.ui.p.measure(now, 13.0, 400) + 38.0;
         let Some(q) = self.row(title, sub, w) else { return };
-        let from = self.ui.out.spots.len();
-        self.ui.segments(rect(q.right() - w, q.cy() - 17.0, w, 34.0), items);
-        self.ui.out.spots[from..].iter_mut().for_each(|s| s.detail = title.into());
+        self.ui.popup(rect(q.right() - w + 8.0, q.cy() - 14.0, w, 28.0), now, Rc::new(items.to_vec())).detail = title.into();
     }
     pub fn toggle(&mut self, title: &str, sub: &str, on: bool, f: fn(&mut Config)) {
         self.switch(title, sub, on, Act::Set(Rc::new(f)));
     }
     pub fn switch(&mut self, title: &str, sub: &str, on: bool, act: Act) {
-        if let Some(q) = self.row(title, sub, 44.0) {
+        if let Some(q) = self.row(title, sub, 46.0) {
             self.ui.toggle(q, on, title, act);
         }
     }
@@ -329,27 +419,29 @@ impl List<'_, '_, '_> {
         self.choose(title, sub, &v);
     }
     pub fn button(&mut self, title: &str, sub: &str, label: &str, act: Act) {
-        let w = self.ui.p.measure(label, 13.0, 600) + 32.0;
+        let w = self.ui.p.measure(label, 13.0, 600) + 28.0;
         if let Some(q) = self.row(title, sub, w) {
-            self.ui.button(rect(q.right() - w, q.cy() - 16.0, w, 32.0), None, label, Kind::Normal, act).detail =
+            self.ui.button(rect(q.right() - w, q.cy() - 14.0, w, 28.0), None, label, Kind::Normal, act).detail =
                 [title, sub].iter().filter(|s| !s.is_empty()).map(|s| s.to_string()).collect::<Vec<_>>().join(", ");
         }
     }
     pub fn field(&mut self, title: &str, sub: &str, f: Field, hint: &str) {
-        let w = (self.a.w - 32.0) * 0.36;
+        let w = (self.a.w - 32.0) * 0.38;
         if let Some(q) = self.row(title, sub, w) {
-            self.ui.field(rect(q.right() - w, q.cy() - 17.0, w, 34.0), f, hint, None, 13.0);
+            self.ui.field(rect(q.right() - w, q.cy() - 15.0, w, 30.0), f, hint, None, 13.0);
             if let Some(s) = self.ui.out.spots.last_mut() {
                 s.detail = title.into();
             }
         }
     }
     pub fn note(&mut self, s: &str) {
-        let w = self.a.w - 8.0;
-        let h = self.ui.p.shared().measure(s, 12.5, 400, Some(w)).1;
-        let r = self.a.cut_top(h + 12.0);
+        let w = self.a.w - 2.0 * SIDE;
+        let h = self.ui.p.shared().measure(s, 12.0, 400, Some(w)).1;
+        self.first = false;
+        self.joined = false;
+        let r = self.a.cut_top(h + 14.0);
         if !self.dry {
-            self.ui.para(s, rect(r.x + 4.0, r.y + 4.0, w, h), 12.5, self.ui.c.dim);
+            self.ui.para(s, rect(r.x + SIDE, r.y + 7.0, w, h), 12.0, self.ui.c.dim);
         }
     }
 }
@@ -403,10 +495,7 @@ fn rows(l: &mut List, p: Page) {
                 tr("Live blurs what is behind; wallpaper costs less"),
                 picks!(cfg.look.glass, look.glass; tr("Live") => Glass::Live, tr("Wallpaper") => Glass::Wallpaper, tr("Solid") => Glass::Solid),
             );
-            if let Some(q) = l.row(tr("Tint"), tr("From clear to tinted; text stays readable"), 230.0) {
-                let r = rect(q.right() - 220.0, q.cy() - 15.0, 220.0, 30.0);
-                l.ui.slider(r, (cfg.look.tint - TINT.0) / (TINT.1 - TINT.0), None, tr("Tint"), Slide::Tint);
-            }
+            l.slide(tr("Tint"), tr("From clear to tinted; text stays readable"), (cfg.look.tint - TINT.0) / (TINT.1 - TINT.0), None, Slide::Tint);
             accent(l);
             l.field(tr("Typeface"), tr("Name of an installed font; empty for the system one"), Field::Font, "Segoe UI");
             l.section(tr("Motion"));

@@ -305,9 +305,15 @@ fn layers(gfx: &Rc<Gfx>, demo: impl Fn() -> State, mut icons: std::collections::
                         views::draw(&mut ui, &what);
                         out = ui.out;
                     });
+                    out.movers.iter().for_each(|m| m.paint(p));
                     if let Some((a, h)) = out.body {
                         p.clip(a);
-                        p.inner(rect(a.x, a.y, a.w, h), |p| views::body(&mut Ui::new(p, &st, ctx), &what));
+                        p.inner(rect(a.x, a.y, a.w, h), |p| {
+                            let mut ui = Ui::new(p, &st, ctx);
+                            views::body(&mut ui, &what);
+                            let m = ui.out.movers;
+                            m.iter().for_each(|m| m.paint(p));
+                        });
                         p.unclip();
                     }
                 })?;
@@ -401,6 +407,7 @@ pub fn view(p: &mut Painter, st: &State, ctx: Ctx, w: &What, r: Rect) -> Out {
         for s in &out.sprites {
             draw_sprite(p, &st.pal, &s.draw, s.r);
         }
+        out.movers.iter().for_each(|m| m.paint(p));
         if let Some((r, c)) = out.wave {
             for i in 0..5 {
                 let h = r.h * [0.45, 0.8, 1.0, 0.6, 0.3][i];
@@ -422,6 +429,7 @@ pub fn view(p: &mut Painter, st: &State, ctx: Ctx, w: &What, r: Rect) -> Out {
                 let mut ui = Ui::new(p, st, ctx);
                 views::body(&mut ui, w);
                 let o = ui.out;
+                o.movers.iter().for_each(|m| m.paint(p));
                 if let Some((r, q)) = o.ring {
                     p.stroke(r, q, 2.0, st.pal.accent);
                 }

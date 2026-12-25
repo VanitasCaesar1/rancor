@@ -44,6 +44,21 @@ impl App {
                 }
                 self.open_menu(What::Menu(m), at.monitor, at.x, at.y)
             }
+            Act::Choose(v) => {
+                self.st.choices = v;
+                self.open_menu(What::Menu(Menu::Choices), at.monitor, at.from.x, at.from.y);
+                if let Some(m) = &mut self.shown.menu {
+                    m.from = at.from;
+                }
+            }
+            Act::Leaf(on) => {
+                let (v, i) = &mut self.st.trail;
+                let to = if on { *i + 1 } else { i.wrapping_sub(1) };
+                if let Some(p) = v.get(to).copied() {
+                    *i = to;
+                    self.open(What::Settings(p), Some(at.monitor), None)
+                }
+            }
             // It must not take the keyboard from whatever the screenshot is for.
             Act::Open(What::Shot) => self.open_soft(What::Shot, at.monitor, at.from),
             Act::Open(w) => {

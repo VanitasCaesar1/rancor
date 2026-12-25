@@ -632,3 +632,4 @@ Date, time and region = Data, godzina i region
 Permissions of apps = Uprawnienia aplikacji
 Recovery = Odzyskiwanie
 Everything else = Cała reszta
+Forward = Dalej

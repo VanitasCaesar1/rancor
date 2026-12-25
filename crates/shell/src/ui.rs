@@ -3,7 +3,7 @@
 use crate::state::*;
 use crate::views::mac::Pic;
 use rancor_compose::{Align, Bitmap, Painter, TextStyle};
-use rancor_core::color::{Color, Palette};
+use rancor_core::color::{rgb, Color, Palette};
 use rancor_core::{rect, Rect};
 use std::rc::Rc;
 
@@ -179,6 +179,29 @@ impl PartialEq for Drawn {
     }
 }
 
+/// A small control whose parts glide when it changes: a switch, the knob of a slider, what is chosen of a few.
+#[derive(Clone, PartialEq)]
+pub struct Mover {
+    pub key: String,
+    pub r: Rect,
+    /// Where, how round and in which colour.
+    pub boxes: Vec<(Rect, f32, Color)>,
+    /// Words that ride along.
+    pub label: Option<(Rect, String, TextStyle)>,
+    /// A finger is on it, so it follows at once.
+    pub held: bool,
+}
+impl Mover {
+    pub fn paint(&self, p: &Painter) {
+        for (r, q, c) in &self.boxes {
+            p.fill(*r, *q, *c);
+        }
+        if let Some((r, s, t)) = &self.label {
+            p.text(s, *r, *t);
+        }
+    }
+}
+
 /// Everything a view declares besides what it paints.
 #[derive(Default, Clone)]
 pub struct Out {
@@ -191,6 +214,7 @@ pub struct Out {
     /// The chosen row of a list: a lighter field under the text, which glides as well.
     pub choice: Option<(Rect, f32)>,
     pub sprites: Vec<Sprite>,
+    pub movers: Vec<Mover>,
     pub wave: Option<(Rect, Color)>,
     pub thumbs: Vec<(isize, Rect)>,
     /// Text too long for its place: it scrolls by.
@@ -303,15 +327,59 @@ impl<'a, 'p> Ui<'a, 'p> {
         self.spot(r, label, q, act)
     }
     pub fn toggle(&mut self, r: Rect, on: bool, label: &str, act: Act) {
-        let t = rect(r.right() - 48.0, r.cy() - 12.0, 48.0, 24.0);
-        self.p.fill(t, 12.0, if on { self.c.accent } else { self.c.track });
+        let t = rect(r.right() - 46.0, r.cy() - 12.0, 46.0, 24.0);
         // A wide knob, like a drop pulled towards the side it is on.
         let (w, h) = (28.0, 20.0);
         let k = rect(if on { t.right() - w - 2.0 } else { t.x + 2.0 }, t.y + 2.0, w, h);
-        self.p.fill(k.offset(0.0, 1.0), h / 2.0, Color::BLACK.alpha(0.16));
-        self.p.fill(k, h / 2.0, if on || !self.c.dark { Color::WHITE } else { Color::WHITE.alpha(0.82) });
+        let boxes = vec![
+            (t, 12.0, if on { self.c.accent } else { self.c.track }),
+            (k.offset(0.0, 1.0), h / 2.0, Color::BLACK.alpha(0.16)),
+            (k, h / 2.0, if on || !self.c.dark { Color::WHITE } else { rgb(0xd9d9de) }),
+        ];
+        self.mover(label, t, boxes, None, false);
         let s = self.spot(r, label, 12.0, act);
         s.role = Role::Toggle(on);
+        s.glow = None;
+    }
+    fn mover(&mut self, name: &str, r: Rect, boxes: Vec<(Rect, f32, Color)>, label: Option<(Rect, String, TextStyle)>, held: bool) {
+        // Two with the same name are told apart by their order.
+        let n = self.out.movers.iter().filter(|m| m.key.trim_end_matches('\'') == name).count();
+        let key = format!("{name}{}", "'".repeat(n));
+        self.out.movers.push(Mover { key, r, boxes, label, held });
+    }
+    /// A thin line with a knob, for a value among others. `r` is 28 high.
+    pub fn knob(&mut self, r: Rect, value: f32, label: &str, slide: Slide) {
+        let v = value.clamp(0.0, 1.0);
+        let k = rect(r.x + (r.w - r.h) * v, r.cy() - 9.0, r.h, 18.0);
+        let line = rect(r.x + 2.0, r.cy() - 3.0, r.w - 4.0, 6.0);
+        let boxes = vec![
+            (line, 3.0, self.c.track),
+            (rect(line.x, line.y, (k.cx() - line.x).max(6.0), line.h), 3.0, self.c.accent),
+            (k.offset(0.0, 1.0), 9.0, Color::BLACK.alpha(0.18)),
+            (k, 9.0, Color::WHITE),
+        ];
+        let held = self.st.sliding.as_ref() == Some(&slide);
+        self.mover(label, r, boxes, None, held);
+        let s = self.spot(r, label, 14.0, Act::Slide(slide));
+        s.role = Role::Slider;
+        s.glow = None;
+        s.value = v;
+    }
+    /// What is chosen of many, with the two arrows that say a menu opens.
+    pub fn popup(&mut self, r: Rect, value: &str, items: Rc<Vec<(String, bool, Act)>>) -> &mut Spot {
+        let c = self.c;
+        let mut q = r.inset(10.0, 0.0);
+        let a = q.cut_right(9.0);
+        q.cut_right(7.0);
+        self.right(value, q, 13.0, 400, c.text);
+        for up in [-1.0, 1.0] {
+            let y = a.cy() + up * 2.6;
+            self.p.line((a.x + 1.0, y), (a.cx(), y + up * 3.2), 1.4, c.dim);
+            self.p.line((a.cx(), y + up * 3.2), (a.right() - 1.0, y), 1.4, c.dim);
+        }
+        let s = self.spot(r, value, 9.0, Act::Choose(items));
+        s.r = r;
+        s
     }
     /// A thick slider with an icon inside.
     pub fn slider(&mut self, r: Rect, value: f32, glyph: Option<char>, label: &str, slide: Slide) {
@@ -334,13 +402,20 @@ impl<'a, 'p> Ui<'a, 'p> {
         let q = r.h / 2.0;
         self.p.fill(r, q, self.c.well);
         let cells = r.inset(3.0, 3.0).columns(items.len(), 3.0);
+        let name = items.iter().fold(String::new(), |a, i| a + &i.0 + "/");
         for ((label, on, act), cell) in items.iter().zip(cells) {
+            let place = cell.inset(4.0, 0.0);
             if *on {
-                self.pane(cell, q - 3.0, self.c.raised);
+                let boxes = vec![(cell.offset(0.0, 1.0), q - 3.0, Color::BLACK.alpha(if self.c.dark { 0.10 } else { 0.08 })), (cell, q - 3.0, self.c.raised)];
+                self.mover(&name, r, boxes, Some((place, label.clone(), Self::style(12.5, 600, self.c.text, Align::Center))), false);
+            } else {
+                self.center(label, place, 12.5, 400, self.c.dim);
             }
-            self.center(label, cell.inset(4.0, 0.0), 12.5, if *on { 600 } else { 400 }, if *on { self.c.text } else { self.c.dim });
             let s = self.spot(cell, label, q - 3.0, act.clone());
             s.role = Role::Radio(*on);
+            if *on {
+                s.glow = None;
+            }
         }
     }
     pub fn field(&mut self, r: Rect, f: Field, placeholder: &str, glyph: Option<char>, size: f32) {

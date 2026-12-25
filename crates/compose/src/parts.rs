@@ -1,7 +1,7 @@
 //! Small things that move on top of painted content. The compositor runs all of them; once
 //! started they cost the program nothing. Sizes are physical pixels.
 use crate::gfx::{Gfx, Layer};
-use crate::glass::{fade, go, put, span, ui_color};
+use crate::glass::{ease, fade, go, put, span, ui_color};
 use crate::painter::TextStyle;
 use rancor_motion::Spring;
 use rancor_shapes::color::Color;
@@ -116,6 +116,73 @@ impl Frame {
         }
         Ok(())
     }
+}
+
+/// A round box: where, how round, in which colour.
+pub type RoundBox = (Rect, f32, Color);
+type BoxPart = (CompositionRoundedRectangleGeometry, CompositionColorBrush, Cell<RoundBox>);
+
+/// Round boxes that belong together, such as a switch and its knob. Each glides to its new place and
+/// colour by itself, so a control moves without being painted again.
+pub struct Boxes {
+    pub visual: ShapeVisual,
+    parts: Vec<BoxPart>,
+}
+impl Boxes {
+    /// Where, how round and in which colour, from the lowest to the highest.
+    pub fn new(gfx: &Gfx, area: (f32, f32), boxes: &[RoundBox]) -> Result<Boxes> {
+        let c = &gfx.compositor;
+        let visual = c.CreateShapeVisual()?;
+        visual.SetSize(v2(area.0, area.1))?;
+        let mut parts = vec![];
+        for b in boxes {
+            let geo = c.CreateRoundedRectangleGeometry()?;
+            geo.SetOffset(v2(b.0.x, b.0.y))?;
+            geo.SetSize(v2(b.0.w, b.0.h))?;
+            geo.SetCornerRadius(v2(b.1, b.1))?;
+            let shape = c.CreateSpriteShapeWithGeometry(&geo)?;
+            let brush = c.CreateColorBrushWithColor(ui_color(b.2))?;
+            shape.SetFillBrush(&brush)?;
+            visual.Shapes()?.Append(&shape)?;
+            parts.push((geo, brush, Cell::new(*b)));
+        }
+        Ok(Boxes { visual, parts })
+    }
+    pub fn len(&self) -> usize {
+        self.parts.len()
+    }
+    pub fn is_empty(&self) -> bool {
+        self.parts.is_empty()
+    }
+    pub fn go(&self, boxes: &[RoundBox], on: Option<Spring>, time: Duration) -> Result<()> {
+        for ((geo, brush, at), to) in self.parts.iter().zip(boxes) {
+            let was = at.replace(*to);
+            if was.0 != to.0 {
+                Frame::parts(to.0).into_iter().try_for_each(|(n, v)| go(geo, n, None, v, on, Duration::ZERO))?;
+            }
+            if was.1 != to.1 {
+                geo.SetCornerRadius(v2(to.1, to.1))?;
+            }
+            if was.2 != to.2 {
+                let c = brush.Compositor()?;
+                let a = c.CreateColorKeyFrameAnimation()?;
+                a.InsertKeyFrameWithEasingFunction(1.0, ui_color(to.2), &ease(&c)?)?;
+                a.SetDuration(span(time.max(Duration::from_millis(1))))?;
+                brush.StartAnimation(h!("Color"), &a)?;
+            }
+        }
+        Ok(())
+    }
+}
+
+/// Something that lies on scrolled content fades at the edges of the view like the content does.
+/// `y` and `h` say where it is, `view` and `total` are the heights of the view and of the content.
+pub fn soft_edge_of(v: &Visual, scroller: &Visual, y: f32, h: f32, view: f32, total: f32, soft: f32) -> Result<()> {
+    let m = y + h / 2.0;
+    let e = format!("Clamp(({m}+s.Offset.Y)/Max(Clamp(-s.Offset.Y,0,{soft}),1),0,1)*Clamp(({}-s.Offset.Y)/Max(Clamp({}+s.Offset.Y,0,{soft}),1),0,1)", view - m, total - view);
+    let a = v.Compositor()?.CreateExpressionAnimationWithExpression(&HSTRING::from(e))?;
+    a.SetReferenceParameter(h!("s"), scroller)?;
+    v.StartAnimation(h!("Opacity"), &a)
 }
 
 /// Bars that dance to the music.

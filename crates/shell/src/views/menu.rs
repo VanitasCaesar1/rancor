@@ -7,7 +7,7 @@ use rancor_core::i18n::tr;
 use rancor_core::rect;
 use rancor_core::removal::{self, Remove};
 use rancor_core::stash::StashKind;
-use rancor_platform::system::Do;
+
 use rancor_platform::wins::Spot as To;
 use windows::Win32::UI::Input::KeyboardAndMouse::*;
 
@@ -25,6 +25,8 @@ const ROW: f32 = 34.0;
 const GAP: f32 = 9.0;
 /// Marks a line that only says something.
 const QUESTION: char = ' ';
+/// No picture, only the room for one.
+const BLANK: char = '\u{A0}';
 
 /// Names what the uninstaller belongs to, which may be more than the app that was clicked.
 pub fn question(st: &State, id: &str) -> String {
@@ -132,14 +134,8 @@ fn items(st: &State, m: &Menu) -> Vec<Option<Item>> {
             }
             v
         }
-        Menu::Sizes(n) | Menu::Rates(n) => {
-            let Some(d) = st.sys.displays.get(*n) else { return vec![] };
-            let to = |s: (u32, u32), hz: u32, on: bool, label: String| i(if on { g::CHECK } else { ' ' }, &label, Act::System(Do::Mode(d.id.clone(), s.0, s.1, hz)));
-            match m {
-                Menu::Sizes(_) => d.sizes.iter().take(14).map(|s| to(*s, d.hz, *s == d.size, super::system::size_name(*s))).collect(),
-                _ => d.rates.iter().map(|r| to(d.size, *r, *r == d.hz, format!("{r} Hz"))).collect(),
-            }
-        }
+
+        Menu::Choices => st.choices.iter().map(|(name, on, act)| i(if *on { g::CHECK } else { BLANK }, name, act.clone())).collect(),
         Menu::EmptyBin => {
             let first = Item { glyph: QUESTION, label: tr("Delete everything in it for good?").into(), act: Act::None, bad: false, keys: "" };
             vec![Some(first), None, bad(g::DELETE, tr("Empty"), Act::EmptyBin), i(g::CLOSE, tr("Cancel"), Act::None)]
@@ -252,6 +248,10 @@ fn items(st: &State, m: &Menu) -> Vec<Option<Item>> {
     }
 }
 
+/// How far down the middle of a line is, in a menu of nothing but lines.
+pub fn middle_of(line: usize) -> f32 {
+    7.0 + (line as f32 + 0.5) * ROW
+}
 fn keys(sh: &Shared, k: &str) -> f32 {
     if k.is_empty() {
         0.0

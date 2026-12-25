@@ -383,6 +383,7 @@ impl Overlay {
             let s = views::size(st, &sh, cx.ctx, &p.what);
             match &p.what {
                 w if in_the_middle(w) => layout::middle(cx.ctx, s),
+                What::Menu(Menu::Choices) => layout::over(cx.ctx, p.from, s, views::menu::middle_of(st.choices.iter().position(|c| c.1).unwrap_or(0))),
                 What::Menu(_) => layout::at(st, cx.ctx, p.from.x, p.from.y, s),
                 What::Home | What::Quick(_) if st.mac() => layout::corner(cx.ctx, s),
                 What::Start | What::Clips if st.mac() => layout::spotlight(cx.ctx, s),
@@ -405,6 +406,7 @@ impl Overlay {
                     let s = Surface::new(&cx, &self.style, size, &p.what, r, anchor)?;
                     self.panels.Children()?.InsertAtTop(&s.glass.root)?;
                     let at = match &p.what {
+                        What::Menu(Menu::Choices) => (p.from.cx(), p.from.cy()),
                         What::Menu(_) => (p.from.x, p.from.y),
                         _ if anchor == (0.5, 0.5) => (r.cx(), r.cy()),
                         _ => (p.from.cx(), if bottom { r.bottom() } else { r.y }),

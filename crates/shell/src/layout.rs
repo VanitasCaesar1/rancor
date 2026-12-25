@@ -185,6 +185,11 @@ pub fn at(st: &State, ctx: Ctx, x: f32, y: f32, s: (f32, f32)) -> Rect {
     let top = if y + s.1 > ctx.h - MARGIN { y - s.1 } else { y };
     rect(x.clamp(MARGIN, (ctx.w - s.0 - MARGIN).max(MARGIN)), top.clamp(MARGIN, (ctx.h - s.1 - MARGIN).max(MARGIN)), s.0, s.1)
 }
+/// On top of what it was opened from, so that `middle` of it, where the present choice is, does not seem to move.
+pub fn over(ctx: Ctx, from: Rect, s: (f32, f32), middle: f32) -> Rect {
+    let x = (from.right() + 4.0 - s.0).clamp(MARGIN, (ctx.w - s.0 - MARGIN).max(MARGIN));
+    rect(x, (from.cy() - middle).clamp(MARGIN, (ctx.h - s.1 - MARGIN).max(MARGIN)), s.0, s.1)
+}
 /// Under the right end of the menu bar.
 pub fn corner(ctx: Ctx, s: (f32, f32)) -> Rect {
     rect(ctx.w - s.0 - 8.0, MENU_H + 7.0, s.0, s.1)
