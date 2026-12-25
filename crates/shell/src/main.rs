@@ -15,6 +15,7 @@ mod overlay;
 mod pick;
 mod render;
 mod search;
+mod snap;
 mod state;
 mod surface;
 mod take;
@@ -36,6 +37,7 @@ const HELP: &str = "rancor [option]
   --restore     bring the Windows taskbar back
   --files [folder]   the files of this computer
   --preview file     look at a file without opening it
+  --draw file        draw on a picture
   --install     copy to your programs, with a shortcut
   --uninstall   remove that copy
   --version";
@@ -64,8 +66,9 @@ fn main() {
                 std::process::exit(1);
             }
         }
-        "--files" => end(files::start(false, arg(1))),
-        "--preview" => end(files::start(true, arg(1))),
+        "--files" => end(files::start(files::What::Files, arg(1))),
+        "--preview" => end(files::start(files::What::Preview, arg(1))),
+        "--draw" => end(files::start(files::What::Draw, arg(1))),
         "--guard" => guard::detach(arg(1).parse().unwrap_or(0)),
         "--watch" => guard::watch(arg(1).parse().unwrap_or(0)),
         taskbar::PLACE => taskbar::place(&args[1..]),

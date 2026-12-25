@@ -1,5 +1,6 @@
 //! A look at a file without opening it: pictures, documents, code, films, music, and a few facts
 //! about everything else.
+use super::ink::{Do, Ink};
 use super::kit::size as bytes;
 use super::kit::{self, capsule, glyph, spot, style, Lights, Pane};
 use super::scroll::Scroll;
@@ -19,7 +20,7 @@ use rancor_core::{date, rect, Rect};
 use rancor_motion::Spring;
 use rancor_platform::image::{self, Pixels};
 use rancor_platform::pdf::{Pdf, Said};
-use rancor_platform::{apps, folder, util};
+use rancor_platform::{apps, clipboard, folder, util};
 use std::collections::HashMap;
 use std::ops::Range;
 use std::path::Path;
@@ -65,7 +66,11 @@ struct Laid {
 enum Body {
     Wait,
     Picture {
-        layer: Layer,
+        /// It goes and grows with everything that is drawn on it.
+        holder: ContainerVisual,
+        _layer: Layer,
+        /// Made of pixels, so it can be drawn on.
+        flat: bool,
         /// Pixels painted, and pixels of the file.
         size: (f32, f32),
         real: (u32, u32),
@@ -118,6 +123,13 @@ pub enum Act {
     Play,
     Seek,
     Mute,
+    /// Draw on the picture, and what becomes of that.
+    Draw,
+    Ink(Do),
+    Cancel,
+    Discard,
+    Copy,
+    Save,
 }
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Press {
@@ -151,6 +163,14 @@ pub struct Look {
     play: bool,
     /// Steps asked for while the folder is still being read, so that quick presses count.
     ahead: Option<i32>,
+    ink: Option<Ink>,
+    /// Begin to draw as soon as the picture is there.
+    soon: bool,
+    /// What was drawn would be lost: ask first. True when the window is to close afterwards.
+    asking: Option<bool>,
+    saving: bool,
+    /// Something to say instead of the size of the picture.
+    word: Option<&'static str>,
 }
 
 fn seconds(t: TimeSpan) -> f32 {
@@ -180,6 +200,11 @@ impl Look {
             bars: true,
             play: false,
             ahead: None,
+            ink: None,
+            soon: false,
+            asking: None,
+            saving: false,
+            word: None,
             item: item.clone(),
             owner,
             s,
@@ -226,6 +251,9 @@ impl Look {
             let _ = player.Pause();
         }
         self.item = item.clone();
+        (self.ink, self.asking, self.saving, self.word) = (None, None, false, None);
+        win::cross_cursor(false);
+        win::text_cursor(false);
         self.bars = true;
         self.s.title(item.shown());
         let (h, t, link) = (self.h(), self.turn, e.link.clone());
@@ -288,8 +316,10 @@ impl Look {
                 let b = Bitmap::new(p.w, p.h, p.bgra);
                 layer.paint(w as f32, h as f32, 1.0, |p| p.image(&b, p.area(), 0.0, 1.0))?;
                 layer.stretch()?;
-                kit::above(&self.page, &layer.visual)?;
-                Body::Picture { layer, size: (w as f32, h as f32), real, zoom: 1.0, pan: (0.0, 0.0) }
+                let holder = c.CreateContainerVisual()?;
+                kit::above(&self.page, &holder)?;
+                kit::above(&holder, &layer.visual)?;
+                Body::Picture { holder, _layer: layer, flat: true, size: (w as f32, h as f32), real, zoom: 1.0, pan: (0.0, 0.0) }
             }
             Found::Svg(b) => {
                 let layer = e.gfx.layer()?;
@@ -298,8 +328,10 @@ impl Look {
                 let mut ok = Ok(());
                 layer.paint(w * z, h * z, 1.0, |p| ok = p.svg(&b, p.area()))?;
                 layer.stretch()?;
-                kit::above(&self.page, &layer.visual)?;
-                Body::Picture { layer, size: (w * z, h * z), real: (w as u32, h as u32), zoom: 1.0, pan: (0.0, 0.0) }
+                let holder = c.CreateContainerVisual()?;
+                kit::above(&self.page, &holder)?;
+                kit::above(&holder, &layer.visual)?;
+                Body::Picture { holder, _layer: layer, flat: false, size: (w * z, h * z), real: (w as u32, h as u32), zoom: 1.0, pan: (0.0, 0.0) }
             }
             Found::Text(lines, tints, numbers) => Body::Text { lines, tints, rows: vec![], numbers },
             Found::Rich(blocks) => Body::Rich { blocks, laid: vec![] },
@@ -395,6 +427,9 @@ impl Look {
         if !matches!(self.body, Body::Media { video: true, .. }) {
             self.fit(0.0);
         }
+        if std::mem::take(&mut self.soon) {
+            self.draw(e)?;
+        }
         if self.leaving.len() > 1 {
             // Right behind another one: no time to be gentle.
             self.page.SetOpacity(1.0)?;
@@ -409,6 +444,11 @@ impl Look {
             return;
         }
         let (w, h) = match &self.body {
+            // To be drawn on it needs room for the tools as well.
+            Body::Picture { real, .. } if self.soon => {
+                let (w, h) = within((real.0 as f32 / self.s.scale + 48.0, real.1 as f32 / self.s.scale + 48.0), (1200.0, 700.0), (820.0, 420.0));
+                (w, h + Ink::high(w))
+            }
             Body::Picture { real, .. } => within((real.0 as f32 / self.s.scale, real.1 as f32 / self.s.scale), (1200.0, 760.0), (480.0, 320.0)),
             Body::Media { video: true, size, .. } if size.0 > 0.0 => within(*size, (1120.0, 700.0), (560.0, 320.0)),
             Body::Media { .. } => (460.0, 440.0),
@@ -425,7 +465,7 @@ impl Look {
 
     fn act(&mut self, e: &mut Env, a: Act) -> Result<()> {
         match a {
-            Act::Shut => e.wishes.push(Wish::Unlook),
+            Act::Shut => self.leave(e, true)?,
             Act::Big => self.s.command(if self.s.big() { SC_RESTORE } else { SC_MAXIMIZE }),
             Act::Back => self.step(e, Step::Left)?,
             Act::Next => self.step(e, Step::Right)?,
@@ -464,7 +504,130 @@ impl Look {
                 }
             }
             Act::Seek => {}
+            Act::Draw => self.draw(e)?,
+            Act::Ink(d) => {
+                if let Some(i) = &mut self.ink {
+                    i.act(&e.gfx.shared, d);
+                    self.word = None;
+                    (self.dirty, self.bars) = (true, true);
+                }
+            }
+            Act::Cancel => self.leave(e, false)?,
+            Act::Discard => {
+                let shut = self.asking.take() == Some(true);
+                if let Some(i) = &mut self.ink {
+                    i.sheet.keep();
+                }
+                self.leave(e, shut)?;
+            }
+            Act::Copy => {
+                let Some(p) = self.drawn(e)? else { return Ok(()) };
+                let h = self.h();
+                util::thread("copy", move || {
+                    let path = std::env::temp_dir().join(format!("rancor-{}.png", std::process::id()));
+                    // Through a file, as that is how a picture becomes one.
+                    let png = image::save_png(&path, &p).ok().and_then(|_| std::fs::read(&path).ok());
+                    let _ = std::fs::remove_file(&path);
+                    if let Some(b) = png {
+                        clipboard::write_picture(h, &b, &p);
+                    }
+                });
+                if let Some(i) = &mut self.ink {
+                    // It is somewhere now.
+                    i.sheet.keep();
+                }
+                (self.word, self.bars) = (Some(tr("Copied")), true);
+            }
+            Act::Save => self.save(e)?,
         }
+        Ok(())
+    }
+
+    // Drawing on a picture.
+
+    /// Something is drawn that would be lost if another picture came.
+    pub fn busy(&self) -> bool {
+        self.ink.is_some()
+    }
+    pub fn draw_soon(&mut self) {
+        self.soon = true;
+        self.s.timer(1, Some(400));
+    }
+    fn draw(&mut self, e: &mut Env) -> Result<()> {
+        let (Body::Picture { holder, flat: true, size, real, .. }, None) = (&self.body, &self.ink) else { return Ok(()) };
+        let mut i = Ink::new(e, *size)?;
+        i.enter(holder, &self.page)?;
+        let own = real.0 as f32 / size.0 / self.s.scale;
+        // Lines are as wide as they look now, but never thinner than in the picture at its own size.
+        i.unit = self.fit_scale().min(own);
+        self.ink = Some(i);
+        let (h, t, link, path) = (self.h(), self.turn, e.link.clone(), self.item.path.clone());
+        util::thread("full", move || {
+            let p = image::load(&path, 0);
+            link.send(move |a| {
+                if let Some(l) = a.look.as_mut().filter(|l| l.h() == h && l.turn == t) {
+                    if let (Some(i), Ok(p)) = (&mut l.ink, p) {
+                        i.full = Some(Rc::new(p));
+                        (i.dirty, l.bars) = (true, true);
+                    }
+                }
+            });
+        });
+        (self.dirty, self.bars) = (true, true);
+        Ok(())
+    }
+    /// Stop drawing, or close the window; first ask what is to become of it.
+    fn leave(&mut self, e: &mut Env, shut: bool) -> Result<()> {
+        if self.saving {
+            return Ok(());
+        }
+        if let Some(i) = &mut self.ink {
+            i.whole();
+            if i.sheet.changed() {
+                (self.asking, self.word) = (Some(shut), None);
+                (self.dirty, self.bars) = (true, true);
+                return Ok(());
+            }
+        }
+        if shut {
+            e.wishes.push(Wish::Unlook);
+            return Ok(());
+        }
+        if let (Some(i), Body::Picture { holder, .. }) = (self.ink.take(), &self.body) {
+            i.leave(holder, &self.page)?;
+        }
+        win::cross_cursor(false);
+        win::text_cursor(false);
+        (self.asking, self.word) = (None, None);
+        (self.dirty, self.bars) = (true, true);
+        Ok(())
+    }
+    fn drawn(&mut self, e: &Env) -> Result<Option<Pixels>> {
+        let Some(i) = &mut self.ink else { return Ok(None) };
+        i.whole();
+        self.dirty = true;
+        i.result(&e.gfx)
+    }
+    fn save(&mut self, e: &mut Env) -> Result<()> {
+        if self.saving {
+            return Ok(());
+        }
+        let Some(p) = self.drawn(e)? else { return Ok(()) };
+        (self.saving, self.bars) = (true, true);
+        let (h, t, link, path) = (self.h(), self.turn, e.link.clone(), self.item.path.clone());
+        util::thread("save", move || {
+            let to = store_picture(&path, &p);
+            link.send(move |a| {
+                let Some(l) = a.look.as_mut().filter(|l| l.h() == h && l.turn == t) else { return };
+                l.saving = false;
+                let shut = l.asking.take() == Some(true);
+                match to.ok().and_then(|p| folder::one(&p)) {
+                    Some(_) if shut => a.env.wishes.push(Wish::Unlook),
+                    Some(i) => _ = l.show(&mut a.env, i),
+                    None => (l.word, l.bars) = (Some(tr("It could not be saved there")), true),
+                }
+            });
+        });
         Ok(())
     }
     /// On to a neighbour: in the window it was opened from, or in the folder of the file.
@@ -510,7 +673,7 @@ impl Look {
                 self.active = on;
                 self.bars = true;
             }
-            Ev::Close => e.wishes.push(Wish::Unlook),
+            Ev::Close => self.leave(e, true)?,
             Ev::Timer(1) => {
                 self.s.timer(1, None);
                 self.fit(0.0);
@@ -565,6 +728,16 @@ impl Look {
                     }
                     _ => {}
                 }
+                if let Some(i) = self.ink.as_mut() {
+                    if i.drags() {
+                        i.moved(x, y, held(VK_SHIFT));
+                        return Ok(());
+                    }
+                    let on = y > TOP && !i.bar.spots.iter().any(|s| s.r.contains(x, y)) && self.asking.is_none();
+                    let (cross, text) = i.pointer();
+                    win::cross_cursor(cross && on);
+                    win::text_cursor(text && on);
+                }
                 let over = self.lights.all().inset(-6.0, -6.0).contains(x, y);
                 if over != self.over_lights {
                     self.over_lights = over;
@@ -598,6 +771,16 @@ impl Look {
                     self.press = Some(Press::Bar(self.scroll.goal(), y));
                     return Ok(());
                 }
+                if let Some(i) = self.ink.as_mut() {
+                    // Nothing goes on until the question is answered.
+                    if y > TOP && self.asking.is_none() && !self.saving && y < self.s.hgt - Ink::high(self.s.w) {
+                        capture(Some(self.s.h));
+                        i.press(&e.gfx.shared, x, y, twice);
+                        self.word = None;
+                        self.bars = true;
+                    }
+                    return Ok(());
+                }
                 match &self.body {
                     Body::Picture { pan, zoom, .. } if y > TOP => {
                         if twice {
@@ -614,13 +797,29 @@ impl Look {
             Ev::Release(Button::Left, x, y) => {
                 let (x, y) = self.s.point(x, y);
                 capture(None);
+                if let Some(i) = self.ink.as_mut().filter(|i| i.drags()) {
+                    i.release();
+                    self.bars = true;
+                    return Ok(());
+                }
                 match self.press.take() {
                     Some(Press::Spot(a, r)) if r.contains(x, y) => return self.act(e, a),
                     Some(Press::Pan(..)) => return self.settle(e.motion.follow()),
                     _ => {}
                 }
             }
-            Ev::Lost => self.press = None,
+            Ev::Lost => {
+                self.press = None;
+                if let Some(i) = self.ink.as_mut().filter(|i| i.drags()) {
+                    i.release();
+                    self.bars = true;
+                }
+            }
+            Ev::Char(c) => {
+                if let Some(i) = self.ink.as_mut().filter(|i| i.writes() && !held(VK_CONTROL)) {
+                    i.letter(&e.gfx.shared, c);
+                }
+            }
             Ev::Wheel(d, x, y) => {
                 let at = self.s.point(x, y);
                 if let Body::Picture { zoom, .. } = &self.body {
@@ -635,7 +834,11 @@ impl Look {
                 let page = self.s.hgt - TOP - 40.0;
                 let on = e.motion.follow();
                 let ctrl = held(VK_CONTROL);
+                if self.ink.is_some() {
+                    return self.ink_key(e, VIRTUAL_KEY(key), ctrl);
+                }
                 match VIRTUAL_KEY(key) {
+                    VK_E if matches!(self.body, Body::Picture { flat: true, .. }) => self.act(e, Act::Draw)?,
                     VK_ESCAPE | VK_SPACE => self.act(e, Act::Shut)?,
                     VK_W if ctrl => self.act(e, Act::Shut)?,
                     VK_RETURN => self.act(e, Act::Open)?,
@@ -661,8 +864,38 @@ impl Look {
         }
         Ok(())
     }
+    fn ink_key(&mut self, e: &mut Env, k: VIRTUAL_KEY, ctrl: bool) -> Result<()> {
+        if self.asking.is_some() {
+            match k {
+                VK_ESCAPE => (self.asking, self.bars) = (None, true),
+                VK_RETURN => self.act(e, Act::Save)?,
+                _ => {}
+            }
+            return Ok(());
+        }
+        let (h, shift) = (self.s.h, held(VK_SHIFT));
+        let Some(i) = self.ink.as_mut() else { return Ok(()) };
+        if i.key(&e.gfx.shared, k, ctrl, shift, h) {
+            self.word = None;
+            (self.dirty, self.bars) = (true, true);
+            return Ok(());
+        }
+        let on = e.motion.follow();
+        match k {
+            VK_ESCAPE => self.act(e, Act::Cancel),
+            VK_W if ctrl => self.act(e, Act::Shut),
+            VK_S if ctrl => self.act(e, Act::Save),
+            VK_C if ctrl => self.act(e, Act::Copy),
+            VK_OEM_PLUS | VK_ADD if ctrl => self.zoom_by(1.4, on),
+            VK_OEM_MINUS | VK_SUBTRACT if ctrl => self.zoom_by(1.0 / 1.4, on),
+            VK_0 if ctrl => self.zoom(1.0, (self.s.w / 2.0, self.s.hgt / 2.0), on),
+            _ => Ok(()),
+        }
+    }
     fn spots(&self) -> impl Iterator<Item = &kit::Spot<Act>> {
         let bar = match &self.body {
+            _ if self.asking.is_some() || self.saving => &[],
+            Body::Picture { .. } => self.ink.as_ref().map_or(&[][..], |i| &i.bar.spots[..]),
             Body::Media { bar, .. } => &bar.spots[..],
             _ => &[],
         };
@@ -681,26 +914,55 @@ impl Look {
 
     /// Where a picture has room.
     fn room(&self) -> Rect {
-        rect(0.0, TOP, self.s.w, self.s.hgt - TOP)
+        let r = rect(0.0, TOP, self.s.w, self.s.hgt - TOP);
+        if self.ink.is_none() {
+            return r;
+        }
+        let low = Ink::high(self.s.w);
+        rect(r.x + 16.0, r.y + 14.0, r.w - 32.0, (r.h - low - 18.0).max(40.0))
+    }
+    /// The part of the picture that is shown, in its pixels.
+    fn view(&self) -> Rect {
+        match (&self.body, &self.ink) {
+            (_, Some(i)) => i.view(),
+            (Body::Picture { size, .. }, _) => rect(0.0, 0.0, size.0, size.1),
+            _ => rect(0.0, 0.0, 1.0, 1.0),
+        }
     }
     /// Units of the interface for a pixel of what is painted, when all of it is to be seen.
     fn fit_scale(&self) -> f32 {
         let Body::Picture { size, real, .. } = &self.body else { return 1.0 };
-        let r = self.room();
+        let (r, v) = (self.room(), self.view());
         // Small pictures stay as small as they are.
         let own = real.0 as f32 / size.0 / self.s.scale;
-        (r.w / size.0).min(r.h / size.1).min(own.max(0.0001) * if real.0.max(real.1) < 128 { 4.0 } else { 1.0 })
+        (r.w / v.w).min(r.h / v.h).min(own.max(0.0001) * if real.0.max(real.1) < 128 { 4.0 } else { 1.0 })
     }
-    fn place_picture(&self, on: Option<Spring>) -> Result<()> {
-        let Body::Picture { layer, size, zoom, pan, .. } = &self.body else { return Ok(()) };
+    fn place_picture(&mut self, on: Option<Spring>) -> Result<()> {
+        let z1 = self.fit_scale();
+        let (r, v) = (self.room(), self.view());
+        let Body::Picture { holder, size, zoom, pan, .. } = &self.body else { return Ok(()) };
         let k = self.s.scale;
-        let z = self.fit_scale() * zoom;
-        let r = self.room();
-        let (w, h) = (size.0 * z, size.1 * z);
-        let (x, y) = (r.cx() - w / 2.0 + pan.0, r.cy() - h / 2.0 + pan.1);
-        scale(&layer.visual, None, z * k, on, Duration::ZERO)?;
-        go(&layer.visual, h!("Offset.X"), None, x * k, on, Duration::ZERO)?;
-        go(&layer.visual, h!("Offset.Y"), None, y * k, on, Duration::ZERO)
+        let z = z1 * zoom;
+        let (mut x, mut y) = (r.cx() - v.w * z / 2.0 + pan.0 - v.x * z, r.cy() - v.h * z / 2.0 + pan.1 - v.y * z);
+        if *zoom == 1.0 {
+            // On whole pixels, or a picture at its own size would look soft.
+            (x, y) = ((x * k).round() / k, (y * k).round() / k);
+        }
+        // What is cut off is still there, only not to be seen.
+        if v.w < size.0 || v.h < size.1 {
+            let c = holder.Compositor()?;
+            holder.SetClip(&c.CreateRectangleClipWithSides(v.x, v.y, v.right(), v.bottom())?)?;
+        } else {
+            holder.SetClip(None)?;
+        }
+        scale(holder, None, z * k, on, Duration::ZERO)?;
+        go(holder, h!("Offset.X"), None, x * k, on, Duration::ZERO)?;
+        go(holder, h!("Offset.Y"), None, y * k, on, Duration::ZERO)?;
+        if let Some(i) = &mut self.ink {
+            i.place = (x, y, z);
+            i.light = true;
+        }
+        Ok(())
     }
     fn zoom_by(&mut self, f: f32, on: Option<Spring>) -> Result<()> {
         if let Body::Picture { zoom, .. } = &self.body {
@@ -724,10 +986,10 @@ impl Look {
     }
     /// No further out than the edges of the window.
     fn settle(&mut self, on: Option<Spring>) -> Result<()> {
-        let (r, z) = (self.room(), self.fit_scale());
-        if let Body::Picture { size, zoom, pan, .. } = &mut self.body {
+        let (r, z, v) = (self.room(), self.fit_scale(), self.view());
+        if let Body::Picture { zoom, pan, .. } = &mut self.body {
             let most = |s: f32, room: f32| ((s * z * *zoom - room) / 2.0).max(0.0);
-            let (mx, my) = (most(size.0, r.w), most(size.1, r.h));
+            let (mx, my) = (most(v.w, r.w), most(v.h, r.h));
             *pan = (pan.0.clamp(-mx, mx), pan.1.clamp(-my, my));
         }
         self.place_picture(on)
@@ -750,6 +1012,9 @@ impl Look {
         }
         if let Body::Pdf { .. } = &self.body {
             self.ask_pages();
+        }
+        if let Some(i) = &mut self.ink {
+            i.paint(&self.s, &c)?;
         }
         let body = &self.body;
         let w = self.s.w;
@@ -797,7 +1062,12 @@ impl Look {
         let mut total = None;
         match &mut self.body {
             Body::Wait => {}
-            Body::Picture { .. } => self.settle(None)?,
+            Body::Picture { .. } => {
+                if let Some(i) = &mut self.ink {
+                    i.dirty = true;
+                }
+                self.settle(None)?;
+            }
             Body::Text { lines, rows, numbers, .. } => {
                 let one = sh.rich_size("0000000000", CODE, 400, None, &[mono(0..10, None)]).0 / 10.0;
                 let gutter = if *numbers { 58.0 } else { 26.0 };
@@ -934,7 +1204,64 @@ impl Look {
             _ => format!("{}  ·  {}", self.item.kind.label(), bytes(self.item.size)),
         };
         let active = self.active;
+        // While something is drawn: how to get out of it, and how to keep it.
+        let flat = matches!(self.body, Body::Picture { flat: true, .. });
+        let ink = self.ink.as_ref().map(|i| (i.says(), i.full.is_some(), i.sheet.changed()));
+        let (asking, saving, word) = (self.asking.is_some(), self.saving, self.word);
         self.top.paint(&self.s, rect(0.0, 0.0, w, TOP), |p, s| {
+            let ink_color = if active { c.text } else { c.dim };
+            let button = |p: &mut Painter, s: &mut Vec<kit::Spot<Act>>, right: bool, x: f32, label: &str, act: Act, on: bool, main: bool| {
+                let bw = p.measure(label, 13.0, 600) + 28.0;
+                let b = rect(if right { x - bw } else { x }, 9.0, bw, 30.0);
+                if main && on {
+                    p.fill(b, 15.0, c.accent);
+                } else {
+                    capsule(p, &c, b);
+                }
+                p.text(
+                    label,
+                    b,
+                    style(
+                        13.0,
+                        600,
+                        if main && on {
+                            Color::WHITE
+                        } else if on {
+                            c.text
+                        } else {
+                            c.faint
+                        },
+                        Align::Center,
+                    ),
+                );
+                if on {
+                    spot(s, b.inset(1.5, 1.5), 13.5, act);
+                }
+                b
+            };
+            if let Some((says, ready, changed)) = ink {
+                let ready = ready && !saving;
+                let left = if asking { button(p, s, false, 86.0, tr("Don't save"), Act::Discard, !saving, false) } else { button(p, s, false, 86.0, tr("Cancel"), Act::Cancel, !saving, false) };
+                let save = button(p, s, true, w - 12.0, tr("Save"), Act::Save, ready && changed, true);
+                let mut x = save.x;
+                if !asking {
+                    x = button(p, s, true, x - 8.0, tr("Copy"), Act::Copy, ready, false).x;
+                }
+                let side = (w - x).max(left.right()) + 12.0;
+                let r = rect(side, 0.0, w - 2.0 * side, TOP);
+                let head = if asking { tr("Save what you drew?") } else { &name };
+                p.text(head, rect(r.x, 7.0, r.w, 19.0), style(13.0, 650, ink_color, Align::Center));
+                let under = if saving {
+                    tr("Saving…")
+                } else if asking {
+                    &name
+                } else {
+                    word.unwrap_or(says)
+                };
+                p.text(under, rect(r.x, 25.0, r.w, 15.0), style(11.0, 400, c.dim, Align::Center));
+                p.fill(rect(0.0, TOP - 1.0, w, 1.0), 0.0, c.line);
+                return;
+            }
             let nav = rect(86.0, 9.0, 64.0, 30.0);
             capsule(p, &c, nav);
             glyph(p, &c, s, rect(nav.x, nav.y, 32.0, 30.0), g::LEFT, true, Act::Back);
@@ -945,14 +1272,19 @@ impl Look {
             capsule(p, &c, b);
             p.text(label, b, style(13.0, 600, c.text, Align::Center));
             spot(s, b.inset(1.5, 1.5), 13.5, Act::Open);
+            let mut b = b;
+            if flat {
+                b = rect(b.x - 38.0, 9.0, 30.0, 30.0);
+                capsule(p, &c, b);
+                glyph(p, &c, s, b, g::EDIT, true, Act::Draw);
+            }
             // In the middle of the window, unless what is beside it needs the place.
             let side = (w - b.x).max(nav.right()) + 12.0;
             let r = rect(side, 0.0, w - 2.0 * side, TOP);
-            let ink = if active { c.text } else { c.dim };
             if real.is_empty() || r.w < 260.0 {
-                p.text(&name, r, style(13.5, 650, ink, Align::Center));
+                p.text(&name, r, style(13.5, 650, ink_color, Align::Center));
             } else {
-                p.text(&name, rect(r.x, 7.0, r.w, 19.0), style(13.0, 650, ink, Align::Center));
+                p.text(&name, rect(r.x, 7.0, r.w, 19.0), style(13.0, 650, ink_color, Align::Center));
                 p.text(&real, rect(r.x, 25.0, r.w, 15.0), style(11.0, 400, c.dim, Align::Center));
             }
             p.fill(rect(0.0, TOP - 1.0, w, 1.0), 0.0, c.line);
@@ -972,6 +1304,33 @@ impl Drop for Look {
     }
 }
 
+/// Write a picture where it was. What was there goes into the bin; a kind of file that we cannot
+/// write gets a PNG beside it. Answers where it is.
+fn store_picture(path: &str, p: &Pixels) -> Result<String> {
+    let old = Path::new(path);
+    let dir = old.parent().ok_or(Error::empty())?;
+    let stem = old.file_stem().and_then(|s| s.to_str()).unwrap_or("");
+    let ext = old.extension().and_then(|s| s.to_str()).unwrap_or("");
+    let same = image::savable(ext);
+    let to = if same { old.to_path_buf() } else { dir.join(listing::free_name(stem, "png", |n| dir.join(n).exists())) };
+    // Whole or not at all: nothing happens to the old one before the new one is there.
+    let new = dir.join(format!("~{stem}.new.{}", if same { ext } else { "png" }));
+    let done = image::save(&new, p).and_then(|_| {
+        // Copies of our own have no need of a second life.
+        if same && !old.starts_with(util::data_dir()) {
+            let (tx, rx) = std::sync::mpsc::channel();
+            folder::work(0, folder::Job::Bin(vec![path.into()]), move |d| _ = tx.send(!d.failed));
+            if rx.recv() != Ok(true) || old.exists() {
+                return Err(Error::empty());
+            }
+        }
+        std::fs::rename(&new, &to).map_err(Error::from)
+    });
+    if done.is_err() {
+        let _ = std::fs::remove_file(&new);
+    }
+    done.map(|_| to.to_string_lossy().into_owned())
+}
 fn within((w, h): (f32, f32), most: (f32, f32), least: (f32, f32)) -> (f32, f32) {
     let k = (most.0 / w).min(most.1 / h).min(1.0);
     ((w * k).max(least.0), (h * k).max(least.1))

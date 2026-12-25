@@ -20,6 +20,12 @@ The first version of Rancor.
 - **Notification Centre**, under the clock of the menu bar or with Win+N. What programs had to say lies in one pile per program, and
   below are widgets: music, calendar, weather, batteries, a world clock, screen time, to-dos, what you copied and the timer. *Edit
   widgets* puts them in your order.
+- **Screenshots**, with Win+Shift+S or Print Screen. The screen stands still, menus and all, while you pull a box, point at a window
+  or take all of it. Hold Space to carry the box along and Shift for a square; Enter takes the same box again. A window is taken whole even
+  when something lies on it, and *In 5 s* leaves time to open something first. *Copy text* reads what is written there, on your own
+  computer. The picture is copied, kept in *Pictures › Screenshots*, and waits in the bar to be dragged where it is wanted.
+- **Drawing on pictures** in Preview: pen, highlighter, arrow, line, rectangle, oval, text, crop, and a blur for what is nobody's
+  business. Everything drawn can still be moved, changed or undone. The original goes to the Recycle Bin when you save.
 - A dock with all that belongs to it. Folders and files stand in it, and what is in a folder comes out as a fan, a grid or a list;
   its papers look out when it is pointed at. A minimised window flies into the dock and stays there as a small live picture, or goes
   into its app. The dock stands at the bottom, on the left or on the right. Pull its divider to resize it, pull things out to remove

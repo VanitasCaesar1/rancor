@@ -48,7 +48,7 @@ pub enum Ev {
     Settings,
     Close,
     /// Another copy was started and leaves it to this one: a preview or a folder, and of what.
-    Ask(bool, String),
+    Ask(super::What, String),
     /// Things from elsewhere, or our own, over the window: where, and whether they would be moved.
     Drag(Option<(i32, i32)>),
     Drop(Vec<String>, bool, i32, i32),
@@ -69,6 +69,7 @@ thread_local! {
     static WATCHED: Cell<(isize, bool)> = const { Cell::new((0, false)) };
     static CURSOR: Cell<bool> = const { Cell::new(false) };
     static WIDE: Cell<bool> = const { Cell::new(false) };
+    static CROSS: Cell<bool> = const { Cell::new(false) };
     static HIGH: Cell<u16> = const { Cell::new(0) };
     static COUNT: Cell<u32> = const { Cell::new(0) };
 }
@@ -78,6 +79,12 @@ pub fn hold(h: isize, v: Hold) {
 /// The pointer is over a line that can be pulled to the sides.
 pub fn wide_cursor(on: bool) {
     if WIDE.replace(on) != on {
+        arrow();
+    }
+}
+/// Something can be drawn there.
+pub fn cross_cursor(on: bool) {
+    if CROSS.replace(on) != on {
         arrow();
     }
 }
@@ -95,6 +102,8 @@ fn arrow() {
                 IDC_IBEAM
             } else if WIDE.get() {
                 IDC_SIZEWE
+            } else if CROSS.get() {
+                IDC_CROSS
             } else {
                 IDC_ARROW
             },
@@ -264,7 +273,12 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
                     PostQuitMessage(0);
                 } else if !d.lpData.is_null() {
                     let t = std::slice::from_raw_parts(d.lpData as *const u16, d.cbData as usize / 2);
-                    send(Ev::Ask(d.dwData == LOOK, String::from_utf16_lossy(t)));
+                    let what = match d.dwData {
+                        LOOK => super::What::Preview,
+                        DRAW => super::What::Draw,
+                        _ => super::What::Files,
+                    };
+                    send(Ev::Ask(what, String::from_utf16_lossy(t)));
                 }
                 return LRESULT(1);
             }
@@ -305,6 +319,7 @@ pub fn register() -> Result<()> {
 const OPEN: usize = 1;
 const LOOK: usize = 2;
 const LEAVE: usize = 3;
+const DRAW: usize = 4;
 fn home() -> HSTRING {
     rancor_platform::util::data_dir().as_os_str().into()
 }
@@ -320,8 +335,13 @@ fn tell(what: usize, text: &str) -> bool {
     }
 }
 /// Leave it to the copy that is running already, if there is one.
-pub fn ask(preview: bool, path: &str) -> bool {
-    tell(if preview { LOOK } else { OPEN }, path)
+pub fn ask(what: super::What, path: &str) -> bool {
+    let what = match what {
+        super::What::Files => OPEN,
+        super::What::Preview => LOOK,
+        super::What::Draw => DRAW,
+    };
+    tell(what, path)
 }
 /// The running copy is to end.
 pub fn leave() {

@@ -190,6 +190,10 @@ pub struct General {
     pub alt_tab: bool,
     /// Win+Tab shows all windows next to each other.
     pub overview: bool,
+    /// Win+Shift+S and Print Screen take pictures of the screen with our own tool.
+    pub shots: bool,
+    /// They are kept in Pictures \u{203a} Screenshots, not only among what was copied.
+    pub shots_folder: bool,
     pub media_keys: bool,
     /// Folders open in Files instead of Explorer, when it is we who open them.
     pub files: bool,
@@ -394,6 +398,8 @@ impl Default for General {
             win_key: true,
             alt_tab: true,
             overview: true,
+            shots: true,
+            shots_folder: true,
             media_keys: true,
             files: true,
             clips_key: true,

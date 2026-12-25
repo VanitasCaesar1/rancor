@@ -236,6 +236,24 @@ same ones the home panel of the Pill style has. While widgets are put in order, 
   we do not know gives nothing, and then the shortcuts of Windows are pressed and windows cannot be moved. Explorer is another
   process, so all of it runs on a thread of its own, started when it is first wanted.
 
+## Pictures of the screen
+
+- `snap.rs` takes the pictures of all screens before it shows anything, so an open menu is in them, and lays each in a window over
+  its own screen. What is chosen is cut out of that picture: it is what was seen, whatever has moved since. The dark around the box is four plain
+  surfaces that the compositor cuts to size, so pulling paints nothing but the size.
+- A window that nothing lies on is cut out of the same picture, glass and all. Another one is asked to paint itself (`PrintWindow`), which
+  gets everything but what is seen through its glass.
+- Saving, copying and reading text happen on a thread. The reading is done by `Windows.Media.Ocr`, which works on the computer itself, in
+  the languages Windows is set to.
+- The overlay has the keyboard while it is open. When it goes, whoever had it gets it back.
+
+## Drawing on a picture
+
+`core/marks.rs` knows the marks, in pixels of the picture, and what they were before each change; undo swaps whole states, as there are
+never many. `files/ink.rs` paints them on layers that hang on the picture and are moved and scaled with it: one with all marks at rest, and
+one with the mark that is being changed, no larger than that mark. The file is painted once more in full size when it is saved, and only by
+then replaces the old one. A blur is made of a few averages, at least 18 pixels each, so what was there cannot be worked out from it.
+
 ## Files and Preview
 
 Both are windows of their own in a process of their own (`shell/files`), with the same painter and the same springs. Content that is higher

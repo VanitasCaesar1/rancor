@@ -1487,6 +1487,7 @@ impl App {
                 }
             }
             Key::Overview => self.toggle_mission(None),
+            Key::Shot => self.toggle_snap(Default::default()),
             Key::Tray => {
                 self.open(What::Quick(Quick::Main), Some(self.here()), None);
                 // The icons only have places once Quick settings has been painted.

@@ -110,6 +110,8 @@ pub enum Look {
     /// Something can be pulled up and down, or to the sides.
     Tall,
     Wide,
+    /// A box can be pulled open.
+    Cross,
 }
 fn set_look(l: Look) {
     let name = match l {
@@ -117,6 +119,7 @@ fn set_look(l: Look) {
         Look::Text => IDC_IBEAM,
         Look::Tall => IDC_SIZENS,
         Look::Wide => IDC_SIZEWE,
+        Look::Cross => IDC_CROSS,
     };
     unsafe {
         if let Ok(c) = LoadCursorW(None, name) {

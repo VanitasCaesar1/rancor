@@ -41,6 +41,9 @@ pub enum Msg {
     Desks(os::desks::Desks),
     Stats(os::stats::Stats, Option<Vec<os::stats::Process>>),
     Copied(Copied),
+    /// A picture we took ourselves, and what was written in one.
+    Snapped(Option<Copied>),
+    Read(String),
     /// The pointer moves with something dragged out of the stash.
     Dragged,
     /// It has been let go; `true` when somebody took it.
@@ -266,6 +269,57 @@ fn keep_picture(p: &Pixels, png: Option<&[u8]>, from: &str) -> Option<Copied> {
     Some(Copied {
         picture: Some(Picture { w: p.w, h: p.h, bytes: path.metadata().map_or(0, |m| m.len()), shot }),
         small: shot.then(|| p.shrink((p.w as f32 * k) as u32, (p.h as f32 * k) as u32)),
+        kind: StashKind::Image(path.to_string_lossy().into_owned()),
+    })
+}
+
+/// What was chosen on the screen.
+pub enum Take {
+    /// As it was seen, with round corners.
+    Seen(Pixels, f32),
+    /// A window with something in front of it. What was seen has to do if it does not paint itself.
+    Window(isize, Pixels, f32),
+}
+/// Save it and copy it, or read what is written in it.
+pub fn snap(link: &Link, t: Take, text: bool, in_pictures: bool) {
+    let link = link.clone();
+    thread("snap", move || {
+        let (mut p, q) = match t {
+            Take::Seen(p, q) => (p, q),
+            Take::Window(h, seen, q) => {
+                let (p, k) = os::snap::window(h).unwrap_or((seen, 1.0));
+                (p, q * k)
+            }
+        };
+        if text {
+            return link.send(Msg::Read(os::snap::read(&p).unwrap_or_default()));
+        }
+        if q > 0.0 && p.w > 8 && p.h > 8 {
+            // The line around a window lets shine through what is behind it.
+            p = p.cut(rancor_core::rect(1.0, 1.0, p.w as f32 - 2.0, p.h as f32 - 2.0));
+            p.round(q - 1.0);
+        }
+        link.send(Msg::Snapped(keep_shot(&p, link.host, in_pictures)));
+    });
+}
+fn keep_shot(p: &Pixels, host: isize, in_pictures: bool) -> Option<Copied> {
+    use os::folder::{known, Known};
+    let stamp = date::stamp(os::util::local_now());
+    let dir = match known(Known::Screenshots).filter(|_| in_pictures) {
+        Some(d) => std::path::PathBuf::from(d),
+        // A folder of its own goes with the picture when the list forgets it.
+        None => data_dir().join("stash").join(format!("shot {stamp}")),
+    };
+    std::fs::create_dir_all(&dir).ok()?;
+    let name = rancor_core::listing::free_name(&format!("{} {stamp}", tr("Screenshot")), "png", |n| dir.join(n).exists());
+    let path = dir.join(name);
+    os::image::save_png(&path, p).ok()?;
+    let png = std::fs::read(&path).ok()?;
+    os::clipboard::write_picture(host, &png, p);
+    let k = (BIG as f32 / p.w.max(p.h) as f32).min(1.0);
+    Some(Copied {
+        picture: Some(Picture { w: p.w, h: p.h, bytes: png.len() as u64, shot: true }),
+        small: Some(p.shrink((p.w as f32 * k) as u32, (p.h as f32 * k) as u32)),
         kind: StashKind::Image(path.to_string_lossy().into_owned()),
     })
 }

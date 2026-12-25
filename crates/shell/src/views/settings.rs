@@ -645,6 +645,11 @@ fn rows(l: &mut List, p: Page) {
             l.pick(tr("For how long"), "", picks!(cfg.alerts.seconds, alerts.seconds; "4 s" => 4, "6 s" => 6, "10 s" => 10, "20 s" => 20));
             l.toggle(tr("Offer login codes"), tr("A code from a message is one click from the clipboard"), cfg.alerts.codes, |c| c.alerts.codes ^= true);
             l.toggle(tr("Screenshots"), tr("They wait in the pill for a moment, to be dragged where you need them"), cfg.alerts.shots, |c| c.alerts.shots ^= true);
+            if cfg.general.shots {
+                l.toggle(tr("Keep screenshots in Pictures"), tr("In the folder Screenshots. Otherwise they stay only among what you copied"), cfg.general.shots_folder, |c| {
+                    c.general.shots_folder ^= true
+                });
+            }
             l.section("T3 Code");
             l.pick(
                 tr("Agents"),
@@ -666,6 +671,7 @@ fn rows(l: &mut List, p: Page) {
             l.toggle(tr("Windows key"), tr("Start, Win+1–9, Win+A, Win+B, Win+N, Win+S"), cfg.general.win_key, |c| c.general.win_key ^= true);
             l.toggle("Alt+Tab", tr("Live window switcher; type to filter, Del closes"), cfg.general.alt_tab, |c| c.general.alt_tab ^= true);
             l.toggle("Win+Tab", tr("All windows next to each other, and the desktops above them"), cfg.general.overview, |c| c.general.overview ^= true);
+            l.toggle("Win+Shift+S", tr("A picture of an area, a window or the screen, or the text there; Print Screen does it too"), cfg.general.shots, |c| c.general.shots ^= true);
             l.toggle(tr("Volume keys"), tr("The pill shows the volume instead of the Windows bubble"), cfg.general.media_keys, |c| c.general.media_keys ^= true);
             l.toggle(
                 "Win+V",
@@ -683,6 +689,7 @@ fn rows(l: &mut List, p: Page) {
                 ("Win + N", tr("Notifications")),
                 ("Win + B", tr("Apps in the background")),
                 ("Win + V", tr("What you copied")),
+                ("Win + Shift + S", tr("Screenshot")),
                 ("Alt + Tab", tr("Switch windows")),
                 ("Ctrl + ↵", tr("Open a result as administrator")),
                 ("Esc", tr("Close")),

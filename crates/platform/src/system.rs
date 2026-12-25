@@ -562,6 +562,11 @@ pub fn weigh(dir: &Path, on: &dyn Fn() -> bool) -> Option<u64> {
     Some(sum)
 }
 
+/// Print Screen alone takes a picture of a part of the screen, as long as nobody has switched that off.
+pub fn snips_on_print() -> bool {
+    reg_u32(HKEY_CURRENT_USER, r"Control Panel\Keyboard", "PrintScreenKeyForSnippingEnabled") != Some(0)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

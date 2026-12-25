@@ -1,4 +1,5 @@
 //! Pictures in and out of memory: icons, files, bitmaps.
+use rancor_core::Rect;
 use windows::core::*;
 use windows::Win32::Foundation::*;
 use windows::Win32::Graphics::Gdi::*;
@@ -61,6 +62,43 @@ impl Pixels {
             }
         }
         Pixels { w, h, bgra: out }
+    }
+    /// The part in this box, as far as there is one.
+    pub fn cut(&self, r: Rect) -> Pixels {
+        let r = rancor_core::snap::whole(r, (self.w as f32, self.h as f32));
+        let (x, y, w, h) = (r.x as usize, r.y as usize, r.w as usize, r.h as usize);
+        let bgra = (y..y + h).flat_map(|row| &self.bgra[(row * self.w as usize + x) * 4..][..w * 4]).copied().collect();
+        Pixels { w: w as u32, h: h as u32, bgra }
+    }
+    /// Twice as large, soft between the pixels.
+    pub fn doubled(&self) -> Pixels {
+        let (w, h) = (self.w as usize, self.h as usize);
+        let from = self.bgra.as_chunks::<4>().0;
+        // Halfway between a pixel and the next one, the last being its own neighbour.
+        let mid = |a: [u8; 4], b: [u8; 4]| std::array::from_fn(|i| (a[i] as u16 + b[i] as u16).div_ceil(2) as u8);
+        let wide: Vec<[u8; 4]> = from.chunks(w.max(1)).flat_map(|row| (0..w).flat_map(move |x| [row[x], mid(row[x], row[(x + 1).min(w - 1)])])).collect();
+        let row = |y: usize| &wide[y * w * 2..][..w * 2];
+        let mut out = Vec::with_capacity(self.bgra.len() * 4);
+        for y in 0..h {
+            out.extend_from_slice(row(y).as_flattened());
+            out.extend(row(y).iter().zip(row((y + 1).min(h - 1))).flat_map(|(a, b)| mid(*a, *b)));
+        }
+        Pixels { w: self.w * 2, h: self.h * 2, bgra: out }
+    }
+    /// Cut off its corners.
+    pub fn round(&mut self, q: f32) {
+        let (w, h) = (self.w as usize, self.h as usize);
+        let n = (q.ceil() as usize).min(w / 2).min(h / 2);
+        for y in 0..n {
+            for x in 0..n {
+                // How much of the pixel is inside, by how far its middle is from the edge.
+                let d = (q - x as f32 - 0.5).hypot(q - y as f32 - 0.5);
+                let a = (q - d + 0.5).clamp(0.0, 1.0);
+                for (cx, cy) in [(x, y), (w - 1 - x, y), (x, h - 1 - y), (w - 1 - x, h - 1 - y)] {
+                    self.bgra[(cy * w + cx) * 4..][..4].iter_mut().for_each(|v| *v = (*v as f32 * a).round() as u8);
+                }
+            }
+        }
     }
     /// Three box passes: close to a Gaussian and fast.
     pub fn blur(&mut self, radius: usize) {
@@ -190,21 +228,48 @@ pub fn decode(bytes: &[u8], max: u32) -> Result<Pixels> {
     }
 }
 pub fn save_png(path: &std::path::Path, p: &Pixels) -> Result<()> {
+    write(path, p, GUID_ContainerFormatPng, GUID_WICPixelFormat32bppBGRA)
+}
+/// The kinds of files `save` knows.
+pub fn savable(ext: &str) -> bool {
+    matches!(ext.to_ascii_lowercase().as_str(), "png" | "jpg" | "jpeg" | "bmp")
+}
+/// As its name says what it is.
+pub fn save(path: &std::path::Path, p: &Pixels) -> Result<()> {
+    match path.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase().as_str() {
+        "png" => save_png(path, p),
+        e @ ("jpg" | "jpeg" | "bmp") => {
+            // These know nothing of transparency: it becomes white paper.
+            let mut p = p.clone();
+            for q in p.bgra.as_chunks_mut::<4>().0 {
+                let rest = 255 - q[3];
+                *q = [q[0].saturating_add(rest), q[1].saturating_add(rest), q[2].saturating_add(rest), 255];
+            }
+            write(path, &p, if e == "bmp" { GUID_ContainerFormatBmp } else { GUID_ContainerFormatJpeg }, GUID_WICPixelFormat24bppBGR)
+        }
+        _ => Err(E_INVALIDARG.into()),
+    }
+}
+fn write(path: &std::path::Path, p: &Pixels, container: GUID, format: GUID) -> Result<()> {
     unsafe {
         let f = wic()?;
         let bmp = f.CreateBitmapFromMemory(p.w, p.h, &GUID_WICPixelFormat32bppPBGRA, p.w * 4, &p.bgra)?;
         let c = f.CreateFormatConverter()?;
-        c.Initialize(&bmp, &GUID_WICPixelFormat32bppBGRA, WICBitmapDitherTypeNone, None, 0.0, WICBitmapPaletteTypeCustom)?;
+        c.Initialize(&bmp, &format, WICBitmapDitherTypeNone, None, 0.0, WICBitmapPaletteTypeCustom)?;
         let s = f.CreateStream()?;
         s.InitializeFromFilename(&HSTRING::from(path.as_os_str()), GENERIC_WRITE.0)?;
-        let e = f.CreateEncoder(&GUID_ContainerFormatPng, std::ptr::null())?;
+        let e = f.CreateEncoder(&container, std::ptr::null())?;
         e.Initialize(&s, WICBitmapEncoderNoCache)?;
-        let mut fr = None;
-        e.CreateNewFrame(&mut fr, std::ptr::null_mut())?;
+        let (mut fr, mut how) = (None, None);
+        e.CreateNewFrame(&mut fr, &mut how)?;
         let fr = fr.ok_or(Error::from(E_FAIL))?;
-        fr.Initialize(None)?;
+        if let Some(how) = how.as_ref().filter(|_| container == GUID_ContainerFormatJpeg) {
+            let name = StructuredStorage::PROPBAG2 { pstrName: PWSTR(w!("ImageQuality").as_ptr() as _), ..Default::default() };
+            how.Write(1, &name, &windows::Win32::System::Variant::VARIANT::from(0.93f32))?;
+        }
+        fr.Initialize(how.as_ref())?;
         fr.SetSize(p.w, p.h)?;
-        let mut fmt = GUID_WICPixelFormat32bppBGRA;
+        let mut fmt = format;
         fr.SetPixelFormat(&mut fmt)?;
         fr.WriteSource(&c, std::ptr::null())?;
         fr.Commit()?;
@@ -318,6 +383,33 @@ mod tests {
         let t = trim(p);
         assert_eq!((t.w, t.h), (16, 16));
         assert_eq!(t.bgra.as_chunks::<4>().0.iter().filter(|q| q[3] == 255).count(), 8 * 16);
+    }
+    #[test]
+    fn a_part_and_its_corners() {
+        let p = Pixels { w: 20, h: 10, bgra: (0..200u8).flat_map(|i| [i, i, i, 255]).collect() };
+        let mut c = p.cut(Rect { x: 15.0, y: 8.0, w: 50.0, h: 50.0 });
+        assert_eq!((c.w, c.h, c.bgra[0], c.bgra[c.bgra.len() - 4]), (5, 2, 175, 199));
+        c.round(1.0);
+        assert!(c.bgra[3] < 255 && c.bgra[3] > 128 && c.bgra[7] == 255);
+        let d = p.doubled();
+        assert_eq!((d.w, d.h, d.bgra.len()), (40, 20, 3200));
+        assert_eq!((d.bgra[0], d.bgra[4], d.bgra[8], d.bgra[80 * 4]), (0, 1, 1, 20));
+    }
+    #[test]
+    fn every_kind_can_be_read_again() {
+        unsafe { _ = CoInitializeEx(None, COINIT_MULTITHREADED) };
+        let p = Pixels { w: 32, h: 16, bgra: (0..512).flat_map(|i| if i % 32 < 16 { [200, 100, 50, 255] } else { [0; 4] }).collect() };
+        for ext in ["png", "jpg", "bmp"] {
+            let path = std::env::temp_dir().join(format!("rancor-test-{}.{ext}", std::process::id()));
+            save(&path, &p).unwrap();
+            let q = load(&path.to_string_lossy(), 0).unwrap();
+            std::fs::remove_file(&path).unwrap();
+            assert_eq!((q.w, q.h), (32, 16));
+            // A solid pixel, and one that was transparent.
+            assert!(q.bgra[..3].iter().zip([200, 100, 50]).all(|(a, b)| a.abs_diff(b) < 6), "{ext}");
+            assert_eq!(q.bgra[31 * 4 + 3], if ext == "png" { 0 } else { 255 }, "{ext}");
+        }
+        assert!(savable("JPG") && !savable("webp"));
     }
     #[test]
     fn blur_keeps_brightness() {

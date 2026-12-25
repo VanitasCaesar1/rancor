@@ -93,7 +93,7 @@ impl App {
     pub fn keep(&mut self, k: StashKind) {
         self.keep_as(k, None);
     }
-    fn keep_as(&mut self, k: StashKind, p: Option<Picture>) {
+    pub fn keep_as(&mut self, k: StashKind, p: Option<Picture>) {
         let gone = self.st.stash.push(k, util::now(), p);
         self.forget_pictures(gone);
     }
@@ -299,7 +299,7 @@ impl App {
 
     // A screenshot on offer.
 
-    fn offer(&mut self, id: u64, p: Pixels) {
+    pub fn offer(&mut self, id: u64, p: Pixels) {
         if !self.st.cfg.alerts.shots || self.game {
             return;
         }
@@ -364,8 +364,11 @@ impl App {
         self.expect();
         self.close(false);
         self.drop_shot();
+        let own = self.st.cfg.general.shots;
         util::thread("edit", move || {
-            apps::draw_on(&path);
+            if !own || !crate::files::draw_on(&path) {
+                apps::draw_on(&path);
+            }
         });
     }
 

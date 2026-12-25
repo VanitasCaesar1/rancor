@@ -118,6 +118,13 @@ impl App {
             Act::App(id) => self.app(&id),
             Act::Overview(Some(id)) if !self.st.wins.iter().any(|w| !w.minimized && self.st.owner.get(&w.hwnd) == Some(&id)) => self.act(Act::Windows(id), at),
             Act::Overview(only) => self.toggle_mission(only),
+            Act::Snap(_) if !self.st.cfg.general.shots => self.act(Act::Url("ms-screenclip:".into()), at),
+            Act::Snap(mode) => {
+                self.snap_mode_next = mode;
+                self.close(false);
+                // Our own panel should not be in the picture.
+                self.later(Tick::Snap, 350);
+            }
             Act::Windows(id) => self.open(What::Windows(id), Some(at.monitor), Some(at.from)),
             Act::Launch(id) => self.launch(id, false),
             Act::Admin(id) => self.launch(id, true),

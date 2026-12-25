@@ -275,6 +275,19 @@ impl Actor {
         }
         Ok(())
     }
+    /// Exactly there at once, as large as the box: what is in it is cut off or shows more, and is never scaled.
+    pub fn lie(&mut self, now: Instant, r: Rect) -> Result<()> {
+        self.resize((r.w.max(0.0), r.h.max(0.0)), self.round)?;
+        for (a, to) in [(&mut self.x, r.x), (&mut self.y, r.y), (&mut self.k, 1.0)] {
+            a.go(now, to, None);
+        }
+        unsafe {
+            self.outer.SetOffsetX2(r.x)?;
+            self.outer.SetOffsetY2(r.y)?;
+            self.scale.SetScaleX2(1.0)?;
+            self.scale.SetScaleY2(1.0)
+        }
+    }
     pub fn fade(&mut self, now: Instant, to: f32, spring: Option<Spring>) -> Result<()> {
         self.alpha.go(now, to, spring);
         unsafe {

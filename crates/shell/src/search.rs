@@ -4,6 +4,7 @@ use crate::ui::g;
 use crate::views::start::ROWS;
 use rancor_core::i18n::tr;
 use rancor_core::removal::Remove;
+use rancor_core::snap::Mode;
 use rancor_core::{calc, quickadd, search};
 
 /// The score of searching the web, below everything on this computer.
@@ -171,7 +172,7 @@ pub fn results(st: &State, query: &str) -> Vec<Hit> {
             v.push(app_hit(st, &a.id, s + known));
         }
     }
-    let commands: [(&'static str, char, Act); 13] = [
+    let commands: [(&'static str, char, Act); 14] = [
         ("Settings", g::SETTINGS, Act::Open(What::Settings(Page::General))),
         ("Lock", g::LOCK, Act::Session(Session::Lock)),
         ("Sleep", g::MOON, Act::Session(Session::Sleep)),
@@ -180,7 +181,8 @@ pub fn results(st: &State, query: &str) -> Vec<Hit> {
         ("Sign out", g::SIGN_OUT, Act::Session(Session::SignOut)),
         ("Focus", g::FOCUS, Act::Focus),
         ("Quick settings", g::SETTINGS, Act::Open(What::Quick(Quick::Main))),
-        ("Screenshot", g::PICTURE, Act::Url("ms-screenclip:".into())),
+        ("Screenshot", g::PICTURE, Act::Snap(Mode::Area)),
+        ("Copy text from the screen", g::TEXT, Act::Snap(Mode::Text)),
         ("Clipboard", g::STASH, Act::Open(What::Clips)),
         ("Colour picker", g::PICKER, Act::ColorPicker),
         ("Task Manager", g::SPEED, Act::Url("taskmgr.exe".into())),

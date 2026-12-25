@@ -332,6 +332,34 @@ impl<'a> Painter<'a> {
             unsafe { self.dc.FillEllipse(&D2D1_ELLIPSE { point: v2(x, y), radiusX: radius, radiusY: radius }, &b) }
         }
     }
+    /// The outline of an ellipse, the line inside the box.
+    pub fn oval(&self, a: Rect, width: f32, col: Color) {
+        let a = a.inset(width / 2.0, width / 2.0);
+        if let Some(b) = self.brush(col) {
+            unsafe { self.dc.DrawEllipse(&D2D1_ELLIPSE { point: v2(a.cx(), a.cy()), radiusX: (a.w / 2.0).max(0.0), radiusY: (a.h / 2.0).max(0.0) }, &b, width, None) }
+        }
+    }
+    /// A line drawn by hand: smooth through all of these points.
+    pub fn pen(&self, points: &[(f32, f32)], width: f32, col: Color) {
+        match points {
+            [] => return,
+            [(x, y)] => return self.circle(*x, *y, width / 2.0, col),
+            _ => {}
+        }
+        let mid = |a: (f32, f32), b: (f32, f32)| v2((a.0 + b.0) / 2.0, (a.1 + b.1) / 2.0);
+        let g = self.path(|s| unsafe {
+            let last = points[points.len() - 1];
+            s.BeginFigure(v2(points[0].0, points[0].1), D2D1_FIGURE_BEGIN_HOLLOW);
+            for w in points.windows(2).skip(1) {
+                s.AddQuadraticBezier(&D2D1_QUADRATIC_BEZIER_SEGMENT { point1: v2(w[0].0, w[0].1), point2: mid(w[0], w[1]) });
+            }
+            s.AddLine(v2(last.0, last.1));
+            s.EndFigure(D2D1_FIGURE_END_OPEN);
+        });
+        if let (Some(g), Some(b)) = (g, self.brush(col)) {
+            unsafe { self.dc.DrawGeometry(&g, &b, width, &self.gfx.shared.round) }
+        }
+    }
     fn path(&self, build: impl FnOnce(&ID2D1GeometrySink)) -> Option<ID2D1PathGeometry1> {
         unsafe {
             let g = self.gfx.factory.CreatePathGeometry().ok()?;

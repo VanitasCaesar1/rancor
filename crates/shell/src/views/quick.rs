@@ -161,7 +161,7 @@ fn main(ui: &mut Ui, mut a: Rect) {
             let dark = c.dark;
             Act::Set(Rc::new(move |c| c.look.theme = if dark { rancor_core::config::Theme::Light } else { rancor_core::config::Theme::Dark }))
         }),
-        (g::PICTURE, tr("Screenshot"), None, Act::Url("ms-screenclip:".into())),
+        (g::PICTURE, tr("Screenshot"), None, Act::Snap(Default::default())),
         (g::PICKER, tr("Colour picker"), None, Act::ColorPicker),
         (g::NIGHT, tr("Night light"), None, Act::Url("ms-settings:nightlight".into())),
         (g::CAST, tr("Cast"), None, Act::Url("ms-settings-connectabledevices:devicediscovery".into())),

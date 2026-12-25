@@ -132,6 +132,7 @@ pub enum Known {
     Pictures,
     Music,
     Videos,
+    Screenshots,
 }
 pub fn known(k: Known) -> Option<String> {
     let id = match k {
@@ -142,6 +143,7 @@ pub fn known(k: Known) -> Option<String> {
         Known::Pictures => FOLDERID_Pictures,
         Known::Music => FOLDERID_Music,
         Known::Videos => FOLDERID_Videos,
+        Known::Screenshots => FOLDERID_Screenshots,
     };
     unsafe { SHGetKnownFolderPath(&id, KF_FLAG_DONT_VERIFY, None) }.ok().map(crate::util::take).filter(|p| !p.is_empty())
 }

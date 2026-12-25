@@ -252,6 +252,8 @@ pub enum Act {
     Windows(String),
     /// All windows next to each other, or those of one app.
     Overview(Option<String>),
+    /// Take a picture of the screen.
+    Snap(rancor_core::snap::Mode),
     Launch(String),
     Admin(String),
     NewWindow(String),

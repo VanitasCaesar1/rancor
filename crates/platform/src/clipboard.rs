@@ -188,6 +188,15 @@ fn put(format: u32, data: &[u8]) -> bool {
         SetClipboardData(format, Some(HANDLE(g.0))).is_ok()
     }
 }
+/// A picture in both forms at once, when both are there already.
+pub fn write_picture(owner: isize, png: &[u8], p: &Pixels) -> bool {
+    unsafe {
+        let Some(_open) = Open::new(owner) else { return false };
+        let _ = EmptyClipboard();
+        // Both, because half of all programs know only one of them.
+        put(CF_DIB.0 as u32, &as_dib(p)) | put(RegisterClipboardFormatW(PNG), png)
+    }
+}
 pub fn write(owner: isize, c: &Clip) -> bool {
     unsafe {
         let Some(_open) = Open::new(owner) else { return false };

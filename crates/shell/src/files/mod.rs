@@ -4,6 +4,7 @@
 mod art;
 mod browser;
 mod drag;
+mod ink;
 pub mod kit;
 mod look;
 mod scroll;
@@ -34,6 +35,18 @@ use windows::Win32::UI::WindowsAndMessaging::*;
 /// What Windows knows the app by.
 pub const ID: &str = "Rancor.Files";
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum What {
+    Files,
+    Preview,
+    /// The preview, with everything to draw on a picture.
+    Draw,
+}
+/// Draw on a picture.
+pub fn draw_on(path: &str) -> bool {
+    begin(What::Draw, "--draw", path)
+}
+
 /// Show a folder, the bin or a file in its folder. `what` may also be one of the names the shell
 /// has for them. False when it is none of these.
 pub fn open(what: &str) -> bool {
@@ -50,13 +63,16 @@ pub fn open(what: &str) -> bool {
 }
 /// The same for something in its folder.
 pub fn open_with(path: &str) -> bool {
+    begin(What::Files, "--files", path)
+}
+fn begin(what: What, how: &str, path: &str) -> bool {
     use std::os::windows::process::CommandExt;
-    if win::ask(false, path) {
+    if win::ask(what, path) {
         return true;
     }
     // A backslash before the closing quote would become part of the path.
     let slash = if path.ends_with('\\') { "\\" } else { "" };
-    std::env::current_exe().and_then(|e| std::process::Command::new(e).arg("--files").raw_arg(format!("\"{path}{slash}\"")).spawn()).is_ok()
+    std::env::current_exe().and_then(|e| std::process::Command::new(e).arg(how).raw_arg(format!("\"{path}{slash}\"")).spawn()).is_ok()
 }
 /// Whoever runs is to end, so that the program can be replaced.
 pub fn leave() {
@@ -290,8 +306,8 @@ impl App {
                 }
                 continue;
             }
-            if let Ev::Ask(preview, path) = e {
-                self.asked(preview, &path);
+            if let Ev::Ask(what, path) = e {
+                self.asked(what, &path);
                 self.wishes(&mut later);
                 continue;
             }
@@ -332,7 +348,9 @@ impl App {
                     Wish::Later(f) => later.push(f),
                     Wish::Look(owner, i) => {
                         if let Some(l) = &mut self.look {
-                            let _ = l.show(&mut self.env, i);
+                            if !l.busy() {
+                                let _ = l.show(&mut self.env, i);
+                            }
                         } else {
                             self.look = Look::new(&mut self.env, i, Some(owner)).ok();
                         }
@@ -358,8 +376,12 @@ impl App {
                     Wish::Window(p) => self.window(&p),
                     Wish::Close(h) => {
                         self.browsers.retain(|b| b.h() != h);
-                        if self.look.as_ref().is_some_and(|l| l.owner == Some(h)) {
-                            self.env.wishes.push(Wish::Unlook);
+                        if let Some(l) = self.look.as_mut().filter(|l| l.owner == Some(h)) {
+                            if l.busy() {
+                                l.owner = None;
+                            } else {
+                                self.env.wishes.push(Wish::Unlook);
+                            }
                         }
                         win::destroy(h);
                     }
@@ -370,9 +392,13 @@ impl App {
             unsafe { PostQuitMessage(0) };
         }
     }
-    fn asked(&mut self, preview: bool, path: &str) {
-        if preview {
+    fn asked(&mut self, what: What, path: &str) {
+        if what != What::Files {
             let Some(i) = rancor_platform::folder::one(path) else { return };
+            // Nobody loses what they are drawing because of another picture.
+            if self.look.as_ref().is_some_and(|l| l.busy()) {
+                return self.look.as_ref().unwrap().front();
+            }
             match &mut self.look {
                 Some(l) => {
                     l.owner = None;
@@ -380,6 +406,9 @@ impl App {
                     l.front();
                 }
                 None => self.look = Look::new(&mut self.env, i, None).ok(),
+            }
+            if let Some(l) = self.look.as_mut().filter(|_| what == What::Draw) {
+                l.draw_soon();
             }
         } else if let Some(b) = self.browsers.iter().find(|b| b.shows(path)) {
             b.front();
@@ -428,11 +457,11 @@ fn look_up(e: &mut Env) {
     e.gfx.shared.set_family(&cfg.look.font);
 }
 
-/// `--files [folder or file]` or `--preview file`.
-pub fn start(preview: bool, path: &str) -> Result<()> {
+/// `--files [folder or file]`, `--preview file` or `--draw file`.
+pub fn start(what: What, path: &str) -> Result<()> {
     let full = |p: &str| if matches!(p, "" | "bin" | "recents") { p.to_string() } else { std::path::absolute(p).map_or(p.into(), |p| p.to_string_lossy().into_owned()) };
     let path = &full(path);
-    if win::ask(preview, path) {
+    if win::ask(what, path) {
         return Ok(());
     }
     unsafe { windows::Win32::UI::Shell::SetCurrentProcessExplicitAppUserModelID(&windows::core::HSTRING::from(ID))? };
@@ -461,9 +490,13 @@ pub fn start(preview: bool, path: &str) -> Result<()> {
     look_up(&mut env);
     env.mend();
     let mut app = App { env, browsers: vec![], look: None, said, painted: Instant::now() };
-    if preview {
+    if what != What::Files {
         let i = rancor_platform::folder::one(path).ok_or(windows::Win32::Foundation::E_INVALIDARG)?;
-        app.look = Some(Look::new(&mut app.env, i, None)?);
+        let mut l = Look::new(&mut app.env, i, None)?;
+        if what == What::Draw {
+            l.draw_soon();
+        }
+        app.look = Some(l);
     } else {
         app.browsers.push(Browser::new(&mut app.env, path)?);
     }

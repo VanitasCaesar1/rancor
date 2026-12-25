@@ -79,6 +79,8 @@ pub enum Tick {
     Switcher,
     /// The windows are back at their places.
     Mission,
+    /// A second until a picture of the screen is taken.
+    Snap,
     /// Pictures have arrived.
     Icons,
     /// The pointer has rested on a result.
@@ -171,11 +173,17 @@ pub struct App {
     pub run: Run,
     pub link: Link,
     rx: Receiver<Msg>,
-    host: isize,
+    pub host: isize,
     pub to: Services,
     pub screens: Vec<Overlay>,
     pub shown: Shown,
     pub mission: Option<crate::mission::Mission>,
+    /// A picture of the screen is being taken, or will be when the seconds are over.
+    pub snap: Option<crate::snap::Snap>,
+    pub count: Option<crate::snap::Count>,
+    /// The last box, and its screen.
+    pub snap_last: Option<(isize, Rect)>,
+    pub snap_mode_next: rancor_core::snap::Mode,
     pub desks: os::desks::Desks,
     pub dirty: u32,
     timers: Vec<(Tick, Instant)>,
@@ -306,6 +314,10 @@ impl App {
             screens: vec![],
             shown: Shown::default(),
             mission: None,
+            snap: None,
+            count: None,
+            snap_last: None,
+            snap_mode_next: Default::default(),
             desks: Default::default(),
             dirty: topic::ALL,
             timers: vec![],
@@ -631,6 +643,7 @@ impl App {
                 self.look_around();
             }
             Tick::Mission => self.drop_mission(),
+            Tick::Snap => self.snap_tick(),
             Tick::Passing => {
                 if let Some(p) = self.passing.take() {
                     let ours = self.screens.iter().any(|s| s.input == p.holder);
@@ -787,7 +800,7 @@ impl App {
     // What the system says.
 
     fn event(&mut self, e: Ev) {
-        if self.mission_event(&e) {
+        if self.snap_event(&e) || self.mission_event(&e) {
             return;
         }
         match e {
@@ -878,7 +891,8 @@ impl App {
             }
             return;
         }
-        if ACTIVATED.contains(&code) {
+        // While a picture is taken nothing comes before it, and who was in front stays the one in front.
+        if ACTIVATED.contains(&code) && self.snap.is_none() {
             self.activated();
             for s in &self.screens {
                 s.raise();
@@ -1098,6 +1112,9 @@ impl App {
                 self.dirty |= topic::STATS;
             }
             Msg::Copied(c) => self.copied(c),
+            Msg::Snapped(Some(c)) => self.snapped(c),
+            Msg::Snapped(None) => self.say(tr("The picture could not be saved"), ""),
+            Msg::Read(t) => self.read_out(t),
             Msg::Dragged => self.drag_on(),
             Msg::Taken(yes) => self.taken(yes),
             Msg::Icon(k, p) => {
@@ -1399,11 +1416,13 @@ impl App {
         keys::WIN.store(on && g.win_key, Relaxed);
         keys::ALT_TAB.store(on && g.alt_tab, Relaxed);
         keys::OVERVIEW.store(on && g.overview, Relaxed);
+        keys::SHOTS.store(on && g.shots, Relaxed);
+        keys::PRINT.store(on && g.shots && rancor_platform::system::snips_on_print(), Relaxed);
         keys::VOLUME.store(on && g.media_keys, Relaxed);
         // The list of Windows does the job when ours has nothing to show.
         let clips = g.clips_key && self.st.cfg.feeds.clipboard;
         keys::CLIPS.store(on && clips, Relaxed);
-        if on && !self.game && (g.win_key || g.alt_tab || g.overview || g.media_keys || clips) {
+        if on && !self.game && (g.win_key || g.alt_tab || g.overview || g.media_keys || g.shots || clips) {
             keys::start(self.link.post(Msg::Key));
         } else {
             keys::stop();

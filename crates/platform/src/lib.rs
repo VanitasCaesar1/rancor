@@ -19,6 +19,7 @@ pub mod notify;
 pub mod pdf;
 pub mod power;
 pub mod privacy;
+pub mod snap;
 pub mod sqlite;
 pub mod stats;
 pub mod system;
