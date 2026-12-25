@@ -27,7 +27,7 @@ The first version of Rancor.
 
 - When nothing moves, the screen rests. A long title used to go round for ever and the bars of the song never stood still, so
   Windows drew every frame of the screen for them. A title now passes by once, and again when pointed at.
-- Far fewer wake-ups while idle, and about a fifth less memory.
+- Far fewer wake-ups while idle, and about a fifth less memory after start.
 - The icons of Start are there before it is opened, and panels open a little quicker.
 
 ### Better, from Smooth after 0.4.0
