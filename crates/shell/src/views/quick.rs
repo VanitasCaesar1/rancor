@@ -2,9 +2,9 @@
 use super::bar::{battery_glyph, net_glyph, percent, volume_glyph};
 use crate::state::*;
 use crate::ui::*;
-use smooth_core::i18n::tr;
-use smooth_core::{rect, Rect};
-use smooth_platform::power::Mode;
+use rancor_core::i18n::tr;
+use rancor_core::{rect, Rect};
+use rancor_platform::power::Mode;
 use std::rc::Rc;
 
 const W: f32 = 384.0;
@@ -14,7 +14,7 @@ const TRAY_COLS: usize = 8;
 fn tray(st: &State) -> Vec<usize> {
     st.tray.iter().enumerate().filter(|(_, i)| !i.hidden && !i.of_windows() && i.image.is_some()).map(|(i, _)| i).collect()
 }
-fn brightness(st: &State, ctx: Ctx) -> Option<&smooth_platform::power::Screen> {
+fn brightness(st: &State, ctx: Ctx) -> Option<&rancor_platform::power::Screen> {
     st.screens.iter().find(|s| s.monitor == ctx.monitor).or(st.screens.first())
 }
 
@@ -63,8 +63,9 @@ fn head(ui: &mut Ui, a: &mut Rect, title: &str, switch: Option<(bool, Act)>) {
 #[allow(clippy::too_many_arguments)]
 fn wide(ui: &mut Ui, r: Rect, glyph: char, title: &str, sub: &str, on: bool, act: Act, more: Option<Act>) {
     let c = ui.c;
-    ui.p.fill(r, 17.0, if on { c.accent.alpha(0.24) } else { c.card });
-    let s = ui.spot(r, &format!("{title}: {sub}"), 17.0, act);
+    let q = r.h / 2.0;
+    ui.pane(r, q, if on { c.accent.alpha(0.26) } else { c.card });
+    let s = ui.spot(r, &format!("{title}: {sub}"), q, act);
     s.role = Role::Toggle(on);
     let mut a = r.inset(11.0, 0.0);
     let i = a.cut_left(36.0).center(36.0, 36.0);
@@ -74,7 +75,7 @@ fn wide(ui: &mut Ui, r: Rect, glyph: char, title: &str, sub: &str, on: bool, act
     if let Some(m) = more {
         let b = a.cut_right(22.0);
         ui.p.icon(g::RIGHT, b, 11.0, c.dim);
-        ui.spot(rect(b.x - 6.0, r.y, r.right() - b.x + 6.0, r.h), &format!("{title}: {}", tr("more")), 17.0, m);
+        ui.spot(rect(b.x - 6.0, r.y, r.right() - b.x + 6.0, r.h), &format!("{title}: {}", tr("more")), q, m);
     }
     ui.text(title, rect(a.x, a.cy() - 18.0, a.w, 18.0), 13.0, 600, c.text);
     ui.text(sub, rect(a.x, a.cy() + 1.0, a.w, 16.0), 11.5, 400, c.dim);
@@ -83,10 +84,10 @@ fn wide(ui: &mut Ui, r: Rect, glyph: char, title: &str, sub: &str, on: bool, act
 fn small(ui: &mut Ui, r: Rect, glyph: char, label: &str, on: Option<bool>, act: Act) {
     let c = ui.c;
     let lit = on == Some(true);
-    ui.p.fill(r, 15.0, if lit { c.accent } else { c.card });
+    ui.pane(r, 22.0, if lit { c.accent } else { c.card });
     ui.p.icon(glyph, rect(r.x, r.y + 9.0, r.w, 24.0), 17.0, if lit { c.on_accent } else { c.text });
     ui.center(label, rect(r.x + 3.0, r.bottom() - 25.0, r.w - 6.0, 16.0), 10.8, 400, if lit { c.on_accent } else { c.dim });
-    let s = ui.spot(r, label, 15.0, act);
+    let s = ui.spot(r, label, 22.0, act);
     if let Some(v) = on {
         s.role = Role::Toggle(v);
     }
@@ -158,7 +159,7 @@ fn main(ui: &mut Ui, mut a: Rect) {
         (g::FOCUS, tr("Focus"), Some(focus), if focus { Act::TimerStop } else { Act::Focus }),
         (g::BRUSH, if c.dark { tr("Dark") } else { tr("Light") }, Some(c.dark), {
             let dark = c.dark;
-            Act::Set(Rc::new(move |c| c.look.theme = if dark { smooth_core::config::Theme::Light } else { smooth_core::config::Theme::Dark }))
+            Act::Set(Rc::new(move |c| c.look.theme = if dark { rancor_core::config::Theme::Light } else { rancor_core::config::Theme::Dark }))
         }),
         (g::PICTURE, tr("Screenshot"), None, Act::Url("ms-screenclip:".into())),
         (g::PICKER, tr("Colour picker"), None, Act::ColorPicker),
@@ -199,7 +200,7 @@ fn main(ui: &mut Ui, mut a: Rect) {
     if let Some(b) = &st.battery {
         ui.p.icon(battery_glyph(b), foot.cut_left(24.0), 18.0, c.text);
         foot.cut_left(6.0);
-        let left = b.minutes.map(|m| format!(" · {}", smooth_core::date::span(m as i64 * 60))).unwrap_or_default();
+        let left = b.minutes.map(|m| format!(" · {}", rancor_core::date::span(m as i64 * 60))).unwrap_or_default();
         ui.text(&format!("{}%{left}", b.percent), foot, 12.5, 400, c.dim);
     } else if let Some(m) = st.in_use.microphone.first() {
         ui.p.icon(g::MIC, foot.cut_left(20.0), 14.0, c.warn);
@@ -262,7 +263,7 @@ fn power(ui: &mut Ui, mut a: Rect) {
         } else if b.plugged {
             tr("Plugged in").to_string()
         } else {
-            b.minutes.map_or(tr("On battery").to_string(), |m| format!("{} {}", smooth_core::date::span(m as i64 * 60), tr("left")))
+            b.minutes.map_or(tr("On battery").to_string(), |m| format!("{} {}", rancor_core::date::span(m as i64 * 60), tr("left")))
         };
         ui.text(&sub, rect(r.x, r.cy() + 2.0, r.w, 18.0), 12.5, 400, c.dim);
     }

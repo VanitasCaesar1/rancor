@@ -1,8 +1,8 @@
 //! A small vocabulary for drawing interface: rounded boxes, text, icons, rings, charts.
 //! All coordinates are device-independent pixels.
 use crate::gfx::Gfx;
-use smooth_shapes::color::Color;
-use smooth_shapes::{rect, Rect};
+use rancor_shapes::color::Color;
+use rancor_shapes::{rect, Rect};
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -242,6 +242,23 @@ impl<'a> Painter<'a> {
         let q = (radius - width / 2.0).max(0.0).min(a.w / 2.0).min(a.h / 2.0);
         if let Some(b) = self.brush(col) {
             unsafe { self.dc.DrawRoundedRectangle(&D2D1_ROUNDED_RECT { rect: r(a), radiusX: q, radiusY: q }, &b, width, None) }
+        }
+    }
+    /// An outline lit from the upper left, or from straight above.
+    pub fn stroke_gradient(&self, a: Rect, radius: f32, width: f32, stops: &[(f32, Color)], slanted: bool) {
+        let a = a.inset(width / 2.0, width / 2.0);
+        if a.w <= 0.0 || a.h <= 0.0 || !self.sees(a) {
+            return;
+        }
+        let q = (radius - width / 2.0).max(0.0).min(a.w / 2.0).min(a.h / 2.0);
+        if let Some(b) = self.gradient(stops, (a.x, a.y), (if slanted { a.right() } else { a.x }, a.bottom())) {
+            unsafe { self.dc.DrawRoundedRectangle(&D2D1_ROUNDED_RECT { rect: r(a), radiusX: q, radiusY: q }, &b, width, None) }
+        }
+    }
+    /// A straight line with round ends.
+    pub fn line(&self, from: (f32, f32), to: (f32, f32), width: f32, col: Color) {
+        if let Some(b) = self.brush(col) {
+            unsafe { self.dc.DrawLine(v2(from.0, from.1), v2(to.0, to.1), &b, width, &self.gfx.shared.round) }
         }
     }
     pub fn circle(&self, x: f32, y: f32, radius: f32, col: Color) {

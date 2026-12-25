@@ -4,9 +4,9 @@
 //! compositor, and everything else is an expression of them, so no part can lag behind another.
 use crate::effect::Effect;
 use crate::gfx::Gfx;
-use smooth_motion::{Animated, Spring};
-use smooth_shapes::color::{Color, Palette};
-use smooth_shapes::{rect, Rect};
+use rancor_motion::{Animated, Spring};
+use rancor_shapes::color::{Color, Palette};
+use rancor_shapes::{rect, Rect};
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::time::{Duration, Instant};
@@ -41,6 +41,7 @@ pub struct GlassStyle {
     pub backdrop: Backdrop,
     pub shadow: CompositionNineGridBrush,
     pub shadow_reach: f32,
+    pub scale: f32,
 }
 
 impl GlassStyle {
@@ -55,8 +56,33 @@ impl GlassStyle {
         let nine = gfx.compositor.CreateNineGridBrush()?;
         nine.SetInsets(inset)?;
         nine.SetSource(layer.brush())?;
-        Ok(GlassStyle { backdrop, shadow: nine, shadow_reach: reach })
+        Ok(GlassStyle { backdrop, shadow: nine, shadow_reach: reach, scale })
     }
+}
+
+fn tone(source: windows::Graphics::Effects::IGraphicsEffect, p: &Palette) -> Result<windows::Graphics::Effects::IGraphicsEffect> {
+    Ok(Effect::tone(source.cast()?, p.tone.low, p.tone.high, p.tone.bend))
+}
+
+/// A line along the edge of the glass. `inset`: how far its middle is from the edge.
+pub struct Line {
+    pub inset: f32,
+    pub width: f32,
+    /// From the upper left to the lower right corner instead of straight down.
+    pub slanted: bool,
+    pub stops: Vec<(f32, Color)>,
+}
+/// What makes a flat shape look like a thick piece of glass: a dark line outside, light gathered in
+/// the rounded edge, and a sharp highlight where the light comes from and where it leaves again.
+pub fn edge(p: &Palette) -> [Line; 4] {
+    let w = |k: f32| p.rim.alpha(p.rim.a * k);
+    let band = |inset, width, k: f32| Line { inset, width, slanted: false, stops: vec![(0.0, w(k)), (0.5, w(k * 0.25)), (1.0, w(k * 0.7))] };
+    [
+        Line { inset: -0.5, width: 1.0, slanted: false, stops: vec![(0.0, p.edge.alpha(p.edge.a * 0.7)), (1.0, p.edge)] },
+        band(3.0, 6.0, 0.07),
+        band(1.5, 3.0, 0.12),
+        Line { inset: 0.5, width: 1.0, slanted: true, stops: vec![(0.0, w(1.0)), (0.25, w(0.42)), (0.5, w(0.2)), (0.75, w(0.34)), (1.0, w(0.75))] },
+    ]
 }
 
 fn shadow_pixels(n: u32, reach: f32, corner: f32, strength: f32) -> Vec<u8> {
@@ -150,13 +176,6 @@ impl Glass {
 
         let rim = c.CreateShapeVisual()?;
         rim.SetSize(Vector2 { X: overlay.0, Y: overlay.1 })?;
-        let line = c.CreateRoundedRectangleGeometry()?;
-        line.StartAnimation(h!("Offset"), &expr(h!("Vector2(g.px - g.w * g.ax + 0.5, g.py - g.h * g.ay + 0.5)"))?)?;
-        line.StartAnimation(h!("Size"), &expr(h!("Vector2(Max(g.w - 1, 0), Max(g.h - 1, 0))"))?)?;
-        line.StartAnimation(h!("CornerRadius"), &expr(h!("Vector2(Min(g.r, g.h / 2) - 0.5, Min(g.r, g.h / 2) - 0.5)"))?)?;
-        let shape = c.CreateSpriteShapeWithGeometry(&line)?;
-        shape.SetStrokeThickness(1.0)?;
-        rim.Shapes()?.Append(&shape)?;
 
         let kids = root.Children()?;
         kids.InsertAtTop(&shadow)?;
@@ -194,6 +213,26 @@ impl Glass {
         self.frost.replace(Some(v));
         Ok(())
     }
+    /// One of the lines light draws along the edge.
+    fn line(&self, l: &Line, scale: f32) -> Result<CompositionSpriteShape> {
+        let c = &self.gfx.compositor;
+        // Hairlines stay hairlines on a sharper screen, only the soft bands grow.
+        let (w, i) = if l.width > 1.0 { (l.width * scale, l.inset * scale) } else { (l.width, l.inset) };
+        let geo = c.CreateRoundedRectangleGeometry()?;
+        geo.StartAnimation(h!("Offset"), &self.expr(&HSTRING::from(format!("Vector2(g.px - g.w * g.ax + ({i}), g.py - g.h * g.ay + ({i}))")))?)?;
+        geo.StartAnimation(h!("Size"), &self.expr(&HSTRING::from(format!("Vector2(Max(g.w - 2 * ({i}), 0), Max(g.h - 2 * ({i}), 0))")))?)?;
+        geo.StartAnimation(h!("CornerRadius"), &self.expr(&HSTRING::from(format!("Vector2(Max(Min(g.r, g.h / 2) - ({i}), 0), Max(Min(g.r, g.h / 2) - ({i}), 0))")))?)?;
+        let shape = c.CreateSpriteShapeWithGeometry(&geo)?;
+        shape.SetStrokeThickness(w)?;
+        let brush = c.CreateLinearGradientBrush()?;
+        brush.SetStartPoint(Vector2 { X: 0.0, Y: 0.0 })?;
+        brush.SetEndPoint(Vector2 { X: if l.slanted { 1.0 } else { 0.0 }, Y: 1.0 })?;
+        for (at, col) in &l.stops {
+            brush.ColorStops()?.Append(&c.CreateColorGradientStopWithOffsetAndColor(*at, ui_color(*col))?)?;
+        }
+        shape.SetStrokeBrush(&brush)?;
+        Ok(shape)
+    }
     /// A formula in which `g` is the shape.
     fn expr(&self, e: &HSTRING) -> Result<ExpressionAnimation> {
         let x = self.gfx.compositor.CreateExpressionAnimationWithExpression(e)?;
@@ -207,12 +246,17 @@ impl Glass {
             Backdrop::Live => {
                 // Raw blur washes colours out; put some life back.
                 let src = CompositionEffectSourceParameter::Create(h!("behind"))?;
-                let fx = Effect::saturation(src.cast::<IGraphicsEffectSource>()?, if p.dark { 1.55 } else { 1.35 });
-                let brush = c.CreateEffectFactory(&fx)?.CreateBrush()?;
+                let fx = Effect::saturation(src.cast::<IGraphicsEffectSource>()?, if p.dark { 1.6 } else { 1.4 });
+                let brush = c.CreateEffectFactory(&tone(fx, p)?)?.CreateBrush()?;
                 brush.SetSourceParameter(h!("behind"), &c.CreateHostBackdropBrush()?)?;
                 self.backdrop.SetBrush(&brush)?;
             }
-            Backdrop::Wallpaper(b) => self.backdrop.SetBrush(b)?,
+            Backdrop::Wallpaper(b) => {
+                let src = CompositionEffectSourceParameter::Create(h!("behind"))?;
+                let brush = c.CreateEffectFactory(&tone(src.cast()?, p)?)?.CreateBrush()?;
+                brush.SetSourceParameter(h!("behind"), b)?;
+                self.backdrop.SetBrush(&brush)?;
+            }
             Backdrop::Solid => self.backdrop.SetBrush(&c.CreateColorBrushWithColor(ui_color(p.solid))?)?,
         }
         if let Some(f) = &*self.frost.borrow() {
@@ -243,12 +287,11 @@ impl Glass {
         tint.ColorStops()?.Append(&c.CreateColorGradientStopWithOffsetAndColor(1.0, ui_color(p.tint.1))?)?;
         self.tint.SetBrush(&tint)?;
 
-        let rim = c.CreateLinearGradientBrush()?;
-        rim.SetStartPoint(Vector2 { X: 0.0, Y: 0.0 })?;
-        rim.SetEndPoint(Vector2 { X: 0.0, Y: 1.0 })?;
-        rim.ColorStops()?.Append(&c.CreateColorGradientStopWithOffsetAndColor(0.0, ui_color(p.rim))?)?;
-        rim.ColorStops()?.Append(&c.CreateColorGradientStopWithOffsetAndColor(1.0, ui_color(p.rim.alpha(p.rim.a * 0.3)))?)?;
-        self.rim.Shapes()?.GetAt(0)?.cast::<CompositionSpriteShape>()?.SetStrokeBrush(&rim)?;
+        let lines = self.rim.Shapes()?;
+        lines.Clear()?;
+        for l in edge(p) {
+            lines.Append(&self.line(&l, s.scale)?)?;
+        }
 
         self.shadow.SetBrush(&s.shadow)?;
         let r = s.shadow_reach;

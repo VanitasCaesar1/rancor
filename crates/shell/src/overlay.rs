@@ -6,15 +6,15 @@ use crate::surface::{px, Cx, Place, Surface};
 use crate::ui::{Ctx, Spot};
 use crate::views;
 use crate::win;
-use smooth_compose::parts::{Frame, Lens};
-use smooth_compose::play::{Away, Carrier, Held, Touch};
-use smooth_compose::{Backdrop, Bitmap, Gfx, GlassStyle, Layer, Thumbs};
-use smooth_core::config::{Edge, Island};
-use smooth_core::{rect, Rect};
-use smooth_motion::Motion;
-use smooth_platform::taskbar::Strip;
-use smooth_platform::util::Monitor;
-use smooth_platform::wins::Landing;
+use rancor_compose::parts::{Frame, Lens};
+use rancor_compose::play::{Away, Carrier, Held, Touch};
+use rancor_compose::{Backdrop, Bitmap, Gfx, GlassStyle, Layer, Thumbs};
+use rancor_core::config::{Edge, Island};
+use rancor_core::{rect, Rect};
+use rancor_motion::Motion;
+use rancor_platform::taskbar::Strip;
+use rancor_platform::util::Monitor;
+use rancor_platform::wins::Landing;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 use windows::core::*;
@@ -173,7 +173,7 @@ impl Overlay {
         let scale = m.scale * st.cfg.general.size.factor();
         let c = &gfx.compositor;
         // Not the topmost layer: live pictures of windows go above it.
-        let target = unsafe { c.cast::<ICompositorDesktopInterop>()?.CreateDesktopWindowTarget(smooth_platform::util::hwnd(show), false)? };
+        let target = unsafe { c.cast::<ICompositorDesktopInterop>()?.CreateDesktopWindowTarget(rancor_platform::util::hwnd(show), false)? };
         let root = c.CreateContainerVisual()?;
         target.SetRoot(&root)?;
         let (bars, panels) = (c.CreateContainerVisual()?, c.CreateContainerVisual()?);
@@ -725,7 +725,7 @@ impl Overlay {
         let h = w * to.h / to.w;
         let on = |at: i32, size: f32, all: i32| (at as f32 - size / 2.0).clamp(12.0 * k, (all as f32 - size - 12.0 * k).max(12.0 * k));
         let from = rect(on(at.0 - self.m.x, w, self.m.w), on(at.1 - self.m.y, h, self.m.h), w, h);
-        let v = smooth_compose::play::fly(&self.gfx, b, k, from, to, views::bar::SHOT_ROUND * k, f.fresh, time).ok()?;
+        let v = rancor_compose::play::fly(&self.gfx, b, k, from, to, views::bar::SHOT_ROUND * k, f.fresh, time).ok()?;
         self.panels.Children().and_then(|c| c.InsertAtTop(&v)).ok()?;
         self.flights.push((v, Instant::now() + time));
         Some(time)

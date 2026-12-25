@@ -1,8 +1,8 @@
 //! Open windows: which there are, whose they are, and what can be done with them.
 use crate::util::{file_stem, hwnd, id, process_path, text};
 use crate::Post;
-use smooth_core::layout::land;
-use smooth_core::{rect, Rect};
+use rancor_core::layout::land;
+use rancor_core::{rect, Rect};
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};

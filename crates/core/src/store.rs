@@ -125,7 +125,7 @@ mod tests {
     }
     #[test]
     fn broken_file_is_kept() {
-        let p = std::env::temp_dir().join(format!("smooth-test-{}.json", std::process::id()));
+        let p = std::env::temp_dir().join(format!("rancor-test-{}.json", std::process::id()));
         std::fs::write(&p, "{oops").unwrap();
         let v: Vec<Todo> = load(&p);
         assert!(v.is_empty() && p.with_extension("bad").exists());
@@ -136,7 +136,7 @@ mod tests {
     }
     #[test]
     fn reads_what_editors_write() {
-        let p = std::env::temp_dir().join(format!("smooth-read-{}.txt", std::process::id()));
+        let p = std::env::temp_dir().join(format!("rancor-read-{}.txt", std::process::id()));
         let bad = p.with_extension("bad");
         assert_eq!(read(&p), None);
         for (bytes, text, kept) in [(&b"\xef\xbb\xbf\xc5\xbb"[..], "Ż", false), (b"\xff\xfe\x7b\x01a\0", "Ża", false), (b"a = \xaf", "a = \u{fffd}", true)] {

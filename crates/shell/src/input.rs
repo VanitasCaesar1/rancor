@@ -8,12 +8,13 @@ use crate::ui::Role;
 use crate::uia::Ask;
 use crate::views::topic;
 use crate::win::{self, Button, Ev};
-use smooth_core::config::Island;
-use smooth_core::edit::{Move, TextBox};
-use smooth_core::i18n::tr;
-use smooth_core::layout::{drop_index, move_item};
-use smooth_core::{rect, Rect};
-use smooth_platform::{audio, clipboard, keys, util, wins};
+use rancor_core::color::TINT;
+use rancor_core::config::Island;
+use rancor_core::edit::{Move, TextBox};
+use rancor_core::i18n::tr;
+use rancor_core::layout::{drop_index, move_item};
+use rancor_core::{rect, Rect};
+use rancor_platform::{audio, clipboard, keys, util, wins};
 use std::sync::atomic::Ordering::Relaxed;
 use std::time::{Duration, Instant};
 use windows::Win32::UI::Input::KeyboardAndMouse::*;
@@ -430,8 +431,8 @@ impl App {
                         }
                         let act = match (&spot.alt, slot) {
                             (Act::None, _) if self.is_island(n, slot) => Act::Open(What::Menu(Menu::Bar)),
-                            (Act::TrayMenu(i), _) if win::held(VK_SHIFT) => match self.st.tray.get(*i).map(smooth_platform::tray::owner_pid) {
-                                Some(p) if !smooth_platform::wins::is_shell(p) => Act::Open(What::Menu(Menu::Tray(p))),
+                            (Act::TrayMenu(i), _) if win::held(VK_SHIFT) => match self.st.tray.get(*i).map(rancor_platform::tray::owner_pid) {
+                                Some(p) if !rancor_platform::wins::is_shell(p) => Act::Open(What::Menu(Menu::Tray(p))),
                                 _ => spot.alt,
                             },
                             _ => spot.alt,
@@ -513,7 +514,7 @@ impl App {
                 for x in self.st.screens.iter_mut().filter(|x| x.monitor == *m) {
                     x.level = v;
                 }
-                let _ = self.to.light.send(smooth_platform::power::Cmd::Set(*m, v));
+                let _ = self.to.light.send(rancor_platform::power::Cmd::Set(*m, v));
                 self.dirty |= topic::SOUND;
             }
             Slide::Seek => {
@@ -522,13 +523,13 @@ impl App {
                     self.dirty |= topic::MEDIA;
                 }
             }
-            Slide::Tint => self.set(|c| c.look.tint = 0.3 + 0.65 * v),
+            Slide::Tint => self.set(|c| c.look.tint = TINT.0 + (TINT.1 - TINT.0) * v),
         }
     }
     fn slide_end(&mut self, s: &Slide) {
         // A song is moved once, when the finger lifts.
         if let (Slide::Seek, Some(t)) = (s, &self.st.track) {
-            let _ = self.to.media.send(smooth_platform::media::Cmd::Seek(t.position));
+            let _ = self.to.media.send(rancor_platform::media::Cmd::Seek(t.position));
         }
     }
 
@@ -1060,7 +1061,7 @@ impl App {
         let fits = |h: &isize| {
             let Some(w) = st.wins.iter().find(|w| w.hwnd == *h) else { return false };
             let app = st.owner.get(h).map(|o| st.app_name(o)).unwrap_or_default();
-            q.is_empty() || smooth_core::search::score(&q, &app).max(smooth_core::search::score(&q, &w.title)).is_some()
+            q.is_empty() || rancor_core::search::score(&q, &app).max(rancor_core::search::score(&q, &w.title)).is_some()
         };
         let v: Vec<isize> = self.switch_all.iter().filter(|h| fits(h)).copied().collect();
         self.st.switch = v;
@@ -1101,7 +1102,7 @@ impl App {
         }
     }
     pub fn dropped(&mut self, _h: isize, files: Vec<String>, text: Option<String>) {
-        use smooth_core::stash::StashKind;
+        use rancor_core::stash::StashKind;
         if !files.is_empty() {
             self.keep(StashKind::Files(files));
         } else if let Some(t) = text.filter(|t| !t.trim().is_empty()) {

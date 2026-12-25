@@ -2,11 +2,11 @@
 use super::bar::{greeting, music_color};
 use crate::state::*;
 use crate::ui::*;
-use smooth_compose::Align;
-use smooth_core::date::{clock, countdown, minutes};
-use smooth_core::i18n::{capital, long_date, month, tr, weekday_short};
-use smooth_core::stash::StashKind;
-use smooth_core::{rect, Rect};
+use rancor_compose::Align;
+use rancor_core::date::{clock, countdown, minutes};
+use rancor_core::i18n::{capital, long_date, month, tr, weekday_short};
+use rancor_core::stash::StashKind;
+use rancor_core::{rect, Rect};
 
 const W: f32 = 456.0;
 const PAD: f32 = 18.0;
@@ -25,7 +25,7 @@ fn weeks(st: &State) -> usize {
     if !st.month {
         return 1;
     }
-    let first = smooth_core::date::Date::new(st.day.y, st.day.m, 1);
+    let first = rancor_core::date::Date::new(st.day.y, st.day.m, 1);
     let start = first.week_start(st.cfg.general.week_starts_monday);
     ((first.days() - start.days()) as usize + first.month_len() as usize).div_ceil(7)
 }
@@ -146,7 +146,7 @@ fn media(ui: &mut Ui, r: Rect) {
     let mut top = a.cut_top(40.0);
     if t.sources > 1 {
         let b = top.cut_right(30.0);
-        ui.icon_button(rect(b.x, b.y, 28.0, 28.0), g::CAST, tr("Another player"), Act::Media(smooth_platform::media::Cmd::Other));
+        ui.icon_button(rect(b.x, b.y, 28.0, 28.0), g::CAST, tr("Another player"), Act::Media(rancor_platform::media::Cmd::Other));
     }
     ui.text(&t.title, rect(top.x, top.y, top.w, 21.0), 14.5, 600, c.text);
     ui.text(if t.artist.is_empty() { tr("Unknown artist") } else { &t.artist }, rect(top.x, top.y + 20.0, top.w, 18.0), 12.5, 400, c.dim);
@@ -170,13 +170,13 @@ fn media(ui: &mut Ui, r: Rect) {
         ui.right(&countdown(t.duration as i64), keys.cut_right(w), 11.5, 400, c.dim);
     }
     let m = keys.center(128.0, 32.0);
-    use smooth_platform::media::Cmd;
+    use rancor_platform::media::Cmd;
     let [p, k, n] = [0.0, 48.0, 96.0].map(|x| rect(m.x + x, m.y, 32.0, 32.0));
     if t.can_prev {
         ui.icon_button(p, g::PREV, tr("Previous"), Act::Media(Cmd::Prev));
     }
     ui.p.circle(k.cx(), k.cy(), 16.0, c.text);
-    let ink = if c.dark { smooth_core::color::rgb(0x111114) } else { smooth_core::color::Color::WHITE };
+    let ink = if c.dark { rancor_core::color::rgb(0x111114) } else { rancor_core::color::Color::WHITE };
     ui.p.icon(if t.playing { g::PAUSE } else { g::PLAY }, k, 14.0, ink);
     ui.spot(k, if t.playing { tr("Pause") } else { tr("Play") }, 16.0, Act::Media(Cmd::Toggle));
     if t.can_next {
@@ -235,7 +235,7 @@ pub fn ago(st: &State, utc: i64) -> String {
         0..=59 => tr("now").into(),
         60..=3599 => format!("{} min", s / 60),
         3600..=86399 => format!("{} h", s / 3600),
-        _ => smooth_core::i18n::plural((s / 86400) as u64, "day", "days", ["dzień", "dni", "dni"]),
+        _ => rancor_core::i18n::plural((s / 86400) as u64, "day", "days", ["dzień", "dni", "dni"]),
     }
 }
 
@@ -305,7 +305,7 @@ pub fn body(ui: &mut Ui) {
                 ui.right(&ago(st, n.at), rect(r.right() - 60.0, r.y + 8.0, 56.0, 16.0), 11.5, 400, c.faint);
                 ui.text(&n.title, rect(r.x, r.y + 6.0, r.w - 64.0, 20.0), 13.0, 600, c.text);
                 let body = if n.body.is_empty() { n.app.clone() } else { n.body.replace('\n', " ") };
-                ui.p.text(&body, rect(r.x, r.y + 25.0, r.w, 32.0), smooth_compose::TextStyle { size: 12.0, weight: 400, align: Align::Left, color: c.dim, wrap: true });
+                ui.p.text(&body, rect(r.x, r.y + 25.0, r.w, 32.0), rancor_compose::TextStyle { size: 12.0, weight: 400, align: Align::Left, color: c.dim, wrap: true });
             }
             ui.button(a.center(170.0, 28.0), None, tr("Clear everything"), Kind::Quiet, Act::NotesClear);
         }
@@ -330,7 +330,7 @@ fn calendar(ui: &mut Ui, mut a: Rect) {
     ui.p.icon(g::DOWN, t.cut_right(20.0), 10.0, c.dim);
     ui.text(&title, t, 14.0, 600, c.text);
 
-    let first = if st.month { smooth_core::date::Date::new(st.day.y, st.day.m, 1) } else { st.day }.week_start(monday);
+    let first = if st.month { rancor_core::date::Date::new(st.day.y, st.day.m, 1) } else { st.day }.week_start(monday);
     let names = a.cut_top(22.0).columns(7, 4.0);
     for (i, r) in names.into_iter().enumerate() {
         ui.center(weekday_short(first.add(i as i64).weekday()).trim_end_matches('.'), r, 11.5, 400, c.faint);

@@ -2,7 +2,7 @@
 //! own until the button is let go. That happens on another thread, so that ours goes on living and
 //! can move the picture: Windows itself draws one only over programs that ask for it.
 use crate::jobs::{Link, Msg};
-use smooth_platform::util::{cursor, thread};
+use rancor_platform::util::{cursor, thread};
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use std::time::Duration;
 use windows::core::*;

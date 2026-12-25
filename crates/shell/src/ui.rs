@@ -1,9 +1,9 @@
 //! The controls. A view is a function that draws itself and says what can be clicked;
 //! anything that has to move is declared here and carried out by the compositor.
 use crate::state::*;
-use smooth_compose::{Align, Bitmap, Painter, TextStyle};
-use smooth_core::color::{Color, Palette};
-use smooth_core::{rect, Rect};
+use rancor_compose::{Align, Bitmap, Painter, TextStyle};
+use rancor_core::color::{Color, Palette};
+use rancor_core::{rect, Rect};
 use std::rc::Rc;
 
 pub mod g {
@@ -218,7 +218,13 @@ impl<'a, 'p> Ui<'a, 'p> {
         h
     }
     pub fn card(&self, r: Rect) {
-        self.p.fill(r, 16.0, self.c.card);
+        self.pane(r, 18.0, self.c.card);
+    }
+    /// A thin piece of glass on the glass: a fill with light along its edge.
+    pub fn pane(&self, r: Rect, radius: f32, col: Color) {
+        self.p.fill(r, radius, col);
+        let w = |a: f32| Color::WHITE.alpha(if self.c.dark { a } else { a * 3.2 });
+        self.p.stroke_gradient(r, radius, 1.0, &[(0.0, w(0.20)), (0.35, w(0.06)), (0.7, w(0.03)), (1.0, w(0.11))], true);
     }
     /// Make an area clickable.
     pub fn spot(&mut self, r: Rect, label: &str, glow: f32, act: Act) -> &mut Spot {
@@ -248,8 +254,12 @@ impl<'a, 'p> Ui<'a, 'p> {
             Kind::Normal => (self.c.track, self.c.text),
             Kind::Quiet => (Color::BLACK.alpha(0.0), self.c.dim),
         };
-        let q = (r.h / 2.0).min(14.0);
-        self.p.fill(r, q, bg);
+        let q = r.h / 2.0;
+        if kind == Kind::Quiet {
+            self.p.fill(r, q, bg);
+        } else {
+            self.pane(r, q, bg);
+        }
         match glyph {
             Some(gl) if label.is_empty() => self.p.icon(gl, r, 14.0, fg),
             Some(gl) => {
@@ -264,10 +274,13 @@ impl<'a, 'p> Ui<'a, 'p> {
         self.spot(r, label, q, act)
     }
     pub fn toggle(&mut self, r: Rect, on: bool, label: &str, act: Act) {
-        let t = rect(r.right() - 42.0, r.cy() - 12.0, 42.0, 24.0);
+        let t = rect(r.right() - 48.0, r.cy() - 12.0, 48.0, 24.0);
         self.p.fill(t, 12.0, if on { self.c.accent } else { self.c.track });
-        let x = if on { t.right() - 12.0 } else { t.x + 12.0 };
-        self.p.circle(x, t.cy(), 8.5, if on { self.c.on_accent } else { self.c.dim });
+        // A wide knob, like a drop pulled towards the side it is on.
+        let (w, h) = (28.0, 20.0);
+        let k = rect(if on { t.right() - w - 2.0 } else { t.x + 2.0 }, t.y + 2.0, w, h);
+        self.p.fill(k.offset(0.0, 1.0), h / 2.0, Color::BLACK.alpha(0.16));
+        self.p.fill(k, h / 2.0, if on || !self.c.dark { Color::WHITE } else { Color::WHITE.alpha(0.82) });
         let s = self.spot(r, label, 12.0, act);
         s.role = Role::Toggle(on);
     }
@@ -275,11 +288,13 @@ impl<'a, 'p> Ui<'a, 'p> {
     pub fn slider(&mut self, r: Rect, value: f32, glyph: Option<char>, label: &str, slide: Slide) {
         let v = value.clamp(0.0, 1.0);
         let q = r.h / 2.0;
-        self.p.fill(r, q, self.c.track);
+        self.pane(r, q, self.c.track);
         let fill = rect(r.x, r.y, (r.h + (r.w - r.h) * v).max(r.h), r.h);
-        self.p.fill(fill, q, self.c.accent);
+        // White reads as light on dark glass; on light glass it would be lost.
+        let (col, ink) = if self.c.dark { (Color::WHITE.alpha(0.92), self.c.accent.mix(Color::BLACK, 0.45)) } else { (self.c.accent, self.c.on_accent) };
+        self.p.fill(fill, q, col);
         if let Some(gl) = glyph {
-            self.p.icon(gl, rect(r.x, r.y, r.h, r.h), (r.h * 0.44).min(17.0), self.c.on_accent);
+            self.p.icon(gl, rect(r.x, r.y, r.h, r.h), (r.h * 0.44).min(17.0), ink);
         }
         let s = self.spot(r, label, q, Act::Slide(slide));
         s.role = Role::Slider;
@@ -287,14 +302,15 @@ impl<'a, 'p> Ui<'a, 'p> {
         s.value = v;
     }
     pub fn segments(&mut self, r: Rect, items: &[(String, bool, Act)]) {
-        self.p.fill(r, 12.0, self.c.well);
+        let q = r.h / 2.0;
+        self.p.fill(r, q, self.c.well);
         let cells = r.inset(3.0, 3.0).columns(items.len(), 3.0);
         for ((label, on, act), cell) in items.iter().zip(cells) {
             if *on {
-                self.p.fill(cell, 9.5, self.c.raised);
+                self.pane(cell, q - 3.0, self.c.raised);
             }
             self.center(label, cell.inset(4.0, 0.0), 12.5, if *on { 600 } else { 400 }, if *on { self.c.text } else { self.c.dim });
-            let s = self.spot(cell, label, 9.5, act.clone());
+            let s = self.spot(cell, label, q - 3.0, act.clone());
             s.role = Role::Radio(*on);
         }
     }
@@ -356,7 +372,7 @@ impl<'a, 'p> Ui<'a, 'p> {
         }
     }
     /// Who a notification is from: their picture with the app in the corner, or just the app.
-    pub fn sender(&self, n: &smooth_platform::notify::Note, r: Rect) {
+    pub fn sender(&self, n: &rancor_platform::notify::Note, r: Rect) {
         let app = if n.aumid.is_empty() { IconRef::Glyph(g::BELL) } else { IconRef::App(self.st.sender(n)) };
         match n.face.as_ref().filter(|_| self.p.sees(r)).and_then(|f| Some((self.st.icon(&format!("{}{}", crate::icons::FACE, f.path))?, f.round))) {
             Some((b, round)) => {
@@ -388,14 +404,16 @@ pub fn draw_sprite(p: &Painter, c: &Palette, d: &Drawn, r: Rect) {
         Drawn::Icon(b, o) => p.image_fit(b, r, *o),
         Drawn::Letter(n) => letter(p, c, n, r),
         Drawn::Dot(col) => p.fill(r, r.h / 2.0, *col),
-        // Four drops around a point.
-        Drawn::Mark => {
-            for (dx, dy) in [(-1.0, -1.0), (1.0, -1.0), (-1.0, 1.0), (1.0, 1.0)] {
-                let s = r.h * 0.285;
-                let q = rect(r.cx() + if dx < 0.0 { -s - 1.0 } else { 1.0 }, r.cy() + if dy < 0.0 { -s - 1.0 } else { 1.0 }, s, s);
-                p.fill(q, s * 0.38, if dx * dy > 0.0 { c.accent } else { c.accent.mix(c.text, 0.55) });
-            }
-        }
+        Drawn::Mark => mark(p, c, r.center(r.w * 0.8, r.h * 0.8)),
+    }
+}
+/// The mark of the program: three slashes, the middle one longest.
+pub fn mark(p: &Painter, c: &Palette, r: Rect) {
+    let w = r.h * 0.17;
+    for (i, (len, col)) in [(0.62, c.accent), (0.96, c.accent.mix(c.text, 0.6)), (0.62, c.accent)].into_iter().enumerate() {
+        let x = r.cx() + (i as f32 - 1.0) * r.w * 0.30;
+        let (dx, dy) = (r.w * 0.15 * len, (r.h * len - w) / 2.0);
+        p.line((x + dx, r.cy() - dy), (x - dx, r.cy() + dy), w, col);
     }
 }
 
@@ -409,5 +427,5 @@ pub fn bytes(n: u64) -> String {
         _ => (n / 1024.0, "KB"),
     };
     let s = if v >= 100.0 || u == "KB" { format!("{v:.0}") } else { format!("{v:.1}") };
-    format!("{} {u}", if smooth_core::i18n::polish() { s.replace('.', ",") } else { s })
+    format!("{} {u}", if rancor_core::i18n::polish() { s.replace('.', ",") } else { s })
 }

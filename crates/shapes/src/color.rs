@@ -115,6 +115,17 @@ pub fn vivid(c: Color) -> Color {
     out
 }
 
+/// The least and the most the glass can be tinted.
+pub const TINT: (f32, f32) = (0.10, 0.95);
+
+/// How the brightness behind the glass is squeezed.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Tone {
+    pub low: f32,
+    pub high: f32,
+    pub bend: f32,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Palette {
     pub dark: bool,
@@ -137,6 +148,11 @@ pub struct Palette {
     /// The opaque fallback when Windows' transparency effects are off.
     pub solid: Color,
     pub rim: Color,
+    /// The dark line just outside the rim, which sets the glass off from what is behind.
+    pub edge: Color,
+    /// What is behind the glass is first brought into a range on which text can be read:
+    /// `low + (high - low) * value ^ bend`.
+    pub tone: Tone,
     pub good: Color,
     pub warn: Color,
     pub bad: Color,
@@ -145,18 +161,22 @@ pub struct Palette {
 impl Palette {
     pub fn new(dark: bool, accent: Color, strength: f32) -> Self {
         let (h, _, _) = accent.hsl();
-        let strength = strength.clamp(0.3, 0.95);
+        let strength = strength.clamp(TINT.0, TINT.1);
+        // The clearer the glass, the stronger the quiet texts.
+        let clear = 1.0 - strength;
         let on_accent = if accent.contrast(rgb(0x101014)) >= accent.contrast(Color::WHITE) { rgb(0x101014) } else { Color::WHITE };
         if dark {
-            let base = Color::from_hsl(h, 0.16, 0.075);
+            let base = Color::from_hsl(h, 0.16, 0.085);
             let deep = Color::from_hsl(h, 0.20, 0.055);
+            // With white behind it the glass gets as bright as this, and no brighter.
+            let high = ((0.42 - 0.085 * strength) / (1.0 - strength)).clamp(0.3, 1.0);
             Self {
                 dark,
                 text: rgb(0xf6f6f8),
-                dim: Color::WHITE.alpha(0.66),
-                faint: Color::WHITE.alpha(0.42),
-                card: Color::WHITE.alpha(0.065),
-                track: Color::WHITE.alpha(0.12),
+                dim: Color::WHITE.alpha(0.66 + 0.14 * clear),
+                faint: Color::WHITE.alpha(0.42 + 0.14 * clear),
+                card: Color::WHITE.alpha(0.085),
+                track: Color::WHITE.alpha(0.14),
                 well: Color::WHITE.alpha(0.065),
                 raised: Color::WHITE.alpha(0.17),
                 glow: Color::WHITE.alpha(0.065),
@@ -165,7 +185,9 @@ impl Palette {
                 on_accent,
                 tint: (base.alpha(strength), deep.alpha((strength + 0.08).min(0.97))),
                 solid: Color::from_hsl(h, 0.10, 0.09),
-                rim: Color::WHITE.alpha(0.16),
+                rim: Color::WHITE.alpha(0.62),
+                edge: Color::BLACK.alpha(0.42),
+                tone: Tone { low: 0.0, high, bend: if high < 1.0 { 0.8 } else { 1.0 } },
                 good: rgb(0x4ade80),
                 warn: rgb(0xfbbf24),
                 bad: rgb(0xf87171),
@@ -174,6 +196,7 @@ impl Palette {
             // White glass needs more body than black, or a dark wallpaper makes it look dirty.
             let strength = 1.0 - (1.0 - strength) * 0.62;
             let base = Color::from_hsl(h, 0.30, 0.97);
+            let low = ((0.74 - 0.97 * strength) / (1.0 - strength)).clamp(0.0, 0.9);
             let mut accent = accent;
             while accent.contrast(Color::WHITE) < 4.5 {
                 accent = accent.mix(Color::BLACK, 0.06);
@@ -193,7 +216,9 @@ impl Palette {
                 on_accent: Color::WHITE,
                 tint: (base.alpha(strength), base.mix(Color::from_hsl(h, 0.35, 0.9), 0.6).alpha((strength + 0.06).min(0.97))),
                 solid: Color::from_hsl(h, 0.16, 0.95),
-                rim: Color::WHITE.alpha(0.7),
+                rim: Color::WHITE.alpha(0.95),
+                edge: Color::BLACK.alpha(0.13),
+                tone: Tone { low, high: 1.0, bend: 1.0 },
                 good: rgb(0x16a34a),
                 warn: rgb(0xb45309),
                 bad: rgb(0xdc2626),
@@ -222,6 +247,24 @@ mod tests {
         assert!(!(20.0..=330.0).contains(&h), "{h}");
         assert_eq!(accent(&img(0x404040, 100)), None);
         assert_eq!(accent(&[]), None);
+    }
+    /// The worst there can be behind it: white behind dark glass, black behind light glass.
+    #[test]
+    fn text_is_readable_however_clear_the_glass() {
+        for i in 0..=20 {
+            let strength = TINT.0 + (TINT.1 - TINT.0) * i as f32 / 20.0;
+            for dark in [true, false] {
+                let p = Palette::new(dark, rgb(0x7aa2f7), strength);
+                let v = if dark { p.tone.high } else { p.tone.low };
+                let behind = Color { r: v, g: v, b: v, a: 1.0 };
+                for t in [p.tint.0, p.tint.1] {
+                    let glass = behind.mix(t.alpha(1.0), t.a);
+                    assert!(p.text.contrast(glass) >= 4.5, "dark {dark} tint {strength}: {}", p.text.contrast(glass));
+                    let dim = glass.mix(p.dim.alpha(1.0), p.dim.a);
+                    assert!(dim.contrast(glass) >= 3.0, "dim, dark {dark} tint {strength}: {}", dim.contrast(glass));
+                }
+            }
+        }
     }
     #[test]
     fn text_is_readable_on_every_accent() {

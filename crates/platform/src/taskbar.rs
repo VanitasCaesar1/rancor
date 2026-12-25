@@ -56,7 +56,7 @@ pub fn hidden() -> bool {
 pub fn hide() -> std::io::Result<()> {
     if !hidden() {
         let state = unsafe { SHAppBarMessage(ABM_GETSTATE, &mut data(HWND::default())) } as u32;
-        smooth_core::store::write_atomic(&note(), state.to_string().as_bytes())?;
+        rancor_core::store::write_atomic(&note(), state.to_string().as_bytes())?;
         set_state(ABS_AUTOHIDE);
     }
     cover();

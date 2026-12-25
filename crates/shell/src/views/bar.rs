@@ -1,15 +1,15 @@
 //! The bar: the islands and the pill at rest.
 use crate::state::*;
 use crate::ui::*;
-use smooth_compose::painter::Shared;
-use smooth_compose::Align;
-use smooth_core::agents::Phase;
-use smooth_core::color::{Color, Palette};
-use smooth_core::config::{Ai, Count, Detail, Island};
-use smooth_core::date::{countdown, minutes, span, Date};
-use smooth_core::feeds::Sky;
-use smooth_core::i18n::{plural, tr, weekday_short};
-use smooth_core::{rect, Rect};
+use rancor_compose::painter::Shared;
+use rancor_compose::Align;
+use rancor_core::agents::Phase;
+use rancor_core::color::{Color, Palette};
+use rancor_core::config::{Ai, Count, Detail, Island};
+use rancor_core::date::{countdown, minutes, span, Date};
+use rancor_core::feeds::Sky;
+use rancor_core::i18n::{plural, tr, weekday_short};
+use rancor_core::{rect, Rect};
 
 pub const H: f32 = 40.0;
 pub const PILL_H: f32 = 46.0;
@@ -138,9 +138,9 @@ fn whole(st: &State, i: Island) -> Option<(String, Act)> {
 }
 
 /// The AI accounts on the bar, each with the limit that stands for it.
-fn on_bar(st: &State) -> impl Iterator<Item = (&smooth_core::usage::Plan, smooth_core::usage::Window)> {
-    let seats = smooth_core::usage::seats(&st.cfg.ai, &st.accounts);
-    st.accounts.iter().zip(seats).filter(|x| x.1 == smooth_core::config::Seat::Bar).filter_map(|(p, _)| Some((p, p.main(st.cfg.ai.number, utc(st))?)))
+fn on_bar(st: &State) -> impl Iterator<Item = (&rancor_core::usage::Plan, rancor_core::usage::Window)> {
+    let seats = rancor_core::usage::seats(&st.cfg.ai, &st.accounts);
+    st.accounts.iter().zip(seats).filter(|x| x.1 == rancor_core::config::Seat::Bar).filter_map(|(p, _)| Some((p, p.main(st.cfg.ai.number, utc(st))?)))
 }
 
 pub fn percent(v: f32) -> String {
@@ -196,7 +196,7 @@ pub fn sky_glyph(s: Sky, day: bool) -> &'static str {
     }
 }
 pub fn degrees(st: &State, t: f32) -> String {
-    let t = if st.cfg.weather.units == smooth_core::config::Units::Fahrenheit { t * 1.8 + 32.0 } else { t };
+    let t = if st.cfg.weather.units == rancor_core::config::Units::Fahrenheit { t * 1.8 + 32.0 } else { t };
     format!("{}°", t.round() as i32)
 }
 pub fn net_glyph(st: &State) -> char {
@@ -219,7 +219,7 @@ pub fn volume_glyph(st: &State) -> char {
         _ => g::VOLUME[3],
     }
 }
-pub fn battery_glyph(b: &smooth_platform::power::Battery) -> char {
+pub fn battery_glyph(b: &rancor_platform::power::Battery) -> char {
     let i = (b.percent as usize + 5) / 10;
     if b.plugged {
         g::CHARGING[i.min(10)]
@@ -276,7 +276,7 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
                     f.sized(&format!("{}%", b.percent), "88%", 12.5, 400, c.dim);
                 }
             });
-            let now = smooth_core::i18n::long_date(day) + ", " + &st.clock(minutes(st.now));
+            let now = rancor_core::i18n::long_date(day) + ", " + &st.clock(minutes(st.now));
             chunk(f, tr("Home"), now, Act::Toggle(What::Home), &mut |f| {
                 f.text(&format!("{} {}", weekday_short(day.weekday()), day.d), 13.0, 400, c.dim);
                 f.gap(7.0);
@@ -404,7 +404,7 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
 
 /// Seconds since 1970 in UTC; the state keeps local time.
 pub fn utc(_: &State) -> i64 {
-    smooth_platform::util::now()
+    rancor_platform::util::now()
 }
 pub fn level_color(c: &Palette, level: u8) -> Color {
     match level {
@@ -607,10 +607,10 @@ fn pill(f: &mut Flow, st: &State) {
         Pill::Toast => {
             let Some(Toast { note: n, .. }) = &st.toast else { return };
             f.gap(16.0);
-            f.add(32.0, |ui, r| match smooth_core::color::Color::parse(&n.body) {
+            f.add(32.0, |ui, r| match rancor_core::color::Color::parse(&n.body) {
                 _ if !n.aumid.is_empty() || n.face.is_some() => ui.sender(n, r.center(34.0, 34.0)),
                 Some(picked) => ui.p.fill(r.center(30.0, 30.0), 9.0, picked),
-                None if n.app == smooth_core::APP => super::welcome::mark(ui, r.center(26.0, 26.0)),
+                None if n.app == rancor_core::APP => super::welcome::mark(ui, r.center(26.0, 26.0)),
                 None => ui.p.icon(g::BELL, r, 20.0, c.dim),
             });
             f.gap(13.0);

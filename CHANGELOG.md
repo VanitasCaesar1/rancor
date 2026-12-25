@@ -1,7 +1,24 @@
 # Changes
 
-What is under a version here becomes the text of its release, and what the program shows before it updates. So it is written for
-those who use Smooth: what they will notice, in plain words.
+What is under a version here becomes the text of its release. Everything up to 0.4.0 is the history of
+[Smooth](https://github.com/fursonek/smooth), from which Rancor was made.
+
+## 0.5.0
+
+The first version of Rancor.
+
+### New
+
+- A new kind of glass: a dark line outside, light gathered along the edge, and highlights that follow the light.
+- The tint slider goes from nearly clear to nearly solid, and text stays readable all the way.
+- Capsule tiles, light sliders and wide switches. The corners of panels follow what is in them.
+- A name, an icon and a settings folder of its own. It does not look for updates.
+
+### Better, from Smooth after 0.4.0
+
+- Maximised windows no longer go under the bar.
+- Icons in the notification area are kept, and can be used from the keyboard with Win+B.
+- Pinned programs that did not open, now do. Monthly events show every date.
 
 ## 0.4.0
 

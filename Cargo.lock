@@ -61,6 +61,63 @@ dependencies = [
 ]
 
 [[package]]
+name = "rancor-compose"
+version = "0.5.0"
+dependencies = [
+ "rancor-motion",
+ "rancor-shapes",
+ "windows",
+ "windows-core",
+ "windows-numerics",
+]
+
+[[package]]
+name = "rancor-core"
+version = "0.5.0"
+dependencies = [
+ "rancor-shapes",
+ "serde",
+ "serde_json",
+ "toml 0.9.12+spec-1.1.0",
+]
+
+[[package]]
+name = "rancor-motion"
+version = "0.5.0"
+
+[[package]]
+name = "rancor-platform"
+version = "0.5.0"
+dependencies = [
+ "rancor-core",
+ "windows",
+ "windows-collections",
+ "windows-core",
+]
+
+[[package]]
+name = "rancor-shapes"
+version = "0.5.0"
+dependencies = [
+ "serde",
+]
+
+[[package]]
+name = "rancor-shell"
+version = "0.5.0"
+dependencies = [
+ "rancor-compose",
+ "rancor-core",
+ "rancor-motion",
+ "rancor-platform",
+ "serde_json",
+ "windows",
+ "windows-core",
+ "windows-numerics",
+ "winresource",
+]
+
+[[package]]
 name = "serde"
 version = "1.0.230"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -112,63 +169,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9c187e0a369471c550af028cba56d4f4fa2a489ad28151ae95a4d340a2a8b782"
 dependencies = [
  "serde_core",
-]
-
-[[package]]
-name = "smooth-compose"
-version = "0.4.0"
-dependencies = [
- "smooth-motion",
- "smooth-shapes",
- "windows",
- "windows-core",
- "windows-numerics",
-]
-
-[[package]]
-name = "smooth-core"
-version = "0.4.0"
-dependencies = [
- "serde",
- "serde_json",
- "smooth-shapes",
- "toml 0.9.12+spec-1.1.0",
-]
-
-[[package]]
-name = "smooth-motion"
-version = "0.4.0"
-
-[[package]]
-name = "smooth-platform"
-version = "0.4.0"
-dependencies = [
- "smooth-core",
- "windows",
- "windows-collections",
- "windows-core",
-]
-
-[[package]]
-name = "smooth-shapes"
-version = "0.4.0"
-dependencies = [
- "serde",
-]
-
-[[package]]
-name = "smooth-shell"
-version = "0.4.0"
-dependencies = [
- "serde_json",
- "smooth-compose",
- "smooth-core",
- "smooth-motion",
- "smooth-platform",
- "windows",
- "windows-core",
- "windows-numerics",
- "winresource",
 ]
 
 [[package]]

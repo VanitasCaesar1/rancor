@@ -1,7 +1,7 @@
 //! Installed apps, their icons, and what is pinned to the Windows taskbar.
 use crate::image::{self, Pixels};
 use crate::util::{reg_bytes, reg_keys, reg_text, reg_u32, take};
-use smooth_core::removal::{self, Entries, Entry, Remove};
+use rancor_core::removal::{self, Entries, Entry, Remove};
 use std::path::{Path, PathBuf};
 use windows::core::*;
 use windows::Win32::Foundation::*;
@@ -174,7 +174,7 @@ pub fn uninstall(r: &Remove) -> std::result::Result<bool, String> {
 const STEAM: &str = "steam://rungameid/";
 /// Installed Steam games.
 pub fn steam() -> Vec<App> {
-    use smooth_core::feeds::vdf;
+    use rancor_core::feeds::vdf;
     let Some(root) = reg_text(HKEY_CURRENT_USER, r"Software\Valve\Steam", "SteamPath") else { return vec![] };
     let mut libs = vec![PathBuf::from(&root)];
     if let Ok(t) = std::fs::read_to_string(PathBuf::from(&root).join("steamapps/libraryfolders.vdf")) {

@@ -1,5 +1,5 @@
 [package]
-name = "smooth-compose"
+name = "rancor-compose"
 description = "Glass, shadows, text and springs on the Windows compositor"
 version.workspace = true
 edition.workspace = true
@@ -8,8 +8,8 @@ authors.workspace = true
 license = "MIT OR Apache-2.0"
 
 [dependencies]
-smooth-shapes.workspace = true
-smooth-motion.workspace = true
+rancor-shapes.workspace = true
+rancor-motion.workspace = true
 windows.workspace = true
 windows-core.workspace = true
 windows-numerics.workspace = true

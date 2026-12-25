@@ -3,18 +3,18 @@ resolver = "2"
 members = ["crates/*"]
 
 [workspace.package]
-version = "0.4.0"
+version = "0.5.0"
 edition = "2021"
 rust-version = "1.90"
 license = "GPL-3.0-only"
-authors = ["Smooth contributors"]
+authors = ["Rancor and Smooth contributors"]
 
 [workspace.dependencies]
-smooth-shapes = { path = "crates/shapes" }
-smooth-core = { path = "crates/core" }
-smooth-motion = { path = "crates/motion" }
-smooth-compose = { path = "crates/compose" }
-smooth-platform = { path = "crates/platform" }
+rancor-shapes = { path = "crates/shapes" }
+rancor-core = { path = "crates/core" }
+rancor-motion = { path = "crates/motion" }
+rancor-compose = { path = "crates/compose" }
+rancor-platform = { path = "crates/platform" }
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
 toml = "0.9"

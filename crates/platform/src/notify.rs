@@ -1,7 +1,7 @@
 //! Notifications that other apps show.
 use crate::sqlite::Db;
 use crate::Post;
-use smooth_core::toast::{face, Face};
+use rancor_core::toast::{face, Face};
 use std::collections::HashSet;
 use std::path::Path;
 use std::sync::mpsc::{channel, RecvTimeoutError, Sender};

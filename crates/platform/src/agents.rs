@@ -1,6 +1,6 @@
 //! The threads of T3 Code, from the database it keeps on this computer. Nothing is written there.
 use crate::sqlite::Db;
-use smooth_core::agents::Row;
+use rancor_core::agents::Row;
 use std::ffi::CStr;
 use std::fs::File;
 use std::path::{Path, PathBuf};
@@ -56,6 +56,6 @@ pub fn read(root: &Path) -> Option<Vec<Row>> {
 /// The address that shows a thread in T3 Code.
 pub fn link(root: &Path, thread: &str) -> Option<String> {
     let env = std::fs::read_to_string(root.join(r"userdata\environment-id")).ok()?;
-    let e = smooth_core::search::encode;
+    let e = rancor_core::search::encode;
     Some(format!("t3code://threads/{}/{}", e(env.trim()), e(thread)))
 }

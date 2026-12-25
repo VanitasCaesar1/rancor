@@ -1,5 +1,5 @@
-//! Print what the modules see. `cargo run -p smooth-platform --example probe -- wins apps`
-use smooth_platform::*;
+//! Print what the modules see. `cargo run -p rancor-platform --example probe -- wins apps`
+use rancor_platform::*;
 use std::time::Instant;
 fn show<T: std::fmt::Debug>(what: &'static str) -> Post<T> {
     std::sync::Arc::new(move |v| println!("{what}: {v:?}"))
@@ -103,7 +103,7 @@ fn main() {
                 wait(2500);
             }
             "files" => {
-                for q in ["smooth", "zdj", "pdf"] {
+                for q in ["rancor", "zdj", "pdf"] {
                     let t = Instant::now();
                     let r = files::search(q, 8);
                     println!("{q}: {:?} in {:?}", r.map(|v| v.len()), t.elapsed());
@@ -131,7 +131,7 @@ fn main() {
                     println!("{f}");
                 }
                 let mut x = wallpaper::pixels(&p, 320, 180);
-                println!("accent {:?}", smooth_core::color::accent(&x.rgba()).map(|c| c.hex()));
+                println!("accent {:?}", rancor_core::color::accent(&x.rgba()).map(|c| c.hex()));
                 x.blur(8);
                 println!("{} choices", wallpaper::choices(60).len());
             }
