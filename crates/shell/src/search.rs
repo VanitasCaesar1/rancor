@@ -1,9 +1,13 @@
 //! What typing in Start finds.
 use crate::state::*;
 use crate::ui::g;
+use crate::views::start::ROWS;
 use rancor_core::i18n::tr;
 use rancor_core::removal::Remove;
 use rancor_core::{calc, quickadd, search};
+
+/// The score of searching the web, below everything on this computer.
+const WEB: i32 = 40;
 
 /// Pages of Windows settings people look for, with words they might type.
 const PAGES: &[(&str, &str, char)] = &[
@@ -41,8 +45,53 @@ pub fn app_hit(st: &State, id: &str, score: i32) -> Hit {
     let key = st.cfg.bar.icons.get(id).cloned().unwrap_or(id.into());
     let game = id.starts_with("steam:");
     let mut h = hit(&st.app_name(id), "", IconRef::App(key), if game { tr("Game") } else { tr("App") }, Act::Launch(id.into()), score);
-    h.more = with_app(st, id).concat();
+    h.more = more(st, id);
     h
+}
+/// Everything besides opening it. An open app comes forward when chosen, so another window has to be asked for.
+fn more(st: &State, id: &str) -> Vec<(char, &'static str, Act)> {
+    let mut v = vec![];
+    if st.tasks.iter().any(|t| t.id == id && !t.windows.is_empty()) {
+        v.push((g::NEW_WINDOW, tr("New window"), Act::NewWindow(id.into())));
+    }
+    v.extend(with_app(st, id).concat());
+    v
+}
+/// How the Enter key is written.
+pub const ENTER: &str = "↵";
+/// The keys that do one of the actions of a result.
+pub fn keys(glyph: char, act: &Act) -> &'static [&'static str] {
+    match act {
+        Act::Admin(_) => &["Ctrl", "Shift", ENTER],
+        Act::NewWindow(_) => &["Shift", ENTER],
+        Act::Copy(_) => &["Ctrl", "Shift", "C"],
+        _ if glyph == g::FOLDER => &["Ctrl", ENTER],
+        _ => &[],
+    }
+}
+/// What these keys do with a result; `key` is what is held together with Ctrl and Shift.
+pub fn by_keys(h: &Hit, ctrl: bool, shift: bool, key: &str) -> Option<Act> {
+    let held: Vec<&str> = [(ctrl, "Ctrl"), (shift, "Shift"), (true, key)].iter().filter(|k| k.0).map(|k| k.1).collect();
+    h.more.iter().find(|m| keys(m.0, &m.2) == held).map(|m| m.2.clone())
+}
+/// What choosing a result does, in a word.
+pub fn verb(h: &Hit) -> &'static str {
+    match h.act {
+        Act::Copy(_) => tr("Copy"),
+        Act::Timer(_) => tr("Start"),
+        Act::Session(_) | Act::Focus | Act::ColorPicker => tr("Run"),
+        _ => tr("Open"),
+    }
+}
+/// A folder the way people think of it: from their own folder on, without the drive. The middle of a long way there is left
+/// out, because the end of it tells more.
+fn folder(dir: &str, home: &str) -> String {
+    let Some(rest) = dir.strip_prefix(home).filter(|r| !home.is_empty() && r.starts_with('\\')) else { return dir.into() };
+    let parts: Vec<&str> = rest[1..].split('\\').collect();
+    match parts[..] {
+        [first, .., a, b] if parts.len() > 4 => [first, "…", a, b].join(" › "),
+        _ => parts.join(" › "),
+    }
 }
 /// Where the program of an app is.
 pub fn place(st: &State, id: &str) -> Option<(char, &'static str, Act)> {
@@ -82,13 +131,14 @@ pub fn with_app(st: &State, id: &str) -> [Vec<(char, &'static str, Act)>; 3] {
 }
 /// After something was pinned or unpinned, with the results still on the screen.
 pub fn pins_changed(st: &mut State) {
-    let more: Vec<_> = st.results.iter().map(|h| if let Act::Launch(id) = &h.act { Some(with_app(st, id).concat()) } else { None }).collect();
-    for (h, more) in st.results.iter_mut().zip(more) {
-        h.more = more.unwrap_or(std::mem::take(&mut h.more));
+    let all: Vec<_> = st.results.iter().map(|h| if let Act::Launch(id) = &h.act { Some(more(st, id)) } else { None }).collect();
+    for (h, new) in st.results.iter_mut().zip(all) {
+        h.more = new.unwrap_or(std::mem::take(&mut h.more));
     }
 }
 pub fn file_hit(f: &rancor_platform::files::Hit) -> Hit {
     let dir = std::path::Path::new(&f.path).parent().map(|p| p.to_string_lossy().into_owned()).unwrap_or_default();
+    let dir = folder(&dir, &std::env::var("USERPROFILE").unwrap_or_default());
     let mut h = hit(&f.name, &dir, IconRef::File(f.path.clone()), if f.folder { tr("Folder") } else { tr("File") }, Act::Url(f.path.clone()), 60);
     h.more = vec![(g::FOLDER, tr("Show in folder"), Act::Reveal(f.path.clone())), (g::COPY, tr("Copy the path"), Act::Copy(f.path.clone()))];
     h
@@ -153,7 +203,7 @@ pub fn results(st: &State, query: &str) -> Vec<Hit> {
         if q.chars().count() >= 3 {
             if let Some(s) = search::score(q, &w.title).filter(|s| *s > 100) {
                 let id = st.owner.get(&w.hwnd).cloned().unwrap_or_default();
-                v.push(hit(&w.title, &st.app_name(&id), IconRef::App(id), tr("Open window"), Act::Window(w.hwnd), s - 70));
+                v.push(hit(&w.title, &format!("{} · {}", tr("Open window"), st.app_name(&id)), IconRef::App(id), tr("Open window"), Act::Window(w.hwnd), s - 70));
             }
         }
     }
@@ -161,12 +211,17 @@ pub fn results(st: &State, query: &str) -> Vec<Hit> {
         v.push(hit(q, tr("Open in the browser"), IconRef::Glyph(g::GLOBE), tr("Web"), Act::Url(u), 940));
     }
     let e = st.cfg.search.engine;
-    v.push(hit(q, &format!("{} {}", tr("Search with"), e.name()), IconRef::Glyph(g::GLOBE), tr("Web"), Act::Url(e.url(q)), 40));
+    v.push(hit(&format!("{} “{q}”", tr("Search the web for")), e.name(), IconRef::Glyph(g::GLOBE), tr("Web"), Act::Url(e.url(q)), WEB));
     sort(&mut v);
     v
 }
-pub fn sort(v: &mut [Hit]) {
+pub fn sort(v: &mut Vec<Hit>) {
     v.sort_by(|a, b| b.score.cmp(&a.score).then(a.title.len().cmp(&b.title.len())));
+    // However much there is, the web stays within reach.
+    if let Some(i) = v.iter().position(|h| h.score == WEB).filter(|i| *i >= ROWS) {
+        let web = v.remove(i);
+        v.insert(ROWS - 1, web);
+    }
 }
 
 #[cfg(test)]
@@ -188,7 +243,7 @@ mod tests {
         assert_eq!(first("yt lofi beats"), "YouTube: lofi beats");
         assert_eq!(first("rust-lang.org"), "rust-lang.org");
         assert_eq!(first("shut"), "Shut down");
-        assert_eq!(first("how tall is the eiffel tower"), "how tall is the eiffel tower");
+        assert_eq!(first("how tall is the eiffel tower"), "Search the web for “how tall is the eiffel tower”");
         assert!(results(&st, "  ").is_empty());
     }
     #[test]
@@ -215,6 +270,35 @@ mod tests {
         (st.apps[1].id, st.apps[1].place) = ("Notion_x!App".into(), r"C:\Apps\Notion".into());
         assert!([at, "App settings"].iter().all(|t| what(&st, "Notion_x!App").contains(t)));
         assert!(what(&st, r"D:\tool.exe").contains(&at));
+    }
+    #[test]
+    fn the_keys_shown_are_the_keys_that_work() {
+        let mut st = state();
+        st.apps[0].target = r"C:\Notes\n.exe".into();
+        let h = app_hit(&st, "notepad", 0);
+        assert!(matches!(by_keys(&h, true, true, ENTER), Some(Act::Admin(_))));
+        assert!(matches!(by_keys(&h, true, false, ENTER), Some(Act::Reveal(_))));
+        // Not open, so there is no other window to ask for.
+        assert!(by_keys(&h, false, true, ENTER).is_none() && by_keys(&h, false, false, ENTER).is_none());
+        let f = file_hit(&rancor_platform::files::Hit { name: "a.txt".into(), path: r"D:\a.txt".into(), folder: false });
+        assert!(matches!(by_keys(&f, true, true, "C"), Some(Act::Copy(_))) && matches!(by_keys(&f, true, false, ENTER), Some(Act::Reveal(_))));
+    }
+    #[test]
+    fn files_do_not_push_the_web_out() {
+        let st = state();
+        let mut v = results(&st, "zzzz");
+        v.extend((0..9).map(|i| file_hit(&rancor_platform::files::Hit { name: format!("zzzz{i}"), path: format!(r"D:\zzzz{i}"), folder: false })));
+        sort(&mut v);
+        assert_eq!((v.len(), v[ROWS - 1].score), (10, WEB));
+    }
+    #[test]
+    fn folders_start_at_home() {
+        let home = r"C:\Users\Ann";
+        assert_eq!(folder(r"C:\Users\Ann\Documents\Work", home), "Documents › Work");
+        assert_eq!(folder(r"C:\Users\Anna\Documents", home), r"C:\Users\Anna\Documents");
+        assert_eq!(folder(r"C:\Users\Ann\a\b\c\d\e", home), "a › … › d › e");
+        assert_eq!(folder(home, home), home);
+        assert_eq!(folder(r"D:\x", ""), r"D:\x");
     }
     /// Reads the sources, so that no text of the interface is forgotten.
     #[test]

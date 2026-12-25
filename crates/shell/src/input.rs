@@ -216,7 +216,7 @@ impl App {
     pub fn point(&mut self, n: usize, at: Option<(f32, f32)>) {
         let win = self.screens[n].input;
         let hit = at.and_then(|(x, y)| self.screens[n].hit(&self.st, x, y)).map(|(s, p)| (win, s, p));
-        self.pointer = at.map(|(x, y)| (win, x, y));
+        let before = std::mem::replace(&mut self.pointer, at.map(|(x, y)| (win, x, y)));
         let over_apps = matches!(hit, Some((_, Slot::Bar(Island::Apps), _)));
         if hit == self.hover {
             if let (true, Some((x, _))) = (over_apps, at) {
@@ -255,7 +255,29 @@ impl App {
                 self.dirty |= topic::VIEW;
             }
         }
+        // In the results too, but only when it was moved: they also change under a pointer at rest.
+        if let (Some(Act::Result(i)), Some((_, x, y)), true) = (spot.as_ref().map(|s| &s.act), self.pointer, before != self.pointer) {
+            self.aim = Some((*i, x, y));
+            self.later(Tick::Aim, 90);
+        }
         self.previews(hit, spot.map(|s| (s.act, s.tip)));
+    }
+
+    /// Choose the result pointed at. Not while the pointer is on its way across the list to the actions at the right.
+    pub fn aimed(&mut self) {
+        let Some((i, x, y)) = self.aim.take() else { return };
+        let on = self.hover.and_then(|(w, s, p)| self.screens[self.index(w)?].spot(s, p?)).is_some_and(|(s, _)| matches!(s.act, Act::Result(n) if n == i));
+        if !on || i >= self.st.results.len() || i == self.st.selected {
+            return;
+        }
+        if let Some((_, to, down)) = self.pointer {
+            if to - x > 6.0_f32.max((down - y).abs() * 0.5) {
+                self.aim = Some((i, to, down));
+                return self.later(Tick::Aim, 90);
+            }
+        }
+        self.st.selected = i;
+        self.dirty |= topic::SEARCH;
     }
 
     /// Tooltips, and pictures of an app's windows when pointing at it.
@@ -745,12 +767,20 @@ impl App {
                 }
                 return;
             }
+            VK_C if searching && ctrl && shift => {
+                if let Some(act) = self.st.results.get(self.st.selected).and_then(|h| crate::search::by_keys(h, true, true, "C")) {
+                    self.act(act, self.keyboard());
+                }
+                return;
+            }
             VK_RETURN if self.focus.is_none() => {
                 if searching {
                     let hit = self.st.results.get(self.st.selected).cloned();
                     if let Some(h) = hit {
-                        let admin = h.more.iter().find(|m| ctrl && matches!(m.2, Act::Admin(_))).map(|m| m.2.clone());
-                        self.act(admin.unwrap_or(h.act), self.keyboard());
+                        match crate::search::by_keys(&h, ctrl, shift, crate::search::ENTER) {
+                            Some(act) => self.act(act, self.keyboard()),
+                            None => self.act(Act::Result(self.st.selected), self.keyboard()),
+                        }
                     }
                 } else if let Some(f) = self.st.field {
                     self.submit(f);

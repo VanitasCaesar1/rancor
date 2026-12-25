@@ -225,6 +225,7 @@ pub struct Page {
     size: Rect,
     body: Option<Body>,
     hover: Option<Frame>,
+    choice: Option<Frame>,
     ring: Option<Frame>,
     focus: Option<Frame>,
     caret: Option<Caret>,
@@ -254,6 +255,7 @@ impl Page {
             size: Rect::default(),
             body: None,
             hover: None,
+            choice: None,
             ring: None,
             focus: None,
             caret: None,
@@ -282,7 +284,7 @@ impl Page {
             glass.pin(&self.root, p.w, p.h)?;
             glass.pin(&self.above, p.w, p.h)?;
             // These are as large as the page.
-            for f in [self.hover.take(), self.ring.take(), self.focus.take()].into_iter().flatten() {
+            for f in [self.hover.take(), self.choice.take(), self.ring.take(), self.focus.take()].into_iter().flatten() {
                 self.drop_part(&f.visual);
             }
         }
@@ -325,6 +327,22 @@ impl Page {
     fn parts(&mut self, cx: &Cx) -> Result<()> {
         let (k, pal, kids) = (cx.scale, &cx.st.pal, self.root.Children()?);
         let area = (self.size.w, self.size.h);
+        match self.out.choice {
+            Some((r, q)) => {
+                if self.choice.is_none() {
+                    let f = Frame::new(cx.gfx, area, 0.0, pal.raised)?;
+                    // Under the text.
+                    kids.InsertAtBottom(&f.visual)?;
+                    self.choice = Some(f);
+                }
+                self.choice.as_ref().unwrap().go(px(r, k), q * k, cx.motion.follow(), Duration::ZERO)?;
+            }
+            None => {
+                if let Some(f) = self.choice.take() {
+                    self.drop_part(&f.visual);
+                }
+            }
+        }
         match self.out.ring {
             Some((r, q)) => {
                 if self.ring.is_none() {

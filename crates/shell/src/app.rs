@@ -61,6 +61,8 @@ pub enum Tick {
     /// Icons of what is being started hop again.
     Hop,
     Switcher,
+    /// The pointer has rested on a result.
+    Aim,
     Files,
     Towns,
     Rescan,
@@ -155,6 +157,8 @@ pub struct App {
     pub hover: Option<(isize, Slot, Option<Place>)>,
     /// Where it is, on which input window.
     pub pointer: Option<(isize, f32, f32)>,
+    /// The result pointed at, and where the pointer was.
+    pub aim: Option<(usize, f32, f32)>,
     /// Where the last event had it, on the desktop.
     pub last: (i32, i32),
     /// Parts of a wheel step not used yet.
@@ -256,6 +260,7 @@ impl App {
             agents_at: None,
             hover: None,
             pointer: None,
+            aim: None,
             last: (0, 0),
             turned: 0,
             grab: crate::input::Grab::None,
@@ -562,6 +567,7 @@ impl App {
                     jobs::files(&self.link, q);
                 }
             }
+            Tick::Aim => self.aimed(),
             Tick::Towns => {
                 let q = self.st.draft(Field::Town).trim().to_string();
                 if q.chars().count() >= 2 {

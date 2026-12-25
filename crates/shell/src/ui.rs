@@ -27,6 +27,9 @@ pub mod g {
     pub const PREV: char = '\u{F8AC}';
     pub const BELL: char = '\u{EA8F}';
     pub const CALENDAR: char = '\u{E787}';
+    /// The key.
+    pub const ENTER: char = '\u{E751}';
+    pub const NEW_WINDOW: char = '\u{E737}';
     pub const ADD: char = '\u{E710}';
     pub const DOWNLOAD: char = '\u{E896}';
     pub const DELETE: char = '\u{E74D}';
@@ -161,6 +164,8 @@ pub struct Out {
     pub caret: Option<Rect>,
     /// The selection frame; it glides between places.
     pub ring: Option<(Rect, f32)>,
+    /// The chosen row of a list: a lighter field under the text, which glides as well.
+    pub choice: Option<(Rect, f32)>,
     pub sprites: Vec<Sprite>,
     pub wave: Option<(Rect, Color)>,
     pub thumbs: Vec<(isize, Rect)>,

@@ -362,6 +362,15 @@ fn glass(p: &mut Painter, st: &State, r: Rect, radius: f32) {
 pub fn view(p: &mut Painter, st: &State, ctx: Ctx, w: &What, r: Rect) -> Out {
     let mut out = Out::default();
     p.inner(r, |p| {
+        // The chosen row lies under the text, so it has to be known first.
+        p.clip(Rect::default());
+        let mut ui = Ui::new(p, st, ctx);
+        views::draw(&mut ui, w);
+        let choice = ui.out.choice;
+        p.unclip();
+        if let Some((r, q)) = choice {
+            p.fill(r, q, st.pal.raised);
+        }
         let mut ui = Ui::new(p, st, ctx);
         views::draw(&mut ui, w);
         out = ui.out;

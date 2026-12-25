@@ -241,7 +241,10 @@ impl App {
             Act::Submit(f) => self.submit(f),
             Act::Result(i) => {
                 if let Some(h) = self.st.results.get(i).cloned() {
-                    self.act(h.act, at);
+                    match h.act {
+                        Act::Launch(id) => self.bring(id),
+                        act => self.act(act, at),
+                    }
                 }
             }
 
@@ -428,6 +431,16 @@ impl App {
                 wins::activate(first);
             }
         }
+    }
+    /// The app as one finds it: its window if there is one, otherwise it starts.
+    fn bring(&mut self, id: String) {
+        let w = self.windows_of(&id);
+        let Some(first) = w.iter().find(|h| **h == self.st.active).or(w.first()).copied() else {
+            return self.launch(id, false);
+        };
+        self.close(false);
+        self.poke(&id, Poke::Hop(STEP));
+        wins::activate(first);
     }
     fn launch(&mut self, id: String, admin: bool) {
         self.expect();
