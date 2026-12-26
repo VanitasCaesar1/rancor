@@ -21,6 +21,7 @@ pub mod markdown;
 pub mod marks;
 pub mod menubar;
 pub mod mission;
+pub mod phone;
 pub mod quickadd;
 pub mod release;
 pub mod removal;
