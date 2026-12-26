@@ -933,3 +933,7 @@ Search everything = Szukaj wszędzie
 All windows at once = Wszystkie okna naraz
 Catch the screen and draw on it = Złap ekran i rysuj po nim
 Let’s go = Zaczynamy
+Ask with the Windows dialog = Zapytaj oknem Windows
+Nothing here that fits = Nie ma tu nic, co pasuje
+Open and save with Files = Otwieraj i zapisuj w Plikach
+When a program asks for a file. Those that run as administrator keep the Windows dialog = Gdy program pyta o plik. Uruchomione jako administrator zostają przy oknie Windows

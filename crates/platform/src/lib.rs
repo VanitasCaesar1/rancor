@@ -7,6 +7,7 @@ pub mod apps;
 pub mod audio;
 pub mod clipboard;
 pub mod desks;
+pub mod dialogs;
 pub mod dock;
 pub mod files;
 pub mod folder;

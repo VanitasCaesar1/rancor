@@ -51,7 +51,7 @@ impl Browser {
     /// The line between two columns at this point: how many are left of it.
     pub(super) fn on_line(&self, x: f32, y: f32) -> Option<usize> {
         let n = self.cols.len() + 1 + self.next_col.is_some() as usize;
-        (self.in_columns() && y > self.pads().0 && y < self.s.hgt - FOOT && x > SIDE + 6.0).then(|| (1..=n).find(|i| (x - self.col_x(*i)).abs() < 4.0)).flatten()
+        (self.in_columns() && y > self.pads().0 && y < self.s.hgt - self.low() && x > SIDE + 6.0).then(|| (1..=n).find(|i| (x - self.col_x(*i)).abs() < 4.0)).flatten()
     }
     /// The way to where we are begins at one of the places everybody knows, or at the disk.
     fn way_here(&self) -> Vec<String> {
@@ -168,7 +168,7 @@ impl Browser {
         }
         self.scroll.slide(rect(xs[xs.len() - 2], 0.0, w, high), pads, self.grid.height(), k, on)?;
         let n = xs.len() - 1 + self.next_col.is_some() as usize;
-        let at = |i: usize| rect((self.col_x(i) * k).round() - 1.0, (pads.0 * k).round(), 1.0, ((high - pads.0 - FOOT) * k).round());
+        let at = |i: usize| rect((self.col_x(i) * k).round() - 1.0, (pads.0 * k).round(), 1.0, ((high - pads.0 - self.low()) * k).round());
         for (i, l) in self.lines.iter().enumerate() {
             // The first line has a column on its left.
             if i < n {
@@ -366,7 +366,7 @@ impl Browser {
         let c = e.pal;
         let k = self.s.scale;
         let r = self.next_rect();
-        let (w, high) = (r.w.max(1.0), (self.s.hgt - self.pads().0 - FOOT).max(1.0));
+        let (w, high) = (r.w.max(1.0), (self.s.hgt - self.pads().0 - self.low()).max(1.0));
         let side = (w - 48.0).min(high * 0.5).clamp(60.0, 320.0);
         let t = e.thumb(&i, (side * k).round() as u32);
         let now = util::local_now();

@@ -403,6 +403,9 @@ pub fn focus(h: isize) {
         let _ = SetFocus(Some(hwnd(h)));
     }
 }
+pub fn in_front() -> isize {
+    unsafe { rancor_platform::util::id(GetForegroundWindow()) }
+}
 pub fn held(k: VIRTUAL_KEY) -> bool {
     unsafe { GetKeyState(k.0 as i32) < 0 }
 }

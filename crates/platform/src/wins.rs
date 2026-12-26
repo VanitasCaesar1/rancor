@@ -487,6 +487,8 @@ pub enum Change {
     Moved,
     /// A taskbar window of Explorer was shown.
     Taskbar,
+    /// A window came up that may be asking for a file.
+    Dialog(isize),
 }
 
 /// Report `Change::Moved` as well.
@@ -518,12 +520,11 @@ pub fn watch(post: Post<Change>) {
                 MOVED.set(Some(now));
                 Change::Moved
             }
-            EVENT_OBJECT_SHOW => {
-                if !matches!(class(h).as_str(), "Shell_TrayWnd" | "Shell_SecondaryTrayWnd") {
-                    return;
-                }
-                Change::Taskbar
-            }
+            EVENT_OBJECT_SHOW => match class(h).as_str() {
+                "Shell_TrayWnd" | "Shell_SecondaryTrayWnd" => Change::Taskbar,
+                "#32770" => Change::Dialog(id(h)),
+                _ => return,
+            },
             _ => Change::List,
         };
         POST.with_borrow(|p| {

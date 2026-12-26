@@ -1166,6 +1166,11 @@ impl App {
             }
             Msg::Windows(wins::Change::List) => self.after(Tick::Windows, 40),
             Msg::Windows(wins::Change::Moved) => self.after(Tick::Look, 60),
+            Msg::Windows(wins::Change::Dialog(h)) => {
+                if st.cfg.general.pickers && !self.run.trial {
+                    crate::files::instead(h);
+                }
+            }
             Msg::Windows(wins::Change::Taskbar) => {
                 if !self.run.trial {
                     taskbar::cover();

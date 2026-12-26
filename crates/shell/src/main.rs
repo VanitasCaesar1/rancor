@@ -71,6 +71,7 @@ fn main() {
         "--files" => end(files::start(files::What::Files, arg(1))),
         "--preview" => end(files::start(files::What::Preview, arg(1))),
         "--draw" => end(files::start(files::What::Draw, arg(1))),
+        "--ask" => end(files::start(files::What::Ask, "")),
         "--guard" => guard::detach(arg(1).parse().unwrap_or(0)),
         "--watch" => guard::watch(arg(1).parse().unwrap_or(0)),
         taskbar::PLACE => taskbar::place(&args[1..]),

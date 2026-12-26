@@ -276,6 +276,7 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
                     let what = match d.dwData {
                         LOOK => super::What::Preview,
                         DRAW => super::What::Draw,
+                        ASK => super::What::Ask,
                         _ => super::What::Files,
                     };
                     send(Ev::Ask(what, String::from_utf16_lossy(t)));
@@ -320,6 +321,7 @@ const OPEN: usize = 1;
 const LOOK: usize = 2;
 const LEAVE: usize = 3;
 const DRAW: usize = 4;
+const ASK: usize = 5;
 fn home() -> HSTRING {
     rancor_platform::util::data_dir().as_os_str().into()
 }
@@ -340,8 +342,13 @@ pub fn ask(what: super::What, path: &str) -> bool {
         super::What::Files => OPEN,
         super::What::Preview => LOOK,
         super::What::Draw => DRAW,
+        super::What::Ask => ASK,
     };
     tell(what, path)
+}
+/// Is there a copy that runs?
+pub fn running() -> bool {
+    unsafe { FindWindowExW(Some(HWND_MESSAGE), None, HOST, &home()).is_ok() }
 }
 /// The running copy is to end.
 pub fn leave() {
@@ -385,6 +392,9 @@ impl Stage {
         unsafe {
             let hi = GetModuleHandleW(None)?;
             let (cx, cy) = rancor_platform::util::cursor();
+            // What has no place of its own is nowhere near.
+            let mut there = RECT::default();
+            let near = near.filter(|h| GetWindowRect(hwnd(*h), &mut there).is_ok() && there.right > there.left);
             let m = match near {
                 Some(h) => MonitorFromWindow(hwnd(h), MONITOR_DEFAULTTONEAREST),
                 None => MonitorFromPoint(POINT { x: cx, y: cy }, MONITOR_DEFAULTTOPRIMARY),
@@ -482,6 +492,18 @@ impl Stage {
                 let _ = ShowWindow(hwnd(self.h), if IsIconic(hwnd(self.h)).as_bool() { SW_RESTORE } else { SW_SHOW });
                 crate::win::focus(self.h);
             }
+        }
+    }
+    pub fn hide(&self) {
+        unsafe {
+            let _ = ShowWindow(hwnd(self.h), SW_HIDE);
+        }
+    }
+    /// It belongs to another program for a while, so it is no window of its own in the dock.
+    pub fn aside(&self) {
+        unsafe {
+            let h = hwnd(self.h);
+            SetWindowLongPtrW(h, GWL_EXSTYLE, GetWindowLongPtrW(h, GWL_EXSTYLE) | WS_EX_TOOLWINDOW.0 as isize);
         }
     }
     pub fn title(&self, s: &str) {

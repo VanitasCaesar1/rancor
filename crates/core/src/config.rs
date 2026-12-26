@@ -197,6 +197,8 @@ pub struct General {
     pub media_keys: bool,
     /// Folders open in Files instead of Explorer, when it is we who open them.
     pub files: bool,
+    /// When a program asks for a file, Files comes instead of the window of Windows.
+    pub pickers: bool,
     /// Win+V opens our list of copied things.
     pub clips_key: bool,
     pub clock: Clock,
@@ -402,6 +404,7 @@ impl Default for General {
             shots_folder: true,
             media_keys: true,
             files: true,
+            pickers: true,
             clips_key: true,
             clock: Clock::Auto,
             week_starts_monday: true,

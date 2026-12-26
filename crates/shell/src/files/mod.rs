@@ -41,6 +41,46 @@ pub enum What {
     Preview,
     /// The preview, with everything to draw on a picture.
     Draw,
+    /// A program asks for a file. What it wants comes as JSON.
+    Ask,
+}
+/// Where a new process finds it.
+const ASKED: &str = "RANCOR_ASK";
+
+/// A window came up that may be asking for a file. If it does, ours comes in its place. Runs on a thread of its own.
+pub fn instead(h: isize) {
+    use rancor_platform::dialogs::{is, read, there, veil};
+    use std::os::windows::process::CommandExt;
+    util::thread("ask", move || {
+        let since = Instant::now();
+        while !is(h) {
+            if since.elapsed() > Duration::from_millis(400) || !there(h) {
+                return;
+            }
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        if !veil(h, true) {
+            return;
+        }
+        let back = || {
+            veil(h, false);
+        };
+        let Some(a) = read(h) else { return back() };
+        let json = serde_json::to_string(&a).unwrap_or_default();
+        let begun = win::ask(What::Ask, &json) || std::env::current_exe().and_then(|e| std::process::Command::new(e).arg("--ask").env(ASKED, &json).creation_flags(0).spawn()).is_ok();
+        if !begun {
+            return back();
+        }
+        // As long as it cannot be seen there has to be somebody who shows ours.
+        let since = Instant::now();
+        while there(h) {
+            std::thread::sleep(Duration::from_millis(200));
+            if !win::running() && since.elapsed() > Duration::from_secs(3) {
+                back();
+                return crate::win::focus(h);
+            }
+        }
+    });
 }
 /// Draw on a picture.
 pub fn draw_on(path: &str) -> bool {
@@ -393,6 +433,9 @@ impl App {
         }
     }
     fn asked(&mut self, what: What, path: &str) {
+        if what == What::Ask {
+            return self.answer(path);
+        }
         if what != What::Files {
             let Some(i) = rancor_platform::folder::one(path) else { return };
             // Nobody loses what they are drawing because of another picture.
@@ -416,8 +459,20 @@ impl App {
             self.window(path);
         }
     }
+    /// `json`: what a program wants.
+    fn answer(&mut self, json: &str) {
+        let Ok(a) = serde_json::from_str::<rancor_core::ask::Ask>(json) else { return };
+        let (h, at) = (a.window, browser::begin(&a));
+        match Browser::new(&mut self.env, &at, Some(a)) {
+            Ok(b) => self.browsers.push(b),
+            Err(e) => {
+                eprintln!("{e}");
+                rancor_platform::dialogs::veil(h, false);
+            }
+        }
+    }
     fn window(&mut self, path: &str) {
-        match Browser::new(&mut self.env, path) {
+        match Browser::new(&mut self.env, path, None) {
             Ok(b) => self.browsers.push(b),
             Err(e) => eprintln!("{e}"),
         }
@@ -461,7 +516,7 @@ fn look_up(e: &mut Env) {
 pub fn start(what: What, path: &str) -> Result<()> {
     let full = |p: &str| if matches!(p, "" | "bin" | "recents") { p.to_string() } else { std::path::absolute(p).map_or(p.into(), |p| p.to_string_lossy().into_owned()) };
     let path = &full(path);
-    if win::ask(what, path) {
+    if what != What::Ask && win::ask(what, path) {
         return Ok(());
     }
     unsafe { windows::Win32::UI::Shell::SetCurrentProcessExplicitAppUserModelID(&windows::core::HSTRING::from(ID))? };
@@ -490,7 +545,12 @@ pub fn start(what: What, path: &str) -> Result<()> {
     look_up(&mut env);
     env.mend();
     let mut app = App { env, browsers: vec![], look: None, said, painted: Instant::now() };
-    if what != What::Files {
+    if what == What::Ask {
+        app.answer(&std::env::var(ASKED).unwrap_or_default());
+        if app.browsers.is_empty() {
+            return Ok(());
+        }
+    } else if what != What::Files {
         let i = rancor_platform::folder::one(path).ok_or(windows::Win32::Foundation::E_INVALIDARG)?;
         let mut l = Look::new(&mut app.env, i, None)?;
         if what == What::Draw {
@@ -498,7 +558,7 @@ pub fn start(what: What, path: &str) -> Result<()> {
         }
         app.look = Some(l);
     } else {
-        app.browsers.push(Browser::new(&mut app.env, path)?);
+        app.browsers.push(Browser::new(&mut app.env, path, None)?);
     }
     APP.set(Some(app));
     pump();

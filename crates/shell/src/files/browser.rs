@@ -6,10 +6,13 @@ use super::win::{self, Button, Ev, Stage};
 use super::{art, drag, Env, Wish};
 use crate::ui::g;
 use crate::win::{capture, held};
+pub use asking::begin;
+use asking::Asking;
 use columns::{Col, Which};
 use rancor_compose::glass::{fade, go};
 use rancor_compose::parts::{behind, Caret, Frame, Frost};
 use rancor_compose::{Align, Layer, Painter};
+use rancor_core::ask::Ask;
 use rancor_core::color::{rgb, Color, Palette};
 use rancor_core::edit::TextBox;
 use rancor_core::i18n::{plural, tr};
@@ -27,6 +30,8 @@ use windows::Win32::UI::WindowsAndMessaging::{SC_MAXIMIZE, SC_MINIMIZE, SC_RESTO
 use windows::UI::Composition::*;
 use windows_numerics::Vector3;
 
+#[path = "asking.rs"]
+mod asking;
 #[path = "columns.rs"]
 mod columns;
 
@@ -101,6 +106,14 @@ pub enum Do {
     Pin(String),
     Unpin(String),
     Terminal,
+    /// While a program asks for a file: give it what is chosen, or nothing.
+    Take,
+    Leave,
+    Name,
+    Types,
+    Type(usize),
+    /// Let Windows ask instead, this time.
+    Theirs,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -110,6 +123,8 @@ enum What {
     Rename(String),
     /// Where to go, typed.
     Path,
+    /// What a program is to save something as.
+    Name,
 }
 struct Edit {
     what: What,
@@ -151,17 +166,19 @@ struct Keep {
     size: (f32, f32),
     /// How wide a column is.
     col: f32,
+    /// Whether this is about the window that comes when a program asks.
+    ask: bool,
 }
 impl Keep {
-    fn file() -> std::path::PathBuf {
-        util::data_dir().join("files.json")
+    fn file(ask: bool) -> std::path::PathBuf {
+        util::data_dir().join(if ask { "ask.json" } else { "files.json" })
     }
-    fn load() -> Keep {
-        let v: serde_json::Value = std::fs::read(Self::file()).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
+    fn load(ask: bool) -> Keep {
+        let v: serde_json::Value = std::fs::read(Self::file(ask)).ok().and_then(|b| serde_json::from_slice(&b).ok()).unwrap_or_default();
         let n = |k: &str, d: f64| v[k].as_f64().unwrap_or(d);
         Keep {
             view: match v["view"].as_u64() {
-                Some(2) => View::Columns,
+                Some(2) if !ask => View::Columns,
                 _ if v["list"] == true => View::List,
                 _ => View::Icons,
             },
@@ -170,7 +187,8 @@ impl Keep {
             hidden: v["hidden"] == true,
             zoom: (n("zoom", 2.0) as usize).min(ICONS.len() - 1),
             pins: v["pins"].as_array().into_iter().flatten().filter_map(|p| p.as_str().map(String::from)).collect(),
-            size: (n("w", 1060.0).clamp(520.0, 4000.0) as f32, n("h", 680.0).clamp(420.0, 3000.0) as f32),
+            size: (n("w", if ask { 900.0 } else { 1060.0 }).clamp(520.0, 4000.0) as f32, n("h", if ask { 580.0 } else { 680.0 }).clamp(420.0, 3000.0) as f32),
+            ask,
         }
     }
     fn save(&self) {
@@ -179,7 +197,7 @@ impl Keep {
             "zoom": self.zoom, "pins": self.pins, "w": self.size.0, "h": self.size.1,
         });
         let _ = std::fs::create_dir_all(util::data_dir());
-        let _ = std::fs::write(Self::file(), v.to_string());
+        let _ = std::fs::write(Self::file(self.ask), v.to_string());
     }
 }
 
@@ -253,6 +271,8 @@ pub struct Browser {
     undo: Vec<Job>,
     cut: Vec<String>,
 
+    /// A program waits for an answer.
+    ask: Option<Asking>,
     edit: Option<Edit>,
     /// What is being renamed, as it is painted.
     named: Option<String>,
@@ -286,9 +306,16 @@ fn same(a: &str, b: &str) -> bool {
 }
 
 impl Browser {
-    pub fn new(e: &mut Env, path: &str) -> Result<Browser> {
-        let keep = Keep::load();
-        let s = Stage::new(&e.gfx, tr("Files"), keep.size, None)?;
+    pub fn new(e: &mut Env, path: &str, ask: Option<Ask>) -> Result<Browser> {
+        let mut keep = Keep::load(ask.is_some());
+        if ask.is_some() {
+            // What stands in the sidebar is the same everywhere.
+            keep.pins = Keep::load(false).pins;
+        }
+        let s = Stage::new(&e.gfx, ask.as_ref().map_or(tr("Files"), |a| &a.title), keep.size, ask.as_ref().map(|a| a.window))?;
+        if ask.is_some() {
+            s.aside();
+        }
         let c = &e.gfx.compositor;
         let known = [
             (g::HOME, tr("Home"), Known::Home),
@@ -353,6 +380,7 @@ impl Browser {
             _watch: None,
             undo: vec![],
             cut: vec![],
+            ask: ask.map(Asking::new),
             edit: None,
             named: None,
             text_at: Default::default(),
@@ -389,6 +417,7 @@ impl Browser {
         };
         b.want = pick.map(|p| (vec![p], false));
         b.load(e, dir)?;
+        b.asked_at_last(e);
         b.fill_cols(e)?;
         b.paint(e)?;
         b.s.show();
@@ -397,6 +426,7 @@ impl Browser {
     /// Is this the window for that? One without a place of its own is any window.
     pub fn shows(&self, path: &str) -> bool {
         match &self.place {
+            _ if self.ask.is_some() => false,
             Place::Dir(d) => path.is_empty() || same(d, path),
             Place::Bin => path == "bin",
             Place::Recents => path == "recents",
@@ -500,7 +530,7 @@ impl Browser {
         self.area()
     }
     fn pads(&self) -> (f32, f32) {
-        (self.head() + if self.keep.view == View::List { HEAD } else { 0.0 }, FOOT)
+        (self.head() + if self.keep.view == View::List { HEAD } else { 0.0 }, self.low())
     }
     /// Where the row of buttons, and of tabs, ends.
     fn head(&self) -> f32 {
@@ -536,12 +566,14 @@ impl Browser {
         self.wait = true;
         self.failed = false;
         self.free = None;
-        self.edit = None;
+        self.close_edit();
         self.found.clear();
         self.names.clear();
         self.picks = Picks::default();
         e.forget();
-        self.s.title(&self.title());
+        if self.ask.is_none() {
+            self.s.title(&self.title());
+        }
         self.watch_here(e);
         self.dirty = Dirty::ALL;
         self.ask(e);
@@ -605,13 +637,17 @@ impl Browser {
             Some(Edit { what: What::Search, text }) => text.text.trim().to_lowercase(),
             _ => String::new(),
         };
-        let fits = |i: &&Item| (self.keep.hidden || !i.hidden) && q.split_whitespace().all(|w| i.name.to_lowercase().contains(w));
+        let fits = |i: &&Item| {
+            (self.keep.hidden || !i.hidden)
+                && self.ask.as_ref().is_none_or(|q| q.a.shows(&i.name, i.folder() || i.kind == Kind::Link))
+                && q.split_whitespace().all(|w| i.name.to_lowercase().contains(w))
+        };
         let mut v: Vec<Item> = self.all.iter().filter(fits).cloned().collect();
         if self.place != Place::Recents || self.keep.order.by != By::Name {
             listing::sort(&mut v, self.keep.order);
         }
         if !q.is_empty() {
-            v.extend(self.found.iter().filter(|f| !self.all.iter().any(|i| same(&i.path, &f.path))).cloned());
+            v.extend(self.found.iter().filter(|f| fits(f) || self.ask.is_none()).filter(|f| !self.all.iter().any(|i| same(&i.path, &f.path))).cloned());
         }
         self.items = v;
         // All of a big folder may be chosen, so they are not compared one by one.
@@ -731,7 +767,7 @@ impl Browser {
     }
     fn shut_tab(&mut self, e: &mut Env, i: usize) -> Result<()> {
         if self.tabs.len() < 2 {
-            e.wishes.push(Wish::Close(self.h()));
+            self.leave(e);
             return Ok(());
         }
         self.tabs.remove(i);
@@ -798,6 +834,7 @@ impl Browser {
     }
     /// Choose something else, and paint only what that changes.
     fn pick(&mut self, e: &mut Env, p: Picks) {
+        let p = self.allowed_picks(p);
         let changed: Vec<usize> = self.picks.set.symmetric_difference(&p.set).copied().collect();
         if changed.len() > 400 {
             self.scroll.spoil();
@@ -807,6 +844,7 @@ impl Browser {
         self.dirty.bars |= self.picks.set.len() != p.set.len() || self.picks.set != p.set;
         self.dirty.next |= self.picks.set != p.set;
         self.picks = p;
+        self.name_of_pick();
         let _ = e;
     }
     fn reveal(&mut self, e: &Env) {
@@ -856,12 +894,15 @@ impl Browser {
             // A shortcut to a folder leads there, and stays in this window.
             let to = if i.kind == Kind::Link { apps::link_target(&i.path).filter(|t| Path::new(t).is_dir()) } else { i.folder().then(|| i.path.clone()) };
             if let Some(d) = to {
-                if apart {
+                if apart && self.ask.is_none() {
                     e.wishes.push(Wish::Window(d));
                     return Ok(());
                 }
                 return self.go(e, Place::Dir(d));
             }
+        }
+        if self.ask.is_some() {
+            return self.take(e);
         }
         for i in v {
             if i.folder() {
@@ -875,7 +916,10 @@ impl Browser {
         Ok(())
     }
     fn close_edit(&mut self) {
-        if self.edit.take().is_some() {
+        if let Some(d) = self.edit.take() {
+            if let (What::Name, Some(q)) = (&d.what, &mut self.ask) {
+                q.name = d.text;
+            }
             self.dirty.field = true;
             self.dirty.bars = true;
         }
@@ -907,6 +951,12 @@ impl Browser {
                 }
                 Ok(())
             }
+            What::Name => {
+                if let Some(q) = &mut self.ask {
+                    q.name = d.text;
+                }
+                self.take(e)
+            }
             What::Search => {
                 self.edit = Some(d);
                 if !self.items.is_empty() && self.picks.set.is_empty() {
@@ -931,7 +981,19 @@ impl Browser {
     }
     fn act(&mut self, e: &mut Env, a: Do) -> Result<()> {
         match a {
-            Do::Shut => e.wishes.push(Wish::Close(self.h())),
+            Do::Shut | Do::Leave => self.leave(e),
+            Do::Take => self.take(e)?,
+            Do::Name => self.write_name(false),
+            Do::Types => self.types_menu(e)?,
+            Do::Type(n) => {
+                if let Some(q) = &mut self.ask {
+                    q.a.at = n;
+                }
+                self.arrange(e);
+            }
+            Do::Theirs => self.theirs(e),
+            // A window that waits for an answer is not put away.
+            Do::Small if self.ask.is_some() => {}
             Do::Small => self.s.command(SC_MINIMIZE),
             Do::Big => self.s.command(if self.s.big() { SC_RESTORE } else { SC_MAXIMIZE }),
             Do::Go(p) => self.go(e, p)?,
@@ -1002,6 +1064,10 @@ impl Browser {
             }
             Do::MoreMenu => {
                 let mut v = vec![];
+                if self.ask.is_some() {
+                    v.push(entry(g::NEW_WINDOW, tr("Ask with the Windows dialog"), "", Do::Theirs));
+                    v.push(Entry::Line);
+                }
                 if self.dir().is_some() {
                     v.push(entry('\u{E8F4}', tr("New folder"), "Ctrl+Shift+N", Do::NewFolder));
                     v.push(entry(g::PASTE, tr("Paste"), "Ctrl+V", Do::Paste));
@@ -1172,12 +1238,12 @@ impl Browser {
             Do::All => self.pick(e, Picks::many(0..self.items.len())),
             Do::Pin(p) => {
                 self.keep.pins.push(p);
-                self.keep.save();
+                self.keep_pins();
                 self.dirty.side = true;
             }
             Do::Unpin(p) => {
                 self.keep.pins.retain(|x| !same(x, &p));
-                self.keep.save();
+                self.keep_pins();
                 self.dirty.side = true;
             }
             Do::Terminal => {
@@ -1339,7 +1405,7 @@ impl Browser {
             }
             Ev::Close => {
                 self.keep.save();
-                e.wishes.push(Wish::Close(self.h()));
+                self.leave(e);
             }
             Ev::Move(x, y) => {
                 let p = self.s.point(x, y);
@@ -1394,7 +1460,7 @@ impl Browser {
             Ev::Timer(2) => {
                 // A rubber band that reaches the edge pulls the content along.
                 if let (Some(Press::Band(..)), Some((x, y))) = (&self.press, self.pointer) {
-                    let (top, low) = (self.pads().0, self.s.hgt - FOOT);
+                    let (top, low) = (self.pads().0, self.s.hgt - self.low());
                     let d = if y < top { y - top } else { (y - low).max(0.0) };
                     if d != 0.0 && self.scroll.by(d.clamp(-40.0, 40.0) * 0.7, None)? {
                         self.scrolled()?;
@@ -1426,6 +1492,7 @@ impl Browser {
                 self.s.timer(5, None);
                 self.search(e);
             }
+            Ev::Timer(6) => self.still_asked(e),
             Ev::Timer(_) | Ev::Settings | Ev::Ask(..) => {}
             Ev::Drag(at) => self.dragged(e, at.map(|p| self.s.point(p.0, p.1)))?,
             Ev::Drop(v, moves, x, y) => {
@@ -1509,7 +1576,7 @@ impl Browser {
                 let v = self.view_rect();
                 let seen = self.scroll.seen(r);
                 let top = self.pads().0;
-                let (y0, y1) = (seen.y.max(top - 4.0), seen.bottom().min(self.s.hgt - FOOT + 4.0));
+                let (y0, y1) = (seen.y.max(top - 4.0), seen.bottom().min(self.s.hgt - self.low() + 4.0));
                 let seen = rect(seen.x.max(v.x), y0, seen.right().min(v.right()) - seen.x.max(v.x), (y1 - y0).max(0.0));
                 return self.band.go(self.px(seen), 4.0 * k, None, Duration::ZERO);
             }
@@ -1620,7 +1687,7 @@ impl Browser {
         }
         if matches!(self.edit, Some(Edit { what: What::Rename(_), .. })) {
             self.finish(e)?;
-        } else if matches!(self.edit, Some(Edit { what: What::Path, .. })) {
+        } else if matches!(self.edit, Some(Edit { what: What::Path | What::Name, .. })) {
             self.close_edit();
         }
         if b == Button::Left && self.scroll.on_bar(x, y) {
@@ -1652,7 +1719,7 @@ impl Browser {
                     return self.shut_tab(e, i);
                 }
                 // Menus open on the press, as they do on a Mac.
-                (_, Do::SortMenu | Do::MoreMenu) => return self.act(e, a),
+                (_, Do::SortMenu | Do::MoreMenu | Do::Types) => return self.act(e, a),
                 _ => {}
             }
             self.press = Some(Press::Spot(a, r));
@@ -1788,6 +1855,17 @@ impl Browser {
             let h = self.h();
             let d = self.edit.as_mut().unwrap();
             match key {
+                VK_ESCAPE if d.what == What::Name => {
+                    self.leave(e);
+                    return Ok(());
+                }
+                VK_TAB if d.what == What::Name => {
+                    self.close_edit();
+                    if self.picks.set.is_empty() && !self.items.is_empty() {
+                        self.pick(e, Picks::one(0));
+                    }
+                    return Ok(());
+                }
                 VK_ESCAPE => {
                     let search = d.what == What::Search;
                     self.close_edit();
@@ -1817,7 +1895,7 @@ impl Browser {
             me.look_under();
             Ok(())
         };
-        let page = ((self.s.hgt - self.pads().0 - FOOT) / self.grid.cell.1).max(1.0) as i32;
+        let page = ((self.s.hgt - self.pads().0 - self.low()) / self.grid.cell.1).max(1.0) as i32;
         match key {
             VK_LEFT if alt => self.act(e, Do::Back),
             VK_RIGHT if alt => self.act(e, Do::Next),
@@ -1848,6 +1926,7 @@ impl Browser {
             VK_END => step(Step::Last, self, e),
             VK_PRIOR => step(Step::Page(-page), self, e),
             VK_NEXT => step(Step::Page(page), self, e),
+            VK_RETURN if self.ask.is_some() => self.take(e),
             VK_RETURN => self.act(e, Do::Open),
             // With a name half typed a space belongs to it.
             VK_SPACE if self.typing().is_none() => self.act(e, Do::Look),
@@ -1857,6 +1936,14 @@ impl Browser {
                 Ok(())
             }
             VK_DELETE => self.act(e, if shift { Do::Erase } else { Do::Bin }),
+            VK_ESCAPE if self.ask.is_some() => {
+                self.leave(e);
+                Ok(())
+            }
+            VK_TAB if self.saving() && !ctrl => {
+                self.write_name(true);
+                Ok(())
+            }
             VK_ESCAPE => {
                 if !self.cut.is_empty() {
                     self.cut.clear();
@@ -1888,7 +1975,7 @@ impl Browser {
             VK_F if ctrl => self.act(e, Do::Search),
             VK_1 if ctrl => self.act(e, Do::View(View::Icons)),
             VK_2 if ctrl => self.act(e, Do::View(View::List)),
-            VK_3 if ctrl => self.act(e, Do::View(View::Columns)),
+            VK_3 if ctrl && self.ask.is_none() => self.act(e, Do::View(View::Columns)),
             VK_H if ctrl && shift => self.act(e, Do::Hidden),
             VK_OEM_PLUS | VK_ADD if ctrl => self.act(e, Do::Zoom(1)),
             VK_OEM_MINUS | VK_SUBTRACT if ctrl => self.act(e, Do::Zoom(-1)),
@@ -1945,6 +2032,8 @@ impl Browser {
                 let _ = self.scroll.to(0.0, None);
                 self.s.timer(5, Some(260));
             }
+        } else if matches!(&self.edit, Some(Edit { what: What::Name, .. })) {
+            self.dirty.bars = true;
         }
     }
     /// Ask the index of Windows for more than what is in this folder.
@@ -2112,7 +2201,7 @@ impl Browser {
             let v = self.area();
             let pad = self.pads();
             self.frost[0].place(self.px(rect(v.x, 0.0, v.w, pad.0)))?;
-            self.frost[1].place(self.px(rect(v.x, self.s.hgt - FOOT, v.w, FOOT)))?;
+            self.frost[1].place(self.px(rect(v.x, self.s.hgt - self.low(), v.w, self.low())))?;
             self.lights.paint(&self.s, &e.pal, 24.0, 21.0, self.over_lights, self.active)?;
         }
         if d.side {
@@ -2252,7 +2341,7 @@ impl Browser {
         let search = matches!(&self.edit, Some(Edit { what: What::Search, .. }));
         let typed = self.edit.as_ref().filter(|_| search).is_some_and(|d| !d.text.is_empty());
         let cols = columns(v);
-        let active = self.active;
+        let (active, asking) = (self.active, self.ask.is_some());
         self.top.paint(&self.s, at, |p, s| {
             let cy = 28.0;
             let bar = |x: f32, w: f32| rect(x, cy - 16.0, w, 32.0);
@@ -2282,11 +2371,13 @@ impl Browser {
             glyph(p, &c, s, rect(more.x + 36.0, more.y, 36.0, more.h), g::MORE, true, Do::MoreMenu);
             // Without room for both, the name of the folder is worth more than what the keys do too.
             let both = v.w > 470.0;
-            let views = if both { bar(more.x - 10.0 - 108.0, 108.0) } else { bar(more.x, 0.0) };
+            let ways = [('\u{F0E2}', View::Icons), ('\u{E8FD}', View::List), ('\u{E90D}', View::Columns)];
+            let ways = &ways[..if asking { 2 } else { 3 }];
+            let views = if both { bar(more.x - 10.0 - 36.0 * ways.len() as f32, 36.0 * ways.len() as f32) } else { bar(more.x, 0.0) };
             if both {
                 capsule(p, &c, views);
             }
-            for (i, (icon, w)) in [('\u{F0E2}', View::Icons), ('\u{E8FD}', View::List), ('\u{E90D}', View::Columns)].into_iter().enumerate().filter(|_| both) {
+            for (i, (icon, w)) in ways.iter().copied().enumerate().filter(|_| both) {
                 let r = rect(views.x + i as f32 * 36.0, views.y, 36.0, views.h);
                 let on = view == w;
                 if on {
@@ -2342,6 +2433,9 @@ impl Browser {
         })
     }
     fn paint_foot(&mut self, e: &Env) -> Result<()> {
+        if self.ask.is_some() {
+            return self.paint_answers(e);
+        }
         let c = e.pal;
         let v = self.area();
         let r = rect(v.x, self.s.hgt - FOOT, v.w, FOOT);
@@ -2394,9 +2488,10 @@ impl Browser {
                 _ if self.failed => (g::LOCK, tr("This folder cannot be opened")),
                 _ if searching => (g::SEARCH, tr("Nothing found")),
                 _ if self.place == Place::Bin => (g::DELETE, tr("The bin is empty")),
+                _ if self.ask.is_some() && !self.all.is_empty() => (g::FOLDER, tr("Nothing here that fits")),
                 _ => (g::FOLDER, tr("This folder is empty")),
             };
-            let y = (self.s.hgt - self.pads().0 - FOOT) / 2.0 - 50.0;
+            let y = (self.s.hgt - self.pads().0 - self.low()) / 2.0 - 50.0;
             // Only there while there is nothing else, so it may stick out of an empty content.
             p.icon(gl, rect(0.0, y, p.size.0, 34.0), 30.0, c.faint);
             p.text(t, rect(0.0, y + 42.0, p.size.0, 22.0), style(14.0, 600, c.dim, Align::Center));
@@ -2506,6 +2601,7 @@ impl Browser {
         let v = self.view_rect();
         let (r, size, plate) = match &d.what {
             What::Search => (rect(self.area().right() - 202.0 + 34.0, 13.0, 190.0 - 68.0, 30.0), 13.0, false),
+            What::Name => (self.ask.as_ref().map(|q| q.field).unwrap_or_default(), 13.0, true),
             What::Path => (rect(self.area().x + 98.0, 13.0, (self.area().w - 98.0 - 400.0).max(180.0), 30.0), 13.0, true),
             What::Rename(p) => {
                 let Some(i) = self.items.iter().position(|i| same(&i.path, p)) else { return Ok(()) };
@@ -2526,7 +2622,7 @@ impl Browser {
         };
         let text = r.inset(if plate { 7.0 } else { 0.0 }, 0.0);
         let (t, s) = (d.text.clone(), &self.s);
-        let shown = !matches!(d.what, What::Rename(_)) || (r.y > self.pads().0 - 4.0 && r.bottom() < s.hgt - FOOT + 4.0);
+        let shown = !matches!(d.what, What::Rename(_)) || (r.y > self.pads().0 - 4.0 && r.bottom() < s.hgt - self.low() + 4.0);
         let mut caret = Rect::default();
         let room = 5.0;
         self.field.visual.SetOffset(Vector3 { X: ((r.x - room) * s.scale).round(), Y: ((r.y - room) * s.scale).round(), Z: 0.0 })?;
