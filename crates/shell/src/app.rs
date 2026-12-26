@@ -258,6 +258,8 @@ pub struct App {
     said: (String, Instant),
     /// How many times in a row the screens could not be set up.
     failed: u32,
+    /// How the desktop was last asked to be.
+    desk: Option<rancor_core::config::Desktop>,
     /// The graphics are not made for a lot of blurring.
     modest: bool,
     pub tray_click: Option<(usize, Instant)>,
@@ -376,6 +378,7 @@ impl App {
             used: (String::new(), util::now()),
             said: (String::new(), Instant::now()),
             failed: 0,
+            desk: None,
             modest: false,
             tray_click: None,
             starting: vec![],
@@ -960,6 +963,22 @@ impl App {
             }
             Ev::Call(Call::Quit) => self.quit(),
             Ev::Call(Call::Show) => self.open(What::Settings(Page::General), None, None),
+            Ev::Call(Call::Desk) => self.open(What::Settings(Page::Desktop), None, None),
+            Ev::Call(Call::Wallpaper) => self.open(What::Settings(Page::Wallpaper), None, None),
+            Ev::Call(c) => {
+                let live = file("live.txt");
+                self.set(|cfg| {
+                    let d = &mut cfg.desktop;
+                    match c {
+                        Call::Stacks => d.stacks ^= true,
+                        Call::Small => d.size = 48,
+                        Call::Normal => d.size = 64,
+                        Call::Large => d.size = 88,
+                        Call::Live => d.live = std::fs::read_to_string(&live).unwrap_or_default().trim().into(),
+                        _ => {}
+                    }
+                });
+            }
             Ev::Drop(h, files, text, copy) => self.dropped(h, files, text, copy),
             Ev::Drag(h, at) => self.dragged(h, at),
             Ev::Ask(h, n, a) => self.asked(h, n, a),
@@ -1377,6 +1396,7 @@ impl App {
                 st.wallpapers = v;
                 self.dirty |= topic::WALL;
             }
+            Msg::ChosenFilm(path) => self.set(move |c| c.desktop.live = path),
             Msg::ChosenIcon(id, path) => self.set(move |c| {
                 c.bar.icons.insert(id.clone(), path.clone());
             }),
@@ -1586,6 +1606,15 @@ impl App {
         } else {
             arrange::stop();
         }
+        if on && self.desk.as_ref() != Some(&self.st.cfg.desktop) {
+            // Nothing to do when it was never there.
+            if self.desk.is_some() || self.st.cfg.desktop.on {
+                crate::files::desktop(&self.st.cfg.desktop);
+            }
+            self.desk = Some(self.st.cfg.desktop.clone());
+        }
+        let g = &self.st.cfg.general;
+        let t = &self.st.cfg.tiles;
         // The list of Windows does the job when ours has nothing to show.
         let clips = g.clips_key && self.st.cfg.feeds.clipboard;
         keys::CLIPS.store(on && clips, Relaxed);
@@ -2545,7 +2574,7 @@ impl App {
         let g = |c: &Config| {
             let g = &c.general;
             (
-                c.input.clone(),
+                (c.input.clone(), c.desktop.clone()),
                 (c.tiles.edges, c.tiles.keys, c.tiles.gap, c.tiles.lights),
                 g.replace_taskbar,
                 g.win_key,
@@ -2661,6 +2690,7 @@ impl App {
             pad::stop();
             wheel::stop();
             lights::stop();
+            crate::files::no_desktop();
             rancor_platform::restore();
         }
     }

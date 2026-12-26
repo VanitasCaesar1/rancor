@@ -3,6 +3,7 @@
 //! the other down.
 mod art;
 mod browser;
+mod desk;
 mod drag;
 mod ink;
 pub mod kit;
@@ -12,6 +13,7 @@ mod win;
 
 pub use art::app as icon;
 use browser::Browser;
+use desk::Desk;
 use look::Look;
 use rancor_compose::{Bitmap, Gfx};
 use rancor_core::color::{rgb, Color, Palette};
@@ -43,6 +45,8 @@ pub enum What {
     Draw,
     /// A program asks for a file. What it wants comes as JSON.
     Ask,
+    /// The desktop. How it is to be comes as JSON, or nothing when it is to go.
+    Desktop,
 }
 /// Where a new process finds it.
 const ASKED: &str = "RANCOR_ASK";
@@ -81,6 +85,42 @@ pub fn instead(h: isize) {
             }
         }
     });
+}
+/// The desktop as the settings want it. Runs on a thread of its own.
+pub fn desktop(d: &rancor_core::config::Desktop) {
+    use std::os::windows::process::CommandExt;
+    use std::sync::atomic::{AtomicU32, Ordering::SeqCst};
+    static WANTED: AtomicU32 = AtomicU32::new(0);
+    let json = if d.on { serde_json::to_string(d).unwrap_or_default() } else { String::new() };
+    let turn = WANTED.fetch_add(1, SeqCst) + 1;
+    util::thread("desktop", move || {
+        // What the user does quickly one after the other arrives in this order, or not at all.
+        std::thread::sleep(Duration::from_millis(60));
+        let mut tries = 0;
+        while WANTED.load(SeqCst) == turn && tries < 4 {
+            let since = Instant::now();
+            if json.is_empty() {
+                win::ask(What::Desktop, "");
+                return;
+            }
+            if win::ask(What::Desktop, &json) {
+                // It belongs to a process that shows other things too. When that is gone, somebody has to notice.
+                let Some(p) = win::process() else { return };
+                crate::guard::ended(p, Duration::from_millis(u32::MAX as u64));
+            } else if let Ok(mut c) = std::env::current_exe().and_then(|e| std::process::Command::new(e).arg("--desktop").env(ASKED, &json).creation_flags(0).spawn()) {
+                let _ = c.wait();
+            }
+            if WANTED.load(SeqCst) == turn {
+                rancor_platform::desk::restore();
+            }
+            tries = if since.elapsed() > Duration::from_secs(300) { 0 } else { tries + 1 };
+            std::thread::sleep(Duration::from_secs(1));
+        }
+    });
+}
+/// It is to go, as we do.
+pub fn no_desktop() {
+    desktop(&Default::default());
 }
 /// Draw on a picture.
 pub fn draw_on(path: &str) -> bool {
@@ -143,6 +183,8 @@ pub enum Wish {
     Step(isize, rancor_core::listing::Step),
     Window(String),
     Close(isize),
+    /// The desktop goes.
+    Bare,
     /// Something that runs a message loop of its own, so it waits until nobody else is busy.
     Later(Box<dyn FnOnce()>),
 }
@@ -163,6 +205,8 @@ pub struct Env {
     /// Blur is wanted and possible.
     pub clear: bool,
     pub h24: bool,
+    /// The desktop is ours, so a film can be its picture.
+    pub desk: bool,
     pub link: Link,
     pub wishes: Vec<Wish>,
     pub tags: Tags,
@@ -284,6 +328,9 @@ fn start_painters(link: &Link, wants: &Arc<Wants>) {
                 if let Some(old) = a.env.thumbs.get_mut(&key) {
                     *old = t;
                     a.browsers.iter_mut().for_each(|b| b.pictured(&path));
+                    if let Some(d) = &mut a.desk {
+                        d.pictured(&path);
+                    }
                 }
             });
         });
@@ -294,6 +341,7 @@ pub struct App {
     pub env: Env,
     pub browsers: Vec<Browser>,
     pub look: Option<Look>,
+    pub desk: Option<Desk>,
     said: Receiver<Said>,
     painted: Instant,
 }
@@ -344,6 +392,9 @@ impl App {
                 if let Some(l) = &mut self.look {
                     l.restyle(&self.env);
                 }
+                if let Some(d) = &mut self.desk {
+                    d.restyle(&self.env);
+                }
                 continue;
             }
             if let Ev::Ask(what, path) = e {
@@ -355,6 +406,8 @@ impl App {
                 b.event(&mut self.env, e)
             } else if let Some(l) = self.look.as_mut().filter(|l| l.h() == h) {
                 l.event(&mut self.env, e)
+            } else if let Some(d) = self.desk.as_mut().filter(|d| d.h() == h) {
+                d.event(&mut self.env, e)
             } else {
                 Ok(())
             };
@@ -379,6 +432,9 @@ impl App {
         if let Some(l) = &mut self.look {
             let _ = l.paint(&mut self.env);
         }
+        if let Some(d) = &mut self.desk {
+            let _ = d.paint(&mut self.env);
+        }
         later
     }
     fn wishes(&mut self, later: &mut Vec<Box<dyn FnOnce()>>) {
@@ -401,7 +457,7 @@ impl App {
                             drop(l);
                             win::destroy(h);
                             match owner {
-                                Some(o) if self.browsers.iter().any(|b| b.h() == o) => crate::win::focus(o),
+                                Some(o) if self.browsers.iter().any(|b| b.h() == o) || self.desk.as_ref().is_some_and(|d| d.h() == o) => crate::win::focus(o),
                                 _ => {}
                             }
                         }
@@ -411,6 +467,18 @@ impl App {
                             if let Some(i) = b.step(&self.env, s) {
                                 self.env.wishes.push(Wish::Look(owner, i));
                             }
+                        } else if let Some(d) = self.desk.as_mut().filter(|d| d.h() == owner) {
+                            if let Some(i) = d.step(s) {
+                                self.env.wishes.push(Wish::Look(owner, i));
+                            }
+                        }
+                    }
+                    Wish::Bare => {
+                        self.env.desk = false;
+                        if let Some(d) = self.desk.take() {
+                            let h = d.h();
+                            drop(d);
+                            win::destroy(h);
                         }
                     }
                     Wish::Window(p) => self.window(&p),
@@ -428,13 +496,16 @@ impl App {
                 }
             }
         }
-        if self.browsers.is_empty() && self.look.is_none() {
+        if self.browsers.is_empty() && self.look.is_none() && self.desk.is_none() {
             unsafe { PostQuitMessage(0) };
         }
     }
     fn asked(&mut self, what: What, path: &str) {
         if what == What::Ask {
             return self.answer(path);
+        }
+        if what == What::Desktop {
+            return self.set_desk(path);
         }
         if what != What::Files {
             let Some(i) = rancor_platform::folder::one(path) else { return };
@@ -470,6 +541,27 @@ impl App {
                 rancor_platform::dialogs::veil(h, false);
             }
         }
+    }
+    /// `json`: how the desktop is to be, or nothing.
+    fn set_desk(&mut self, json: &str) {
+        let Ok(look) = serde_json::from_str::<rancor_core::config::Desktop>(json) else { return self.env.wishes.push(Wish::Bare) };
+        look_up(&mut self.env);
+        match &mut self.desk {
+            Some(d) => d.wear(&mut self.env, look),
+            None => match Desk::new(&mut self.env, look) {
+                Ok(d) => {
+                    self.desk = Some(d);
+                    self.env.desk = true;
+                }
+                Err(e) => {
+                    eprintln!("{e}");
+                    rancor_platform::desk::restore();
+                }
+            },
+        }
+    }
+    pub fn desk(&mut self) -> Option<(&mut Desk, &mut Env)> {
+        self.desk.as_mut().map(|d| (d, &mut self.env))
     }
     fn window(&mut self, path: &str) {
         match Browser::new(&mut self.env, path, None) {
@@ -516,7 +608,7 @@ fn look_up(e: &mut Env) {
 pub fn start(what: What, path: &str) -> Result<()> {
     let full = |p: &str| if matches!(p, "" | "bin" | "recents") { p.to_string() } else { std::path::absolute(p).map_or(p.into(), |p| p.to_string_lossy().into_owned()) };
     let path = &full(path);
-    if what != What::Ask && win::ask(what, path) {
+    if !matches!(what, What::Ask | What::Desktop) && win::ask(what, path) {
         return Ok(());
     }
     unsafe { windows::Win32::UI::Shell::SetCurrentProcessExplicitAppUserModelID(&windows::core::HSTRING::from(ID))? };
@@ -535,6 +627,7 @@ pub fn start(what: What, path: &str) -> Result<()> {
         motion: Motion::default(),
         clear: true,
         h24: true,
+        desk: false,
         link,
         wishes: vec![],
         tags: store::load(&Env::tags_file()),
@@ -544,10 +637,15 @@ pub fn start(what: What, path: &str) -> Result<()> {
     };
     look_up(&mut env);
     env.mend();
-    let mut app = App { env, browsers: vec![], look: None, said, painted: Instant::now() };
+    let mut app = App { env, browsers: vec![], look: None, desk: None, said, painted: Instant::now() };
     if what == What::Ask {
         app.answer(&std::env::var(ASKED).unwrap_or_default());
         if app.browsers.is_empty() {
+            return Ok(());
+        }
+    } else if what == What::Desktop {
+        app.set_desk(&std::env::var(ASKED).unwrap_or_default());
+        if app.desk.is_none() {
             return Ok(());
         }
     } else if what != What::Files {

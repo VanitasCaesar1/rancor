@@ -7,6 +7,7 @@ pub mod apps;
 pub mod arrange;
 pub mod audio;
 pub mod clipboard;
+pub mod desk;
 pub mod desks;
 pub mod dialogs;
 pub mod dock;
@@ -20,6 +21,7 @@ pub mod media;
 pub mod menus;
 pub mod net;
 pub mod notify;
+pub mod offers;
 pub mod pad;
 pub mod pdf;
 pub mod power;
@@ -51,4 +53,5 @@ pub fn restore() {
     arrange::restore();
     frames::restore();
     pad::restore();
+    desk::restore();
 }

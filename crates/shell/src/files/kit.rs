@@ -3,12 +3,15 @@ use super::win::Stage;
 use super::Env;
 use crate::ui::g;
 use rancor_compose::parts::Frame;
-use rancor_compose::{Align, Backdrop, Glass, GlassStyle, Layer, Painter, Shape, TextStyle};
+use rancor_compose::{Align, Backdrop, Bitmap, Glass, GlassStyle, Layer, Painter, Shape, TextStyle};
 use rancor_core::color::{rgb, Color, Palette};
-use rancor_core::i18n::plural;
+use rancor_core::i18n::{plural, tr};
 use rancor_core::{rect, Rect};
+use rancor_platform::offers::Offer;
+use std::rc::Rc;
 use std::time::Duration;
 use windows::core::*;
+use windows::Win32::UI::Input::KeyboardAndMouse::*;
 use windows::UI::Composition::*;
 use windows_numerics::Vector3;
 
@@ -93,6 +96,7 @@ impl Lights {
     }
 }
 
+#[derive(Clone)]
 pub enum Entry<A> {
     Do {
         glyph: Option<char>,
@@ -100,6 +104,21 @@ pub enum Entry<A> {
         keys: &'static str,
         act: A,
         ticked: bool,
+    },
+    /// Something another program offers, with its own picture. Faint when it cannot be done now.
+    App {
+        icon: Option<Rc<Bitmap>>,
+        label: String,
+        act: A,
+        on: bool,
+        ticked: bool,
+    },
+    /// Opens another menu beside it. An empty one is still being asked for.
+    Sub {
+        glyph: Option<char>,
+        icon: Option<Rc<Bitmap>>,
+        label: String,
+        kids: Vec<Entry<A>>,
     },
     Line,
     Head(String),
@@ -116,8 +135,44 @@ pub fn entry<A>(glyph: char, label: &str, keys: &'static str, act: A) -> Entry<A
 pub fn tick<A>(on: bool, label: &str, act: A) -> Entry<A> {
     Entry::Do { glyph: None, label: label.into(), keys: "", act, ticked: on }
 }
+pub fn sub<A>(glyph: char, label: &str, kids: Vec<Entry<A>>) -> Entry<A> {
+    Entry::Sub { glyph: Some(glyph), icon: None, label: label.into(), kids }
+}
+/// What other programs offer, as entries.
+pub fn offered<A>(v: Vec<Offer>, act: &dyn Fn(u32) -> A) -> Vec<Entry<A>> {
+    v.into_iter()
+        .map(|o| {
+            let icon = o.icon.map(|p| Bitmap::new(p.w, p.h, p.bgra));
+            if o.sub.is_empty() {
+                Entry::App { icon, label: o.label, act: act(o.id), on: o.on, ticked: o.ticked }
+            } else {
+                Entry::Sub { glyph: None, icon, label: o.label, kids: offered(o.sub, act) }
+            }
+        })
+        .collect()
+}
 
-/// A menu of glass over the window.
+/// What came from other programs goes into the menu: new kinds of files into one submenu, the rest into another,
+/// with `all` at its end.
+pub fn fill_offers<A: Clone>(m: &mut Menu<A>, e: &Env, s: &Stage, v: Vec<Offer>, act: impl Fn(u32) -> A, all: Option<A>) -> Result<()> {
+    let (news, rest): (Vec<Offer>, Vec<Offer>) = v.into_iter().partition(|o| o.news);
+    let mut kids = offered(rest, &act);
+    if kids.is_empty() {
+        kids.push(Entry::Head(tr("Nothing for this").into()));
+    }
+    if let Some(a) = all {
+        kids.push(Entry::Line);
+        kids.push(entry(g::MORE, tr("The menu of Windows…"), "", a));
+    }
+    let mut new: Vec<Entry<A>> = news.into_iter().flat_map(|o| offered(o.sub, &act)).collect();
+    if new.is_empty() {
+        new.push(Entry::Head(tr("Nothing for this").into()));
+    }
+    m.fill(e, s, tr("New"), new)?;
+    m.fill(e, s, tr("From your apps"), kids)
+}
+
+/// A menu of glass over the window, and the one that has opened from it.
 pub struct Menu<A> {
     pub glass: Glass,
     _layer: Layer,
@@ -128,8 +183,18 @@ pub struct Menu<A> {
     pub at: Option<usize>,
     /// Opened by a press that has not been let go yet.
     pub fresh: bool,
+    kid: Option<(usize, Box<Menu<A>>)>,
+    /// Where the pointer was.
+    last: (f32, f32),
+}
+/// What a key did to a menu.
+pub enum Did<A> {
+    Nothing,
+    Close,
+    Act(A),
 }
 const PAD: f32 = 6.0;
+const DOT: f32 = 25.0;
 /// Where the dot with this number begins.
 fn left_of(n: usize) -> f32 {
     PAD + 4.0 + n as f32 * 26.0
@@ -137,15 +202,16 @@ fn left_of(n: usize) -> f32 {
 impl<A: Clone> Menu<A> {
     /// `at`: the upper left corner, or the upper right one. It stays inside the window.
     pub fn open(e: &Env, s: &Stage, at: (f32, f32), right: bool, entries: Vec<Entry<A>>) -> Result<Menu<A>> {
+        Self::beside(e, s, at, right, None, entries)
+    }
+    /// `other`: where the right side of the menu goes if there is no room for the left one at `at`.
+    fn beside(e: &Env, s: &Stage, at: (f32, f32), right: bool, other: Option<f32>, entries: Vec<Entry<A>>) -> Result<Menu<A>> {
         let c = &e.pal;
         let sh = &e.gfx.shared;
         let wide = |t: &str, z| sh.measure(t, z, 400, None).0;
         let (mut w, mut h) = (170.0f32, PAD);
-        let glyphs = entries.iter().any(|e| matches!(e, Entry::Do { glyph: Some(_), .. }));
-        let ticks = entries.iter().any(|e| matches!(e, Entry::Do { glyph: None, .. }));
-        let left = if glyphs || ticks { 32.0 } else { 12.0 };
+        let left = if entries.iter().any(|e| !matches!(e, Entry::Line | Entry::Head(_) | Entry::Dot { .. })) { 32.0 } else { 12.0 };
         let mut rows = vec![];
-        const DOT: f32 = 25.0;
         let mut dots = 0;
         for e in &entries {
             if matches!(e, Entry::Dot { .. }) {
@@ -162,6 +228,10 @@ impl<A: Clone> Menu<A> {
                         w = w.max(left + wide(label, 13.0) + if keys.is_empty() { 0.0 } else { 28.0 + wide(keys, 12.0) } + 26.0);
                         28.0
                     }
+                    Entry::App { label, .. } | Entry::Sub { label, .. } => {
+                        w = w.max((left + wide(label, 13.0) + 40.0).min(380.0));
+                        28.0
+                    }
                     Entry::Dot { .. } => 0.0,
                     Entry::Line => 11.0,
                     Entry::Head(_) => 24.0,
@@ -171,9 +241,16 @@ impl<A: Clone> Menu<A> {
             h += high;
         }
         h += PAD;
-        let x = if right { at.0 - w } else { at.0 };
-        // Where there is no room below the pointer it opens upwards.
-        let y = if at.1 + h > s.hgt - 8.0 { (at.1 - h).max(8.0).min((s.hgt - h - 8.0).max(8.0)) } else { at.1 };
+        let mut x = if right { at.0 - w } else { at.0 };
+        if let Some(o) = other.filter(|_| x + w > s.w - 8.0) {
+            x = o - w;
+        }
+        // Where there is no room below the pointer it opens upwards; beside another one it moves up as far as it has to.
+        let y = match other {
+            _ if at.1 + h <= s.hgt - 8.0 => at.1,
+            None => (at.1 - h).max(8.0).min((s.hgt - h - 8.0).max(8.0)),
+            Some(_) => (s.hgt - h - 8.0).max(8.0),
+        };
         let r = rect(x.clamp(8.0, (s.w - w - 8.0).max(8.0)), y, w, h);
         let k = s.scale;
         let px = |r: Rect| rect((r.x * k).round(), (r.y * k).round(), (r.w * k).round(), (r.h * k).round());
@@ -189,6 +266,8 @@ impl<A: Clone> Menu<A> {
             let mut n = 0;
             for (e, (y, high)) in entries.iter().zip(&rows) {
                 let row = rect(PAD, *y, w - 2.0 * PAD, *high);
+                let sign = rect(row.x + 4.0, row.y, 22.0, row.h);
+                let name = rect(left, row.y, row.right() - left - 8.0, row.h);
                 match e {
                     Entry::Dot { color, on, .. } => {
                         let r = rect(left_of(n), *y, DOT, DOT).center(15.0, 15.0);
@@ -203,18 +282,35 @@ impl<A: Clone> Menu<A> {
                     Entry::Head(t) => p.text(t, rect(row.x + 9.0, row.y, row.w - 18.0, row.h), style(11.5, 600, c.dim, Align::Left)),
                     Entry::Do { glyph, label, keys, ticked, .. } => {
                         match glyph {
-                            Some(gl) => p.icon(*gl, rect(row.x + 4.0, row.y, 22.0, row.h), 14.0, c.text),
-                            None if *ticked => p.icon(g::CHECK, rect(row.x + 4.0, row.y, 22.0, row.h), 12.0, c.text),
+                            Some(gl) => p.icon(*gl, sign, 14.0, c.text),
+                            None if *ticked => p.icon(g::CHECK, sign, 12.0, c.text),
                             _ => {}
                         }
-                        p.text(label, rect(left, row.y, row.right() - left - 8.0, row.h), style(13.0, 400, c.text, Align::Left));
+                        p.text(label, name, style(13.0, 400, c.text, Align::Left));
                         p.text(keys, rect(left, row.y, row.right() - left - 10.0, row.h), style(12.0, 400, c.dim, Align::Right));
+                    }
+                    Entry::App { icon, label, on, ticked, .. } => {
+                        match icon {
+                            _ if *ticked => p.icon(g::CHECK, sign, 12.0, c.text),
+                            Some(b) => p.image_fit(b, sign.center(16.0, 16.0), if *on { 1.0 } else { 0.4 }),
+                            None => {}
+                        }
+                        p.text(label, name, style(13.0, 400, if *on { c.text } else { c.faint }, Align::Left));
+                    }
+                    Entry::Sub { glyph, icon, label, .. } => {
+                        match (glyph, icon) {
+                            (Some(gl), _) => p.icon(*gl, sign, 14.0, c.text),
+                            (_, Some(b)) => p.image_fit(b, sign.center(16.0, 16.0), 1.0),
+                            _ => {}
+                        }
+                        p.text(label, rect(name.x, name.y, name.w - 18.0, name.h), style(13.0, 400, c.text, Align::Left));
+                        p.icon('\u{E76C}', rect(row.right() - 22.0, row.y, 16.0, row.h), 9.5, c.dim);
                     }
                 }
             }
         })?;
         glass.content.Children()?.InsertAtTop(&layer.visual)?;
-        glass.pop_in(((if right { r.right() } else { r.x }) * k, (if y < at.1 { r.bottom() } else { r.y }) * k), 1.0, e.motion.popover().mul_f32(0.6))?;
+        glass.pop_in(((if x < at.0 { r.right() } else { r.x }) * k, (if y < at.1 { r.bottom() } else { r.y }) * k), 1.0, e.motion.popover().mul_f32(0.6))?;
         let mut n = 0;
         let place = |(e, (y, high)): (&Entry<A>, (f32, f32))| match e {
             Entry::Dot { .. } => {
@@ -224,15 +320,26 @@ impl<A: Clone> Menu<A> {
             _ => rect(r.x + PAD, r.y + y, w - 2.0 * PAD, high),
         };
         let rows = entries.iter().zip(rows).map(place).collect();
-        Ok(Menu { glass, _layer: layer, lead, r, rows, entries, at: None, fresh: true })
+        Ok(Menu { glass, _layer: layer, lead, r, rows, entries, at: None, fresh: true, kid: None, last: at })
     }
     fn can(&self, i: usize) -> bool {
-        matches!(self.entries.get(i), Some(Entry::Do { .. } | Entry::Dot { .. }))
+        matches!(self.entries.get(i), Some(Entry::Do { .. } | Entry::Dot { .. } | Entry::Sub { .. } | Entry::App { on: true, .. }))
     }
-    pub fn hit(&self, x: f32, y: f32) -> Option<usize> {
+    fn hit(&self, x: f32, y: f32) -> Option<usize> {
         self.rows.iter().position(|r| r.contains(x, y)).filter(|i| self.can(*i))
     }
-    pub fn point(&mut self, i: Option<usize>, k: f32) -> Result<()> {
+    /// Is this point in the menu, or in one that has opened from it?
+    pub fn covers(&self, x: f32, y: f32) -> bool {
+        self.r.contains(x, y) || self.kid.as_ref().is_some_and(|k| k.1.covers(x, y))
+    }
+    /// What a click there does.
+    pub fn pick(&self, x: f32, y: f32) -> Option<A> {
+        match &self.kid {
+            Some((_, k)) if k.covers(x, y) => k.pick(x, y),
+            _ => self.hit(x, y).and_then(|i| self.act(i)),
+        }
+    }
+    fn point(&mut self, i: Option<usize>, k: f32) -> Result<()> {
         if self.at == i {
             return Ok(());
         }
@@ -246,15 +353,115 @@ impl<A: Clone> Menu<A> {
             None => self.lead.hide(Duration::from_millis(80)),
         }
     }
-    pub fn step(&mut self, up: bool, k: f32) -> Result<()> {
+    /// The pointer is there now, or nowhere.
+    pub fn hover(&mut self, e: &Env, s: &Stage, to: Option<(f32, f32)>) -> Result<()> {
+        let Some((x, y)) = to else {
+            return match &mut self.kid {
+                Some((_, k)) => k.hover(e, s, None),
+                None => self.point(None, s.scale),
+            };
+        };
+        let was = std::mem::replace(&mut self.last, (x, y));
+        if let Some((of, k)) = &mut self.kid {
+            let of = *of;
+            if k.covers(x, y) {
+                k.hover(e, s, to)?;
+                return self.point(Some(of), s.scale);
+            }
+            k.hover(e, s, None)?;
+            // On the way to it other entries are crossed, which are not meant.
+            let on = (x - was.0) * if k.r.x > self.r.x { 1.0 } else { -1.0 };
+            if on > 0.0 && on > (y - was.1).abs() * 0.4 && self.r.contains(x, y) {
+                return Ok(());
+            }
+        }
+        let i = self.hit(x, y);
+        if i.is_none() && self.kid.is_some() {
+            return Ok(());
+        }
+        self.point(i, s.scale)?;
+        self.follow(e, s)
+    }
+    /// The menu of the entry that is pointed at opens, any other closes.
+    fn follow(&mut self, e: &Env, s: &Stage) -> Result<()> {
+        if self.kid.as_ref().map(|k| k.0) == self.at.filter(|i| matches!(self.entries[*i], Entry::Sub { .. })) {
+            return Ok(());
+        }
+        self.shut_kid(e)?;
+        let Some(i) = self.at else { return Ok(()) };
+        let Entry::Sub { kids, .. } = &self.entries[i] else { return Ok(()) };
+        let kids = if kids.is_empty() { vec![Entry::Head("…".into())] } else { kids.clone() };
+        let row = self.rows[i];
+        let m = Menu::beside(e, s, (self.r.right() - 3.0, row.y - PAD), false, Some(self.r.x + 3.0), kids)?;
+        above(&self.glass.root, &m.glass.root)?;
+        self.kid = Some((i, Box::new(m)));
+        Ok(())
+    }
+    fn shut_kid(&mut self, e: &Env) -> Result<()> {
+        if let Some((_, k)) = self.kid.take() {
+            let _ = e;
+            self.glass.root.Children()?.Remove(&k.glass.root)?;
+        }
+        Ok(())
+    }
+    /// What the first empty submenu was waiting for has come.
+    pub fn fill(&mut self, e: &Env, s: &Stage, label: &str, with: Vec<Entry<A>>) -> Result<()> {
+        let Some(i) = self.entries.iter().position(|x| matches!(x, Entry::Sub { label: l, .. } if l == label)) else { return Ok(()) };
+        if let Entry::Sub { kids, .. } = &mut self.entries[i] {
+            *kids = with;
+        }
+        if self.kid.as_ref().is_some_and(|k| k.0 == i) {
+            self.shut_kid(e)?;
+            self.follow(e, s)?;
+        }
+        Ok(())
+    }
+    pub fn leave(&self, time: Duration) -> Result<()> {
+        if let Some((_, k)) = &self.kid {
+            k.leave(time)?;
+        }
+        self.glass.pop_out(time)
+    }
+    fn step(&mut self, up: bool, k: f32) -> Result<()> {
         let n = self.entries.len();
         let from = self.at.unwrap_or(if up { 0 } else { n - 1 });
         let next = (1..=n).map(|d| if up { (from + n * 2 - d) % n } else { (from + d) % n }).find(|i| self.can(*i));
         self.point(next, k)
     }
-    pub fn act(&self, i: usize) -> Option<A> {
+    pub fn key(&mut self, e: &Env, s: &Stage, key: VIRTUAL_KEY) -> Result<Did<A>> {
+        if let Some((_, k)) = self.kid.as_mut().filter(|k| k.1.at.is_some()) {
+            if key == VK_LEFT && k.kid.as_ref().is_none_or(|k| k.1.at.is_none()) {
+                k.shut_kid(e)?;
+                k.point(None, s.scale)?;
+                return Ok(Did::Nothing);
+            }
+            return k.key(e, s, key);
+        }
+        let deep = self.at.is_some_and(|i| matches!(self.entries[i], Entry::Sub { .. }));
+        match key {
+            VK_UP | VK_DOWN => {
+                self.step(key == VK_UP, s.scale)?;
+                self.follow(e, s)?;
+            }
+            VK_RIGHT | VK_RETURN | VK_SPACE if deep => {
+                if let Some((_, k)) = &mut self.kid {
+                    k.step(false, s.scale)?;
+                    k.follow(e, s)?;
+                }
+            }
+            VK_RETURN | VK_SPACE => {
+                if let Some(a) = self.at.and_then(|i| self.act(i)) {
+                    return Ok(Did::Act(a));
+                }
+            }
+            VK_ESCAPE => return Ok(Did::Close),
+            _ => {}
+        }
+        Ok(Did::Nothing)
+    }
+    fn act(&self, i: usize) -> Option<A> {
         match self.entries.get(i) {
-            Some(Entry::Do { act, .. } | Entry::Dot { act, .. }) => Some(act.clone()),
+            Some(Entry::Do { act, .. } | Entry::Dot { act, .. } | Entry::App { act, on: true, .. }) => Some(act.clone()),
             _ => None,
         }
     }
@@ -283,7 +490,6 @@ pub fn shift(sh: &rancor_compose::painter::Shared, t: &rancor_core::edit::TextBo
 pub fn edit_key(t: &mut rancor_core::edit::TextBox, k: u16, win: isize) -> Option<()> {
     use rancor_core::edit::Move;
     use rancor_platform::clipboard::{read, write, Clip};
-    use windows::Win32::UI::Input::KeyboardAndMouse::*;
     let (ctrl, shift) = (crate::win::held(VK_CONTROL), crate::win::held(VK_SHIFT));
     match VIRTUAL_KEY(k) {
         VK_LEFT => t.go(if ctrl { Move::WordLeft } else { Move::Left }, shift),

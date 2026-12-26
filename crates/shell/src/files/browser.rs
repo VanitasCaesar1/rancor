@@ -1,6 +1,6 @@
 //! The window that shows folders.
 use super::kit::size as bytes;
-use super::kit::{self, capsule, entry, glyph, spot, style, tick, Entry, Lights, Menu, Pane, Spot};
+use super::kit::{self, capsule, entry, glyph, spot, style, sub, tick, Did, Entry, Lights, Menu, Pane, Spot};
 use super::scroll::Scroll;
 use super::win::{self, Button, Ev, Stage};
 use super::{art, drag, Env, Wish};
@@ -20,6 +20,7 @@ use rancor_core::listing::{self, allowed, crumbs, extension, free_name, typed, w
 use rancor_core::tags::TAGS;
 use rancor_core::{rect, Rect};
 use rancor_platform::folder::{self, Done, Job, Known, Watch};
+use rancor_platform::offers::{self, Offer, Offers};
 use rancor_platform::{apps, clipboard, stats, util};
 use std::collections::HashMap;
 use std::path::Path;
@@ -96,6 +97,10 @@ pub enum Do {
     Properties,
     OpenWith,
     More,
+    /// Something another program offers.
+    Offer(u32),
+    /// As the picture of the desktop.
+    Wall,
     All,
     Tab(usize),
     ShutTab(usize),
@@ -240,6 +245,7 @@ pub struct Browser {
     field: Layer,
     caret: Caret,
     menu: Option<Menu<Do>>,
+    offers: Option<(u64, Offers)>,
     gone: Vec<Menu<Do>>,
 
     places: Vec<(char, String, Place)>,
@@ -263,6 +269,8 @@ pub struct Browser {
     names: HashMap<String, [String; 2]>,
     /// Chosen as soon as it turns up; the first is given a name at once when the flag is set.
     want: Option<(Vec<String>, bool)>,
+    /// Something new was asked of another program: since when, and what was there before.
+    news: Option<(Instant, std::collections::HashSet<String>)>,
     wait: bool,
     failed: bool,
     free: Option<u64>,
@@ -301,7 +309,7 @@ impl Dirty {
     const ALL: Dirty = Dirty { size: true, side: true, bars: true, field: true, next: true, info: true };
 }
 
-fn same(a: &str, b: &str) -> bool {
+pub fn same(a: &str, b: &str) -> bool {
     a.trim_end_matches('\\').eq_ignore_ascii_case(b.trim_end_matches('\\'))
 }
 
@@ -350,6 +358,7 @@ impl Browser {
             field: e.gfx.layer()?,
             caret: Caret::new(&e.gfx, e.pal.accent)?,
             menu: None,
+            offers: None,
             gone: vec![],
             dark: e.pal.dark,
             s,
@@ -373,6 +382,7 @@ impl Browser {
             picks: Picks::default(),
             names: HashMap::new(),
             want: None,
+            news: None,
             wait: false,
             failed: false,
             free: None,
@@ -615,6 +625,10 @@ impl Browser {
                     b.free = free;
                     let first = std::mem::take(&mut b.wait);
                     b.all = r.unwrap_or_default();
+                    if let Some(p) = b.news.as_ref().and_then(|n| came(n, &b.all)) {
+                        b.want = Some((vec![p], true));
+                        b.news = None;
+                    }
                     // Something with a mark is not here any more: who knows where it went?
                     if let Some(d) = b.dir().filter(|_| !b.failed) {
                         let here = |p: &str| Path::new(p).parent().is_some_and(|x| same(&x.to_string_lossy(), d));
@@ -1216,6 +1230,18 @@ impl Browser {
                     folder::menu(h, &v, x, y);
                 });
             }
+            Do::Wall => {
+                if let [i] = &self.chosen()[..] {
+                    super::desk::set_wall(i, e.desk);
+                }
+            }
+            Do::Offer(n) => {
+                if let Some((_, o)) = self.offers.take() {
+                    let (x, y) = util::cursor();
+                    o.choose(n, x, y);
+                    self.news = Some((Instant::now(), self.all.iter().map(|i| i.path.clone()).collect()));
+                }
+            }
             Do::Tab(i) => self.show_tab(e, i)?,
             Do::ShutTab(i) => self.shut_tab(e, i)?,
             Do::NewTab => {
@@ -1248,12 +1274,7 @@ impl Browser {
             }
             Do::Terminal => {
                 if let Some(d) = self.dir().map(String::from) {
-                    util::thread("open", move || {
-                        let d = d.trim_end_matches('\\');
-                        if !util::run("wt.exe", &format!("-d \"{d}\\.\""), false) {
-                            util::run("powershell.exe", &format!("-NoExit -Command \"Set-Location -LiteralPath '{}\\'\"", d.replace('\'', "''")), false);
-                        }
-                    });
+                    util::terminal(&d);
                 }
             }
         }
@@ -1306,7 +1327,7 @@ impl Browser {
     }
     fn close_menu(&mut self, e: &Env) -> Result<()> {
         if let Some(m) = self.menu.take() {
-            m.glass.pop_out(e.motion.content_out())?;
+            m.leave(e.motion.content_out())?;
             self.gone.push(m);
             self.s.timer(4, Some(260));
             self.hold();
@@ -1319,9 +1340,11 @@ impl Browser {
         if v.is_empty() {
             if self.dir().is_some() {
                 m.push(entry('\u{E8F4}', tr("New folder"), "Ctrl+Shift+N", Do::NewFolder));
+                m.push(sub(g::ADD, tr("New"), vec![]));
                 m.push(entry(g::PASTE, tr("Paste"), "Ctrl+V", Do::Paste));
                 m.push(Entry::Line);
                 m.push(entry('\u{E756}', tr("Open in Terminal"), "", Do::Terminal));
+                m.push(sub(g::APPS, tr("From your apps"), vec![]));
                 m.push(entry(g::INFO, tr("Properties"), "Alt+Enter", Do::Properties));
                 m.push(Entry::Line);
             }
@@ -1345,6 +1368,9 @@ impl Browser {
                     m.push(entry(g::NEW_WINDOW, tr("Open in new window"), "", Do::OpenNew));
                 } else {
                     m.push(entry(g::APPS, tr("Open with…"), "", Do::OpenWith));
+                }
+                if i.kind == Kind::Image || i.kind == Kind::Video && e.desk {
+                    m.push(entry(g::PICTURE, tr("Use as wallpaper"), "", Do::Wall));
                 }
             }
             m.push(entry('\u{E890}', tr("Quick Look"), tr("Space"), Do::Look));
@@ -1370,11 +1396,31 @@ impl Browser {
             m.extend(TAGS.iter().enumerate().map(|(n, t)| Entry::Dot { color: rgb(t.1), on: v.iter().all(|i| e.tags.of(&i.path) & (1 << n) != 0), act: Do::Tag(n) }));
             m.push(Entry::Line);
             m.push(entry(g::INFO, tr("Properties"), "Alt+Enter", Do::Properties));
-            m.push(entry(g::MORE, tr("More in Windows…"), "", Do::More));
+            m.push(sub(g::MORE, tr("From your apps"), vec![]));
             m.push(Entry::Line);
             m.push(entry(g::DELETE, tr("Move to Recycle Bin"), "Del", Do::Bin));
         }
-        self.pop(e, at, false, m)
+        self.pop(e, at, false, m)?;
+        let dir = self.dir().map(String::from);
+        if self.place != Place::Bin && (!v.is_empty() || dir.is_some()) {
+            let (h, link, turn) = (self.h(), e.link.clone(), self.offers.as_ref().map_or(1, |o| o.0 + 1));
+            let paths: Vec<String> = v.into_iter().map(|i| i.path).collect();
+            let empty = dir.filter(|_| paths.is_empty());
+            let o = offers::ask(h, &paths, empty.as_deref(), move |o| {
+                link.send(move |a| {
+                    if let Some((b, e)) = a.browser(h).filter(|(b, _)| b.offers.as_ref().is_some_and(|o| o.0 == turn)) {
+                        let _ = b.offered(e, o);
+                    }
+                });
+            });
+            self.offers = Some((turn, o));
+        }
+        Ok(())
+    }
+    fn offered(&mut self, e: &Env, v: Vec<Offer>) -> Result<()> {
+        let some = !self.picks.set.is_empty();
+        let Some(m) = &mut self.menu else { return Ok(()) };
+        kit::fill_offers(m, e, &self.s, v, Do::Offer, some.then_some(Do::More))
     }
 
     // What happens.
@@ -1418,7 +1464,7 @@ impl Browser {
                 self.pointed.hide(Duration::from_millis(80))?;
                 self.light(false);
                 if let Some(m) = &mut self.menu {
-                    m.point(None, self.s.scale)?;
+                    m.hover(e, &self.s, None)?;
                 }
             }
             Ev::Press(b, x, y, twice) => {
@@ -1493,7 +1539,7 @@ impl Browser {
                 self.search(e);
             }
             Ev::Timer(6) => self.still_asked(e),
-            Ev::Timer(_) | Ev::Settings | Ev::Ask(..) => {}
+            Ev::Timer(_) | Ev::Settings | Ev::Ask(..) | Ev::Screen | Ev::Shell | Ev::Around => {}
             Ev::Drag(at) => self.dragged(e, at.map(|p| self.s.point(p.0, p.1)))?,
             Ev::Drop(v, moves, x, y) => {
                 let to = self.target(self.s.point(x, y)).map(|t| t.0);
@@ -1549,8 +1595,7 @@ impl Browser {
     fn moved(&mut self, e: &mut Env, (x, y): (f32, f32)) -> Result<()> {
         let k = self.s.scale;
         if let Some(m) = &mut self.menu {
-            let i = m.hit(x, y);
-            return if i.is_some() || m.r.contains(x, y) { m.point(i, k) } else { m.point(None, k) };
+            return m.hover(e, &self.s, Some((x, y)));
         }
         match self.press.clone() {
             Some(Press::Item(i, _)) if (x - self.from.0).hypot(y - self.from.1) > 5.0 => {
@@ -1658,7 +1703,7 @@ impl Browser {
     fn pressed(&mut self, e: &mut Env, b: Button, (x, y): (f32, f32), twice: bool) -> Result<()> {
         self.from = (x, y);
         if let Some(m) = &self.menu {
-            let inside = m.r.contains(x, y);
+            let inside = m.covers(x, y);
             if !inside {
                 self.close_menu(e)?;
                 // A click that closes a menu does nothing else, except for opening the next one.
@@ -1806,7 +1851,7 @@ impl Browser {
             // Let go where it was pressed to open it: it stays. Let go over an entry: that is it.
             let far = (x - self.from.0).hypot(y - self.from.1) > 6.0;
             let fresh = std::mem::take(&mut m.fresh);
-            if let Some(a) = m.hit(x, y).filter(|_| !fresh || far).and_then(|i| m.act(i)) {
+            if let Some(a) = m.pick(x, y).filter(|_| !fresh || far) {
                 self.close_menu(e)?;
                 return self.act(e, a);
             }
@@ -1838,16 +1883,13 @@ impl Browser {
         let (ctrl, shift, alt) = (held(VK_CONTROL), held(VK_SHIFT), held(VK_MENU));
         let key = VIRTUAL_KEY(k);
         if let Some(m) = &mut self.menu {
-            match key {
-                VK_UP | VK_DOWN => m.step(key == VK_UP, self.s.scale)?,
-                VK_RETURN | VK_SPACE => {
-                    if let Some(a) = m.at.and_then(|i| m.act(i)) {
-                        self.close_menu(e)?;
-                        self.act(e, a)?;
-                    }
+            match m.key(e, &self.s, key)? {
+                Did::Act(a) => {
+                    self.close_menu(e)?;
+                    self.act(e, a)?;
                 }
-                VK_ESCAPE => self.close_menu(e)?,
-                _ => {}
+                Did::Close => self.close_menu(e)?,
+                Did::Nothing => {}
             }
             return Ok(());
         }
@@ -2140,31 +2182,10 @@ impl Browser {
         if paths.is_empty() {
             return;
         }
-        let k = self.s.scale;
-        let n = paths.len();
         let mut items: Vec<Item> = vec![self.items[lead].clone()];
         let first = items[0].path.clone();
-        items.extend(self.chosen().into_iter().filter(|i| i.path != first).take(3).cloned());
-        let size = 72.0;
-        let px = self.thumb_px();
-        let thumbs: Vec<_> = items.iter().map(|i| e.thumb(i, px)).collect();
-        let (w, h) = (((size + 60.0) * k) as u32, ((size + 40.0) * k) as u32);
-        let c = e.pal;
-        let img = e.gfx.offscreen(w, h, k, |p| {
-            for (n, (i, t)) in items.iter().zip(&thumbs).enumerate().rev() {
-                let d = n as f32 * 7.0;
-                draw_picture(p, i, t.as_deref(), rect(8.0 + d, 18.0 - d * 0.6, size, size), 0.92 - n as f32 * 0.16, None);
-            }
-            if n > 1 {
-                let t = n.to_string();
-                let w = (p.measure(&t, 12.0, 600) + 12.0).max(22.0);
-                let r = rect(size - 2.0, 6.0, w, 22.0);
-                p.fill(r, 11.0, rgb(0xff3b30));
-                p.text(&t, r, style(12.0, 600, Color::WHITE, Align::Center));
-            }
-            let _ = c;
-        });
-        let image = img.ok().map(|bgra| drag::Image { size: (w, h), bgra, grip: ((40.0 * k) as i32, (56.0 * k) as i32) });
+        items.extend(self.chosen().into_iter().filter(|i| i.path != first).cloned());
+        let image = bundle(e, self.s.scale, &items, self.thumb_px());
         e.later(move || drag::carry(&paths, image));
     }
 
@@ -2224,7 +2245,7 @@ impl Browser {
             let w = self.grid.cell.0 - 8.0;
             for i in self.grid.between(from, to) {
                 if let Some(it) = self.items.get(i).filter(|i| !names.contains_key(i.shown())) {
-                    names.insert(it.shown().into(), two_lines(&e.gfx.shared, it.shown(), w));
+                    names.insert(it.shown().into(), two_lines(&e.gfx.shared, it.shown(), w, 400));
                 }
             }
         }
@@ -2646,8 +2667,31 @@ impl Browser {
     }
 }
 
+/// Things on their way with the pointer: a small pile of their pictures, the first on top, and how many they are.
+pub fn bundle(e: &mut Env, k: f32, all: &[Item], px: u32) -> Option<drag::Image> {
+    let items = &all[..all.len().min(4)];
+    let n = all.len();
+    let size = 72.0;
+    let thumbs: Vec<_> = items.iter().map(|i| e.thumb(i, px)).collect();
+    let (w, h) = (((size + 60.0) * k) as u32, ((size + 40.0) * k) as u32);
+    let bgra = e.gfx.offscreen(w, h, k, |p| {
+        for (n, (i, t)) in items.iter().zip(&thumbs).enumerate().rev() {
+            let d = n as f32 * 7.0;
+            draw_picture(p, i, t.as_deref(), rect(8.0 + d, 18.0 - d * 0.6, size, size), 0.92 - n as f32 * 0.16, None);
+        }
+        if n > 1 {
+            let t = n.to_string();
+            let w = (p.measure(&t, 12.0, 600) + 12.0).max(22.0);
+            let r = rect(size - 2.0, 6.0, w, 22.0);
+            p.fill(r, 11.0, rgb(0xff3b30));
+            p.text(&t, r, style(12.0, 600, Color::WHITE, Align::Center));
+        }
+    });
+    Some(drag::Image { size: (w, h), bgra: bgra.ok()?, grip: ((40.0 * k) as i32, (56.0 * k) as i32) })
+}
+
 /// What has moved from where to where, as undoing it would bring it back.
-fn went(undo: &Option<Job>) -> Vec<(String, String)> {
+pub fn went(undo: &Option<Job>) -> Vec<(String, String)> {
     match undo {
         Some(Job::Put(v)) => v.iter().map(|(a, b)| (b.clone(), a.clone())).collect(),
         Some(Job::Rename(now, name)) => Path::new(now).parent().map(|d| (d.join(name).to_string_lossy().into_owned(), now.clone())).into_iter().collect(),
@@ -2655,8 +2699,14 @@ fn went(undo: &Option<Job>) -> Vec<(String, String)> {
     }
 }
 
+/// The one thing that came since it was asked for.
+pub fn came((since, was): &(Instant, std::collections::HashSet<String>), now: &[Item]) -> Option<String> {
+    let mut new = now.iter().filter(|i| !was.contains(&i.path));
+    new.next().filter(|_| new.next().is_none() && since.elapsed() < Duration::from_secs(4)).map(|i| i.path.clone())
+}
+
 /// The marks of something as small dots, the first in front. `x` is where they begin, or end if `left`.
-fn dots(p: &Painter, c: &Palette, tags: u8, x: f32, y: f32, left: bool, ring: Option<Color>) -> f32 {
+pub fn dots(p: &Painter, c: &Palette, tags: u8, x: f32, y: f32, left: bool, ring: Option<Color>) -> f32 {
     let v: Vec<u32> = TAGS.iter().enumerate().filter(|(i, _)| tags & (1 << i) != 0).map(|(_, t)| t.1).collect();
     if v.is_empty() {
         return 0.0;
@@ -2703,7 +2753,7 @@ fn columns(v: Rect) -> (Rect, Rect, Rect, Rect) {
 }
 
 /// A file as people see it: what is in it, or a sheet, a folder, the icon of a program.
-fn draw_picture(p: &Painter, i: &Item, t: Option<&rancor_compose::Bitmap>, r: Rect, k: f32, mark: Option<char>) {
+pub fn draw_picture(p: &Painter, i: &Item, t: Option<&rancor_compose::Bitmap>, r: Rect, k: f32, mark: Option<char>) {
     match (i.kind, t) {
         (Kind::Folder, _) if i.path.len() <= 3 => art::disk(p, r, k),
         (Kind::Folder, _) => art::folder(p, r, mark, k),
@@ -2724,15 +2774,15 @@ fn draw_picture(p: &Painter, i: &Item, t: Option<&rancor_compose::Bitmap>, r: Re
 }
 
 /// A name on two lines at most. When it is longer than that its middle is left out, as its end says what it is.
-fn two_lines(sh: &rancor_compose::painter::Shared, name: &str, w: f32) -> [String; 2] {
-    let wide = |s: &str| sh.measure(s, TEXT, 400, None).0;
+pub fn two_lines(sh: &rancor_compose::painter::Shared, name: &str, w: f32, weight: u16) -> [String; 2] {
+    let wide = |s: &str| sh.measure(s, TEXT, weight, None).0;
     if wide(name) <= w {
         return [name.into(), String::new()];
     }
     let chars: Vec<char> = name.chars().collect();
     let fit = |from: usize| {
         let s: String = chars[from..].iter().collect();
-        let mut n = sh.char_at(&s, TEXT, 400, w).min(chars.len() - from).max(1);
+        let mut n = sh.char_at(&s, TEXT, weight, w).min(chars.len() - from).max(1);
         while n > 1 && wide(&chars[from..from + n].iter().collect::<String>()) > w {
             n -= 1;
         }
@@ -2740,7 +2790,8 @@ fn two_lines(sh: &rancor_compose::painter::Shared, name: &str, w: f32) -> [Strin
     };
     let n = fit(0);
     // Between words if there is a place for it not too far back.
-    let cut = (n * 2 / 5..n).rev().find(|i| matches!(chars[*i], ' ' | '-' | '_' | '.')).map_or(n, |i| if chars[i] == '.' { i } else { i + 1 }).max(1);
+    let at = |c: &[char]| (n * 2 / 5..n).rev().find(|i| c.contains(&chars[*i]));
+    let cut = at(&[' ', '-', '_']).map(|i| i + 1).or(at(&['.'])).unwrap_or(n).max(1);
     let first: String = chars[..cut].iter().collect::<String>().trim_end().into();
     let rest: String = chars[cut..].iter().collect::<String>().trim_start().into();
     if wide(&rest) <= w {

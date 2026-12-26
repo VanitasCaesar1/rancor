@@ -12,14 +12,15 @@ use windows::Win32::UI::Shell::Common::COMDLG_FILTERSPEC;
 use windows::Win32::UI::Shell::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
 
-/// Blocks, so call it on its own thread.
-pub fn file() -> Option<String> {
+/// A picture, or a film. Blocks, so call it on its own thread.
+pub fn file(film: bool) -> Option<String> {
     unsafe {
         CoUninitialize();
         let _ = CoInitializeEx(None, COINIT_APARTMENTTHREADED);
         let d: IFileOpenDialog = CoCreateInstance(&FileOpenDialog, None, CLSCTX_ALL).ok()?;
-        let name = HSTRING::from(tr("Picture"));
-        d.SetFileTypes(&[COMDLG_FILTERSPEC { pszName: PCWSTR(name.as_ptr()), pszSpec: w!("*.png;*.ico;*.jpg;*.jpeg;*.webp;*.bmp") }]).ok()?;
+        let name = HSTRING::from(if film { tr("Video") } else { tr("Picture") });
+        let kinds = if film { w!("*.mp4;*.mov;*.mkv;*.webm;*.wmv;*.m4v;*.avi") } else { w!("*.png;*.ico;*.jpg;*.jpeg;*.webp;*.bmp") };
+        d.SetFileTypes(&[COMDLG_FILTERSPEC { pszName: PCWSTR(name.as_ptr()), pszSpec: kinds }]).ok()?;
         d.Show(None).ok()?;
         d.GetResult().ok()?.GetDisplayName(SIGDN_FILESYSPATH).ok().map(rancor_platform::util::take)
     }

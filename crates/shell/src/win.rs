@@ -60,6 +60,22 @@ pub enum Ev {
 pub enum Call {
     Show = 1,
     Quit = 2,
+    /// The settings of the desktop, and those of its picture.
+    Desk = 3,
+    Wallpaper = 4,
+    /// What the menu of the desktop changes in the settings.
+    Stacks = 5,
+    Small = 6,
+    Normal = 7,
+    Large = 8,
+    /// A film was chosen, or none: the path is in the file `live.txt`.
+    Live = 9,
+}
+impl Call {
+    fn of(n: usize) -> Call {
+        use Call::*;
+        [Show, Quit, Desk, Wallpaper, Stacks, Small, Normal, Large, Live].into_iter().find(|c| *c as usize == n).unwrap_or(Show)
+    }
 }
 
 thread_local! {
@@ -257,7 +273,7 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
             _ if m == shell && shell != 0 && w.0 == 5 => return land(l),
             _ if m == shell && shell != 0 => push(Ev::Shell(w.0 as u32, l.0)),
             _ if m == explorer && explorer != 0 => push(Ev::Explorer),
-            _ if m == call && call != 0 => push(Ev::Call(if w.0 == Call::Quit as usize { Call::Quit } else { Call::Show })),
+            _ if m == call && call != 0 => push(Ev::Call(Call::of(w.0))),
             _ => return DefWindowProcW(h, m, w, l),
         }
         LRESULT(0)

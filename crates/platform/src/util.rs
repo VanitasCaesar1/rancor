@@ -236,6 +236,15 @@ pub fn cursor() -> (i32, i32) {
     }
     (p.x, p.y)
 }
+/// A console in this folder.
+pub fn terminal(dir: &str) {
+    let d = dir.trim_end_matches('\\').to_string();
+    thread("open", move || {
+        if !run("wt.exe", &format!("-d \"{d}\\.\""), false) {
+            run("powershell.exe", &format!("-NoExit -Command \"Set-Location -LiteralPath '{}\\'\"", d.replace('\'', "''")), false);
+        }
+    });
+}
 /// Whether a key was pressed since this was last asked, whoever has the keyboard.
 pub fn pressed(k: VIRTUAL_KEY) -> bool {
     unsafe { GetAsyncKeyState(k.0 as i32) != 0 }

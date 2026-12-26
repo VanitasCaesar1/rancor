@@ -176,6 +176,7 @@ pub struct Config {
     pub alerts: Alerts,
     pub games: Games,
     pub tiles: Tiles,
+    pub desktop: Desktop,
     pub input: Input,
     pub feeds: Feeds,
     pub ai: Ai,
@@ -422,6 +423,27 @@ impl Default for Tiles {
     }
 }
 
+/// Our own icons on the desktop, in place of those of Windows.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Desktop {
+    pub on: bool,
+    /// The first column is at the right side.
+    pub right: bool,
+    pub size: u8,
+    /// What is of a kind lies together.
+    pub stacks: bool,
+    /// A film as the picture of the desktop.
+    pub live: String,
+    /// It also moves while the computer runs on its battery.
+    pub live_on_battery: bool,
+}
+impl Default for Desktop {
+    fn default() -> Self {
+        Self { on: false, right: true, size: 64, stacks: false, live: String::new(), live_on_battery: false }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Games {
@@ -599,6 +621,7 @@ impl Config {
             alerts: section(&t, "alerts"),
             games: section(&t, "games"),
             tiles: section(&t, "tiles"),
+            desktop: section(&t, "desktop"),
             input: section(&t, "input"),
             feeds: section(&t, "feeds"),
             ai: section(&t, "ai"),
@@ -637,6 +660,7 @@ impl Config {
             self.look.accent.clear();
         }
         self.tiles.gap = self.tiles.gap.min(24);
+        self.desktop.size = self.desktop.size.clamp(40, 128);
         self.alerts.seconds = self.alerts.seconds.clamp(2, 60);
         self.home.focus_minutes = self.home.focus_minutes.clamp(1, 240);
     }

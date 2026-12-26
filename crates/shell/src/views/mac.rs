@@ -378,7 +378,7 @@ pub fn folder(p: &Painter, a: Rect, sign: char, clear: bool, papers: &[Rc<Bitmap
     p.line((x + s * 0.62, y + s * 0.12), (x, y + s * 0.78), w, ink);
 }
 /// A glass basket, narrower at the bottom.
-fn bin(p: &Painter, a: Rect, full: bool, dark: bool) {
+pub fn bin(p: &Painter, a: Rect, full: bool, dark: bool) {
     let at = |x: f32, y: f32| (a.cx() + a.w * x, a.y + a.h * y);
     let rim = rect(a.cx() - a.w * 0.4, a.y + a.h * 0.1, a.w * 0.8, a.h * 0.1);
     let line = |k: f32| if dark { Color::WHITE.alpha(k) } else { rgb(0x3a3d44).alpha(k) };

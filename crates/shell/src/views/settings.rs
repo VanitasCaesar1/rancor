@@ -28,6 +28,7 @@ fn tint(p: Page) -> Color {
         Page::Startup => 0xff9f0a,
         Page::Look => 0x5e5ce6,
         Page::Tiles => 0x30b0c7,
+        Page::Desktop => 0x34c759,
         Page::Bar | Page::Home => 0x3a3a3c,
         Page::Search => 0x64748b,
         Page::Ai => 0xbf5af2,
@@ -49,6 +50,7 @@ fn page(p: Page) -> (char, &'static str) {
         Page::General => (g::SETTINGS, tr("General")),
         Page::Look => (g::BRUSH, tr("Appearance")),
         Page::Tiles => (g::HALF[0], tr("Window layout")),
+        Page::Desktop => (g::SCREEN, tr("Desktop")),
         Page::Bar => (g::APPS, tr("Bar")),
         Page::Home => (g::HOME, tr("Home panel")),
         Page::Search => (g::SEARCH, tr("Start and search")),
@@ -680,6 +682,25 @@ fn rows(l: &mut List, p: Page) {
                 l.button(tr("Windows is not sharing notifications"), tr("Allow access in Windows settings"), tr("Open settings"), Act::Url("ms-settings:privacy-notifications".into()));
             }
             l.button(tr("Windows shows its own banners too"), tr("You can switch them off there"), tr("Open settings"), Act::Url("ms-settings:notifications".into()));
+        }
+        Page::Desktop => {
+            let d = &cfg.desktop;
+            l.section(tr("Icons"));
+            l.toggle(tr("Rancor's own desktop"), tr("Icons that stay in place, stacks, Quick Look and a glass menu. Those of Windows rest meanwhile"), d.on, |c| c.desktop.on ^= true);
+            if d.on {
+                l.toggle(tr("Stacks"), tr("Files of a kind lie on each other, a click spreads them out"), d.stacks, |c| c.desktop.stacks ^= true);
+                l.pick(tr("Begin at"), "", picks!(d.right, desktop.right; tr("The right") => true, tr("The left") => false));
+                l.pick(tr("Icon size"), "", picks!(d.size, desktop.size; tr("Small") => 48, tr("Normal") => 64, tr("Large") => 88));
+                l.section(tr("Live wallpaper"));
+                if d.live.is_empty() {
+                    l.button(tr("A video as the wallpaper"), tr("It rests while windows cover it, and makes no sound"), tr("Choose…"), Act::ChooseFilm);
+                } else {
+                    let off = Act::Set(Rc::new(|c: &mut Config| c.desktop.live.clear()));
+                    l.buttons(&rancor_platform::util::file_stem(&d.live), tr("It rests while windows cover it, and makes no sound"), &[(tr("Remove"), off), (tr("Choose…"), Act::ChooseFilm)]);
+                    l.toggle(tr("Also on battery"), tr("Moving pictures use power"), d.live_on_battery, |c| c.desktop.live_on_battery ^= true);
+                }
+            }
+            l.note(tr("Your files stay where they are, in the folder Desktop. When Rancor ends, the icons of Windows are back."));
         }
         Page::Tiles => {
             let t = &cfg.tiles;

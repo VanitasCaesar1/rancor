@@ -6,6 +6,7 @@ use rancor_platform::util::{hwnd, id};
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::rc::Rc;
+use std::sync::atomic::{AtomicIsize, Ordering::Relaxed};
 use windows::core::*;
 use windows::Win32::Foundation::*;
 use windows::Win32::Graphics::Dwm::*;
@@ -15,6 +16,7 @@ use windows::Win32::System::Com::StructuredStorage::PROPVARIANT;
 use windows::Win32::System::DataExchange::COPYDATASTRUCT;
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::WinRT::Composition::ICompositorDesktopInterop;
+use windows::Win32::UI::Accessibility::{SetWinEventHook, HWINEVENTHOOK};
 use windows::Win32::UI::HiDpi::*;
 use windows::Win32::UI::Input::KeyboardAndMouse::*;
 use windows::Win32::UI::Shell::ExtractIconExW;
@@ -49,6 +51,11 @@ pub enum Ev {
     Close,
     /// Another copy was started and leaves it to this one: a preview or a folder, and of what.
     Ask(super::What, String),
+    /// The screen or what others keep of it has changed; Explorer has started again.
+    Screen,
+    Shell,
+    /// The desktop of Windows may have come over ours, or other windows cover it.
+    Around,
     /// Things from elsewhere, or our own, over the window: where, and whether they would be moved.
     Drag(Option<(i32, i32)>),
     Drop(Vec<String>, bool, i32, i32),
@@ -113,6 +120,17 @@ fn arrow() {
     }
 }
 
+/// The window of the desktop, or 0.
+static DESK: AtomicIsize = AtomicIsize::new(0);
+thread_local! {
+    static AGAIN: Cell<u32> = const { Cell::new(0) };
+}
+unsafe extern "system" fn around(_: HWINEVENTHOOK, _: u32, _: HWND, obj: i32, _: i32, _: u32, _: u32) {
+    if obj == OBJID_WINDOW.0 {
+        super::event(DESK.load(Relaxed), Ev::Around);
+    }
+}
+
 pub const WAKE: u32 = WM_APP + 9;
 const CLASS: PCWSTR = w!("RancorWindow");
 const HOST: PCWSTR = w!("RancorWindowHost");
@@ -145,6 +163,31 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
             return r;
         }
         let big = w.0 as u32 == HTMAXBUTTON;
+        if me == DESK.load(Relaxed) {
+            match m {
+                WM_NCHITTEST => return LRESULT(HTCLIENT as isize),
+                WM_NCCALCSIZE | WM_GETMINMAXINFO => return DefWindowProcW(h, m, w, l),
+                // It stays below all other windows, also when it is clicked.
+                WM_WINDOWPOSCHANGING => {
+                    let p = &mut *(l.0 as *mut WINDOWPOS);
+                    if rancor_platform::desk::RAISED.load(Relaxed) {
+                        p.flags |= SWP_NOZORDER;
+                    } else {
+                        p.hwndInsertAfter = HWND_BOTTOM;
+                    }
+                    return LRESULT(0);
+                }
+                WM_DISPLAYCHANGE | WM_DPICHANGED => {
+                    send(Ev::Screen);
+                    return LRESULT(0);
+                }
+                WM_SETTINGCHANGE => send(Ev::Screen),
+                // Nobody closes the desktop with Alt+F4.
+                WM_SYSCOMMAND if w.0 as u32 & 0xfff0 == SC_CLOSE => return LRESULT(0),
+                _ if m != 0 && m == AGAIN.get() => send(Ev::Shell),
+                _ => {}
+            }
+        }
         match m {
             WM_NCCALCSIZE if w.0 != 0 => {
                 let p = &mut *(l.0 as *mut NCCALCSIZE_PARAMS);
@@ -277,6 +320,7 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
                         LOOK => super::What::Preview,
                         DRAW => super::What::Draw,
                         ASK => super::What::Ask,
+                        DESKTOP => super::What::Desktop,
                         _ => super::What::Files,
                     };
                     send(Ev::Ask(what, String::from_utf16_lossy(t)));
@@ -296,6 +340,9 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
             }
             WM_DESTROY => {
                 HOLDS.with_borrow_mut(|m| m.remove(&me));
+                if DESK.load(Relaxed) == me {
+                    DESK.store(0, Relaxed);
+                }
                 super::gone(me);
             }
             WAKE => super::woken(),
@@ -308,7 +355,7 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
 pub fn register() -> Result<()> {
     unsafe {
         let hi = GetModuleHandleW(None)?;
-        for name in [CLASS, HOST] {
+        for name in [CLASS, HOST, rancor_platform::desk::CLASS] {
             let wc = WNDCLASSW { style: CS_DBLCLKS, lpfnWndProc: Some(proc), hInstance: hi.into(), lpszClassName: name, hCursor: LoadCursorW(None, IDC_ARROW)?, ..Default::default() };
             if RegisterClassW(&wc) == 0 {
                 return Err(Error::from_thread());
@@ -322,6 +369,7 @@ const LOOK: usize = 2;
 const LEAVE: usize = 3;
 const DRAW: usize = 4;
 const ASK: usize = 5;
+const DESKTOP: usize = 6;
 fn home() -> HSTRING {
     rancor_platform::util::data_dir().as_os_str().into()
 }
@@ -343,6 +391,7 @@ pub fn ask(what: super::What, path: &str) -> bool {
         super::What::Preview => LOOK,
         super::What::Draw => DRAW,
         super::What::Ask => ASK,
+        super::What::Desktop => DESKTOP,
     };
     tell(what, path)
 }
@@ -439,6 +488,52 @@ impl Stage {
             s.measure();
             Ok(s)
         }
+    }
+    /// The desktop: as large as the first screen, below everything else, and seen through.
+    pub fn desk(gfx: &Rc<Gfx>) -> Result<Stage> {
+        unsafe {
+            let hi = GetModuleHandleW(None)?;
+            let h = CreateWindowExW(WS_EX_NOREDIRECTIONBITMAP | WS_EX_TOOLWINDOW, rancor_platform::desk::CLASS, &home(), WS_POPUP, 0, 0, 100, 100, None, None, Some(hi.into()), None)?;
+            DESK.store(id(h), Relaxed);
+            // A window of this size would pass for a game or a film, and Windows would keep its messages back.
+            let _ = SetPropW(h, w!("NonRudeHWND"), Some(HANDLE(1 as _)));
+            let on = BOOL(1);
+            let _ = DwmSetWindowAttribute(h, DWMWA_USE_HOSTBACKDROPBRUSH, &on as *const _ as _, 4);
+            let _ = DwmSetWindowAttribute(h, DWMWA_EXCLUDED_FROM_PEEK, &on as *const _ as _, 4);
+            AGAIN.set(RegisterWindowMessageW(w!("TaskbarCreated")));
+            for (a, b) in [(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND), (EVENT_SYSTEM_MOVESIZEEND, EVENT_SYSTEM_MOVESIZEEND), (EVENT_SYSTEM_MINIMIZESTART, EVENT_SYSTEM_MINIMIZEEND)] {
+                // They end with the process, as the desktop does.
+                SetWinEventHook(a, b, None, Some(around), 0, 0, WINEVENT_OUTOFCONTEXT);
+            }
+            let c = &gfx.compositor;
+            let target = c.cast::<ICompositorDesktopInterop>()?.CreateDesktopWindowTarget(h, false)?;
+            let root = c.CreateContainerVisual()?;
+            root.SetRelativeSizeAdjustment(Vector2 { X: 1.0, Y: 1.0 })?;
+            target.SetRoot(&root)?;
+            let mut s = Stage { h: id(h), root, _target: target, scale: 1.0, w: 0.0, hgt: 0.0 };
+            s.spread();
+            Ok(s)
+        }
+    }
+    /// Fill the first screen. Answers what is left of it beside bars, in units of the interface.
+    pub fn spread(&mut self) -> Rect {
+        unsafe {
+            let m = MonitorFromPoint(POINT::default(), MONITOR_DEFAULTTOPRIMARY);
+            let mut i = MONITORINFO { cbSize: size_of::<MONITORINFO>() as u32, ..Default::default() };
+            let _ = GetMonitorInfoW(m, &mut i);
+            let (a, f) = (i.rcWork, i.rcMonitor);
+            let _ = SetWindowPos(hwnd(self.h), Some(HWND_BOTTOM), f.left, f.top, f.right - f.left, f.bottom - f.top, SWP_NOACTIVATE);
+            self.measure();
+            let k = self.scale;
+            rancor_core::rect((a.left - f.left) as f32 / k, (a.top - f.top) as f32 / k, (a.right - a.left) as f32 / k, (a.bottom - a.top) as f32 / k)
+        }
+    }
+    /// Appear without taking the keyboard.
+    pub fn lie(&self) {
+        unsafe {
+            let _ = ShowWindow(hwnd(self.h), SW_SHOWNOACTIVATE);
+        }
+        rancor_platform::desk::lie_down(self.h);
     }
     /// Ask Windows how big it is now. True when anything is different.
     pub fn measure(&mut self) -> bool {
@@ -548,5 +643,14 @@ impl Stage {
 pub fn destroy(h: isize) {
     unsafe {
         let _ = DestroyWindow(hwnd(h));
+    }
+}
+/// The process of the copy that runs.
+pub fn process() -> Option<u32> {
+    unsafe {
+        let h = FindWindowExW(Some(HWND_MESSAGE), None, HOST, &home()).ok()?;
+        let mut pid = 0;
+        GetWindowThreadProcessId(h, Some(&mut pid));
+        (pid != 0).then_some(pid)
     }
 }

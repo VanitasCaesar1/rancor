@@ -553,6 +553,10 @@ unsafe fn with<T>(paths: &[String], f: impl FnOnce(&IShellItemArray) -> Result<T
         r
     }
 }
+/// The menu Windows would show for these.
+pub(crate) fn with_menu(paths: &[String]) -> Result<IContextMenu> {
+    unsafe { with(paths, |a| a.BindToHandler(None, &BHID_SFUIObject)) }
+}
 /// The same object Explorer would drag, so that every program knows what to do with it.
 pub fn data(paths: &[String]) -> Result<IDataObject> {
     unsafe { with(paths, |a| a.BindToHandler(None, &BHID_DataObject)) }

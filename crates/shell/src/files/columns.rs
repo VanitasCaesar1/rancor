@@ -381,7 +381,7 @@ impl Browser {
                 p.text(b, rect(110.0, *y, w - 134.0, 20.0), style(12.0, 400, c.text, Align::Right));
                 *y += 22.0;
             };
-            for l in two_lines(p.shared(), i.shown(), (w - 48.0) * 0.84).iter().filter(|l| !l.is_empty()) {
+            for l in two_lines(p.shared(), i.shown(), (w - 48.0) * 0.84, 400).iter().filter(|l| !l.is_empty()) {
                 p.text(l, rect(24.0, y, w - 48.0, 20.0), style(14.0, 600, c.text, Align::Center));
                 y += 20.0;
             }

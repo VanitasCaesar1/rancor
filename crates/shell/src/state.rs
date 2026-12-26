@@ -118,6 +118,7 @@ pub enum Page {
     Computer,
     General,
     Look,
+    Desktop,
     Tiles,
     Bar,
     Home,
@@ -130,7 +131,7 @@ pub enum Page {
     About,
 }
 impl Page {
-    pub const ALL: [Page; 22] = [
+    pub const ALL: [Page; 23] = [
         Page::Wifi,
         Page::Bluetooth,
         Page::Sound,
@@ -143,6 +144,7 @@ impl Page {
         Page::Computer,
         Page::General,
         Page::Look,
+        Page::Desktop,
         Page::Tiles,
         Page::Bar,
         Page::Home,
@@ -271,6 +273,7 @@ pub enum Act {
     Uninstall(String),
     HideApp(String),
     ChooseIcon(String),
+    ChooseFilm,
     ResetIcon(String),
     CloseApp(String),
     EndTask(String),

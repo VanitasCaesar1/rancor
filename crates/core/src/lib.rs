@@ -6,6 +6,7 @@ pub mod codes;
 pub mod colouring;
 pub mod config;
 pub mod date;
+pub mod desk;
 pub mod dock;
 pub mod edit;
 pub mod emoji;
