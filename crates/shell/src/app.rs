@@ -24,7 +24,7 @@ use rancor_core::usage::{self, Turn};
 use rancor_core::{rect, Rect};
 use rancor_motion::{Motion, Speed, Style};
 use rancor_platform as os;
-use rancor_platform::{arrange, audio, frames, keys, media, net, notify, pad, power, taskbar, tray, util, wheel, wins};
+use rancor_platform::{arrange, audio, frames, keys, lights, media, net, notify, pad, power, taskbar, tray, util, wheel, wins};
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::rc::Rc;
@@ -1560,6 +1560,11 @@ impl App {
         keys::VOLUME.store(on && g.media_keys, Relaxed);
         let t = &self.st.cfg.tiles;
         keys::TILES.store(on && t.keys, Relaxed);
+        if on && !self.game && t.lights {
+            lights::start();
+        } else {
+            lights::stop();
+        }
         let i = &self.st.cfg.input;
         keys::EMOJI.store(on && i.emoji, Relaxed);
         keys::MAC.store(on && i.mac_keys, Relaxed);
@@ -2541,7 +2546,7 @@ impl App {
             let g = &c.general;
             (
                 c.input.clone(),
-                (c.tiles.edges, c.tiles.keys, c.tiles.gap),
+                (c.tiles.edges, c.tiles.keys, c.tiles.gap, c.tiles.lights),
                 g.replace_taskbar,
                 g.win_key,
                 (g.alt_tab, g.overview),
@@ -2655,6 +2660,7 @@ impl App {
             arrange::stop();
             pad::stop();
             wheel::stop();
+            lights::stop();
             rancor_platform::restore();
         }
     }

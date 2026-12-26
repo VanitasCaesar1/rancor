@@ -15,6 +15,7 @@ pub mod folder;
 pub mod frames;
 pub mod image;
 pub mod keys;
+pub mod lights;
 pub mod media;
 pub mod menus;
 pub mod net;

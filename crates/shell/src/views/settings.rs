@@ -694,6 +694,7 @@ fn rows(l: &mut List, p: Page) {
             }
             l.field(tr("Keep the windows as they are now"), tr("Type a name and press Enter. Later, search for it or choose it here"), Field::Layout, tr("Name"));
             l.section(tr("Around windows"));
+            l.toggle(tr("Red, yellow and green buttons"), tr("Over those of the window in front, in the colour of its title bar"), t.lights, |c| c.tiles.lights ^= true);
             l.toggle(tr("Mark the window in front"), tr("With a line in the accent colour"), t.border, |c| c.tiles.border ^= true);
             l.pick(
                 tr("Corners"),

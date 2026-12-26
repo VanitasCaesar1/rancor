@@ -992,3 +992,5 @@ Add one = Dodaj skrót
 A short word becomes a long text when you type a space after it = Krótkie słowo zmienia się w długi tekst, gdy wpiszesz po nim spację
 For this the last letters you typed are looked at. They are never written down. = Do tego sprawdzane są ostatnio wpisane litery. Nigdy nie są zapisywane.
 Write a short word, an equals sign and the long text = Wpisz krótkie słowo, znak równości i długi tekst
+Red, yellow and green buttons = Czerwony, żółty i zielony przycisk
+Over those of the window in front, in the colour of its title bar = Zamiast przycisków okna na wierzchu, w kolorze jego paska tytułu

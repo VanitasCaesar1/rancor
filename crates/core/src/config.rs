@@ -403,6 +403,8 @@ pub struct Tiles {
     pub corners: Corners,
     /// Title bars in the colour of the panels.
     pub titles: bool,
+    /// Red, yellow and green over the buttons of the window in front.
+    pub lights: bool,
 }
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -416,7 +418,7 @@ pub enum Corners {
 }
 impl Default for Tiles {
     fn default() -> Self {
-        Self { edges: true, keys: true, gap: 8, border: false, corners: Corners::Auto, titles: false }
+        Self { edges: true, keys: true, gap: 8, border: false, corners: Corners::Auto, titles: false, lights: false }
     }
 }
 
