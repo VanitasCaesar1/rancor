@@ -15,7 +15,7 @@ const EMBER = world(1.0, '#1a0410', '#6a0a24', '#e02a26', '#ff7a1c', '#ffd27a'),
 const ORCHID = world(3.7, '#190424', '#5a0d80', '#d41fa4', '#ff6f9c', '#ffe0c4'), REEF = world(5.2, '#02171a', '#054a42', '#06a06c', '#a4ea3a', '#f6ffbe');
 const HONEY = world(6.1, '#1c0d02', '#6e3603', '#ee9a02', '#ffd640', '#fff8d6'), ROSE = world(7.9, '#1f040c', '#8a0f38', '#ff3d5e', '#ff9d8a', '#ffeccf');
 const INK = world(9.4, '#030408', '#0c1018', '#2b3444', '#8496ad', '#f4f8ff'), DAY = world(4.4, '#fdf3e6', '#ffe3c2', '#ffb98f', '#8fd0ff', '#ffffff');
-const ORDER = [['top', EMBER], ['glass', COBALT], ['search', ORCHID], ['windows', REEF], ['panels', HONEY], ['files', ROSE], ['draw', EMBER], ['rest', INK], ['install', DAY]];
+const ORDER = [['top', EMBER], ['glass', COBALT], ['search', ORCHID], ['windows', REEF], ['panels', HONEY], ['island', COBALT], ['files', ROSE], ['draw', EMBER], ['rest', INK], ['install', DAY]];
 
 let W = 0, H = 0, S = 1, now = 0, shown = OLD, next = EMBER, ripping = null, born = false;
 let time = 0, pace = 1, last = 0, awake = 0, running = false, seen = true, dirty = true;

@@ -3,6 +3,41 @@
 What is under a version here becomes the text of its release. Everything up to 0.4.0 is the history of
 [Smooth](https://github.com/fursonek/smooth), from which Rancor was made.
 
+## 0.6.0
+
+### New
+
+- **An island in the menu bar.** It is part of the upper edge, like the notch of a MacBook, and shows what goes on: the song, a timer, a
+  download, the next appointment, your AI agents. A second thing gets a small island of its own. Point at it and it opens, with a room for
+  what goes on, a shelf for files you drop on it, and a mirror. The charger, Caps Lock, the volume and whoever listens or looks show up in it
+  for a moment. Black or glass, notch or pill, under *Settings → Island*.
+- **Your iPhone next to the computer** (first version, off at first). Over Bluetooth, with nothing installed on the phone: its
+  notifications, calls to accept or decline, its music, its battery, and messages to read and to write. Turn it on and pair it under
+  *Settings → iPhone*. The sound of a call stays on the phone. It has not met a real iPhone yet, so
+  [tell us](https://github.com/VanitasCaesar1/rancor/issues) how it goes with yours.
+- **Files over Wi-Fi, with any phone** (off at first). Scan the square code and a page opens in the browser of the phone: photos, files and
+  texts, both ways, inside your own network. Hold files over the island and drop them on *Send to the phone*.
+- **Files instead of the Windows dialog** when a program wants to open or save something.
+- **Windows side by side.** Pull a window to an edge, a corner or the bottom, or use Win and the arrow keys. Keep a set of windows under a name and
+  bring it back later. A line around the window in front, other corners and matching title bars are there if you want them.
+- **Red, yellow and green** over the buttons of the window in front, in the colour of its title bar. Off at first.
+- **Three fingers on the touchpad:** up for all windows, down for those of the app, sideways for the desktops, and a pinch with four for Start.
+- **Keys and wheel:** smooth scrolling in every program and Alt as the command key, both off at first, short words that become long texts, and emoji on Win+.
+- **A desktop of its own**, off at first: icons that stay where they are, stacks, a quick look on Space, a glass menu, and a video as the wallpaper that
+  rests while windows cover it. **Widgets** go on the desktop with or without it.
+- **A lock screen**, off at first: the time, what plays and what comes next. When you move the mouse, Windows asks for the PIN as always.
+- **Themes** keep the wallpaper, colours, pointer and sounds under a name, and can change at sunrise and sunset.
+- **Activity Monitor**, and it can answer to Ctrl+Shift+Esc.
+- **Clean-up** for the ads, suggestions and background things of Windows. Every switch goes back to exactly how it was.
+- **Default apps** in one place, and folders from every program can open in Files.
+
+### Better
+
+- The dock leaves as soon as the pointer does, comes only when you go all the way to the edge, and its ends hold still while it grows.
+- What needs an administrator asks once instead of every time.
+
+All of this has its own switch, and quitting Rancor puts Windows back the way it was.
+
 ## 0.5.1
 
 ### New

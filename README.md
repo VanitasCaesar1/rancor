@@ -36,6 +36,12 @@ Needs Windows 11 on x64.
 
 - **Two styles.** *Mac* has a menu bar along the top, with the menus of the app in front, and a dock with magnification, folders that fan out, live
   minimised windows and drag and drop. *Pill* is one row of floating islands around a pill that grows into whatever you need.
+- **An island** in the middle of the menu bar for what goes on: the song, a timer, a download, the next appointment. It opens into a shelf for
+  files and a mirror.
+- **Your phone.** An iPhone brings its notifications, calls, music and messages over Bluetooth (first version). Any phone sends and fetches files, photos
+  and texts over your own Wi-Fi, in its browser. Both are off at first.
+- **Windows side by side**, by the mouse or with Win and the arrow keys, and whole layouts under a name. Three fingers on the touchpad for all windows,
+  those of an app, and the desktops.
 - **Search** on Win: apps, files, windows, settings, sums and the web, and next to each result everything that can be done with it.
 - **All windows at once** on Win+Tab, live, with your desktops at the top.
 - **Notification Centre** on Win+N: one pile per program, and widgets for music, calendar, weather, batteries, world clock, screen time, to-dos and more.
@@ -43,6 +49,8 @@ Needs Windows 11 on x64.
 - **Files** with icons, list, columns, tabs, coloured tags and a quick look on Space. **Preview** for pictures, film, sound, PDF, Markdown and code,
   with a pen, arrows, text, crop and blur.
 - **What you copied** on Win+V, a home panel, a timer with focus, lyrics, headphone batteries, and a settings app for Rancor and Windows alike.
+- **More of Windows, if you want it:** a desktop with stacks, widgets and moving wallpapers, a lock screen, themes that change with the sun, an activity
+  monitor, red, yellow and green window buttons, Alt as the command key, and a clean-up of ads that can be undone.
 - **Glass to your taste**, from liquid to frosted to one plain colour, and from clear to tinted. However clear, text on it keeps a contrast of at least
   4.5 : 1; a test makes sure.
 
@@ -54,7 +62,8 @@ Needs Windows 11 on x64.
 ## What goes online
 
 Copies from the release page ask GitHub a few times a day whether there is a new version; nothing installs by itself, and there is a switch for it. A copy
-you built yourself never asks. Everything else is off until you turn it on: weather, lyrics, calendars and GitHub contributions. There is no
+you built yourself never asks. Everything else is off until you turn it on: weather, lyrics, calendars, GitHub contributions, and
+pictures of the apps on your iPhone, which come from Apple. The page for the phone is reachable only in your own network, under a secret address, and is not encrypted. There is no
 account and nothing is measured or reported. Settings and lists stay in `%LOCALAPPDATA%\Rancor`.
 
 ## Known limits
@@ -62,7 +71,8 @@ account and nothing is measured or reported. Settings and lists stay in `%LOCALA
 - It works with parts of Windows that Microsoft does not document, so a large update of Windows can break something. `rancor --restore` always brings the
   taskbar back, and if Rancor ends by itself, that happens on its own.
 - Browsers, editors and many others draw their own menus, which nobody else can read. For those Rancor knows the usual menus and presses the keys.
-- A few things stay with Windows: the lock screen, the sign-in and the prompts of the administrator.
+- A few things stay with Windows: Win+L, the sign-in with its PIN, and the prompts of the administrator.
+- The sound of a call on the iPhone cannot come to the computer, and AirDrop only speaks to Apple devices.
 - Only one program should replace the taskbar at a time.
 
 ## Options

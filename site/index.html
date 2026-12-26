@@ -20,7 +20,7 @@
 <body>
 <a class="skip" href="#install">Skip to the download</a>
 <main class="film">
-<i class="mark" data-id="top"></i><i class="mark" data-id="glass" style="--i:1"></i><i class="mark" data-id="search" style="--i:2"></i><i class="mark" data-id="windows" style="--i:3"></i><i class="mark" data-id="panels" style="--i:4"></i><i class="mark" data-id="files" style="--i:5"></i><i class="mark" data-id="draw" style="--i:6"></i><i class="mark" data-id="rest" style="--i:7"></i><i class="mark" data-id="install" style="--i:8"></i>
+<i class="mark" data-id="top"></i><i class="mark" data-id="glass" style="--i:1"></i><i class="mark" data-id="search" style="--i:2"></i><i class="mark" data-id="windows" style="--i:3"></i><i class="mark" data-id="panels" style="--i:4"></i><i class="mark" data-id="island" style="--i:5"></i><i class="mark" data-id="files" style="--i:6"></i><i class="mark" data-id="draw" style="--i:7"></i><i class="mark" data-id="rest" style="--i:8"></i><i class="mark" data-id="install" style="--i:9"></i>
 <div class="desk" data-bar="mac">
 <canvas id="gl" aria-hidden="true"></canvas>
 
@@ -76,8 +76,8 @@
     <div class="win w1"><img src="img/files.webp" width="1234" height="617" alt="A Files window" draggable="false"></div>
     <div class="win w2 term"><header><s></s><s></s><s></s><b>Terminal</b></header><pre>~/projects/rancor
 <em>$</em> cargo build --release
-   Compiling rancor-core v0.5.1
-   Compiling rancor-shell v0.5.1
+   Compiling rancor-core v0.6.0
+   Compiling rancor-shell v0.6.0
     <em>Finished</em> `release` profile</pre></div>
     <div class="win w3"><img src="img/draw.webp" width="1372" height="877" alt="A screenshot being drawn on" draggable="false"></div>
     <div class="win w4 note"><header><s></s><s></s><s></s><b>Packing list</b></header><p>Blue folder<br>Both sets of keys<br>Tide table<br>Something warm</p></div>
@@ -92,6 +92,15 @@
   <div class="words">
     <h2><span>One flick</span> <span>away.</span></h2>
     <p>Quick settings, widgets, your clipboard, a timer, the battery of your headphones, and lyrics as they are sung.</p>
+  </div>
+</section>
+
+<section class="ch stack isle" id="island">
+  <div class="paper"><img src="img/island.webp" width="1244" height="394" alt="The island, open: a song, a timer, the next appointment and buttons for new timers" draggable="false"></div>
+  <div class="words">
+    <h2><span>The edge</span> <span>wakes up.</span></h2>
+    <p>Songs, timers, downloads and your next meeting live in an island at the top. Drop files on it and they wait there, or send them to your phone. Your iPhone brings its messages, calls and music along.</p>
+    <p class="small">The iPhone link is new. Tell us how it goes with yours.</p>
   </div>
 </section>
 
@@ -116,8 +125,8 @@
   <h2 class="word" data-word="0.2%" data-lines="0.2%">0.2%</h2>
   <div class="low">
     <p class="shout">of one core, at rest.</p>
-    <div><p>Native Rust, 29 MB of memory, no browser inside. When nothing moves, nothing is drawn. This page does the same: leave it alone and it stops.</p>
-    <p class="small">Measured over 30 idle seconds on a Ryzen 5 5600H laptop, 25 December 2026.</p></div>
+    <div><p>Native Rust, 32 MB of memory, no browser inside. When nothing moves, nothing is drawn. This page does the same: leave it alone and it stops.</p>
+    <p class="small">Less than that, measured over 20 idle seconds on a Ryzen 5 5600H laptop, 26 December 2026.</p></div>
   </div>
 </section>
 
@@ -157,7 +166,7 @@
 <div class="after">
   <section id="online"><h2>What goes online</h2><div>
     <p>Rancor asks GitHub a few times a day whether there is a new version. There is a switch for that, and nothing installs by itself.</p>
-    <p>Weather, lyrics, calendars and GitHub contributions stay off until you turn them on. There is no account, and nothing you do is measured or reported. This page does not track you either.</p></div></section>
+    <p>Weather, lyrics, calendars and GitHub contributions stay off until you turn them on, and so do the two ways to your phone: Bluetooth, and a page that only your own network can reach. There is no account, and nothing you do is measured or reported. This page does not track you either.</p></div></section>
   <section id="leave"><h2>Getting rid of it</h2><div>
     <p>Quit Rancor from its menu and the Windows taskbar returns. To remove it, use Installed apps in Windows. It asks whether to delete your settings and notes too.</p>
     <p>It leans on parts of Windows that Microsoft does not document, so a large Windows update can break something. If Rancor ever stops by itself, the taskbar comes back by itself.</p></div></section>
