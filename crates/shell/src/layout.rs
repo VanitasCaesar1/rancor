@@ -214,10 +214,12 @@ pub fn next_small(st: &State, ctx: Ctx) -> Rect {
 }
 /// Does the pill hang below the menu bar, because it says more than fits in there?
 pub fn banner(st: &State) -> bool {
-    st.mac() && matches!(st.pill(), Pill::Toast | Pill::Volume | Pill::Phones | Pill::Code | Pill::Shot)
+    st.mac() && !st.island() && matches!(st.pill(), Pill::Toast | Pill::Volume | Pill::Phones | Pill::Code | Pill::Shot | Pill::Flash)
 }
 
-fn mac(st: &State, sh: &Shared, ctx: &mut Ctx) -> Vec<(Island, Rect)> {
+/// Between the island and the small one next to it.
+pub const SPLIT: f32 = 7.0;
+fn mac(st: &State, sh: &Shared, ctx: &mut Ctx, grown: Option<(Island, (f32, f32))>) -> Vec<(Island, Rect)> {
     ctx.apps = st.tasks.len();
     let c = *ctx;
     let size = |i: Island| bar::size(st, sh, c, i);
@@ -226,9 +228,9 @@ fn mac(st: &State, sh: &Shared, ctx: &mut Ctx) -> Vec<(Island, Rect)> {
     let mut x = c.w - status;
     out.push((Island::Status, rect(x, 0.0, status, MENU_H)));
     // What does not fit next to the menus of the app is left out, the first of the list first.
-    let least = size(Island::Menu).0 + 16.0;
+    let least = (size(Island::Menu).0 + 16.0).max(if st.island() { c.w / 2.0 + crate::views::live::REACH + 20.0 } else { 0.0 });
     let pill = size(Island::Pill);
-    let live = !banner(st) && st.pill() != Pill::Idle;
+    let live = !banner(st) && st.pill() != Pill::Idle && !st.island();
     let reserved = if live { pill.0 + GAP } else { 0.0 };
     for i in st.cfg.bar.order.iter().rev().copied().filter(|i| !i.fixed()) {
         let w = size(i).0;
@@ -238,7 +240,20 @@ fn mac(st: &State, sh: &Shared, ctx: &mut Ctx) -> Vec<(Island, Rect)> {
         x -= w;
         out.push((i, rect(x, 0.0, w, MENU_H)));
     }
-    if banner(st) {
+    if st.island() {
+        use crate::views::live::TOP;
+        let open = grown.filter(|g| g.0 == Island::Pill).map(|g| g.1);
+        let (w, h) = open.unwrap_or(pill);
+        let r = rect(((c.w - w) / 2.0).round(), TOP, w, h);
+        // The small one first: it comes out from under the other.
+        if st.second().is_some() && open.is_none() {
+            let s = size(Island::Second);
+            out.push((Island::Second, rect(r.right() + SPLIT, TOP, s.0, s.1)));
+        }
+        if open.is_some() || st.cfg.island.rest || st.pill() != Pill::Idle {
+            out.push((Island::Pill, r));
+        }
+    } else if banner(st) {
         out.push((Island::Pill, rect(c.w - pill.0 - 10.0, MENU_H + 10.0, pill.0, pill.1)));
     } else if live && x - reserved >= least {
         out.push((Island::Pill, rect(x - pill.0 - GAP, 0.0, pill.0, MENU_H)));
@@ -301,11 +316,11 @@ pub fn kept(st: &State, ctx: Ctx, all: &[(Piece, Rect)]) -> Vec<rancor_core::con
 /// `grown`: an island that has turned into a panel of that size; the others make room for it.
 pub fn islands(st: &State, sh: &Shared, ctx: &mut Ctx, grown: Option<(Island, (f32, f32))>) -> Vec<(Island, Rect)> {
     if st.mac() {
-        return mac(st, sh, ctx);
+        return mac(st, sh, ctx, grown);
     }
     let order = &st.cfg.bar.order;
     let mid = order.iter().position(|i| *i == Island::Pill).unwrap_or(0);
-    let mut items: Vec<_> = order.iter().filter(|i| **i != Island::Menu).map(|i| Item { kind: *i, w: if *i == Island::Apps { 0.0 } else { bar::size(st, sh, *ctx, *i).0 } }).collect();
+    let mut items: Vec<_> = order.iter().filter(|i| !matches!(i, Island::Menu | Island::Second)).map(|i| Item { kind: *i, w: if *i == Island::Apps { 0.0 } else { bar::size(st, sh, *ctx, *i).0 } }).collect();
     // The apps take what the others leave.
     let n = st.tasks.len();
     loop {
@@ -518,12 +533,60 @@ mod tests {
                 let dock = place(Island::Apps).unwrap();
                 assert!(dock.x >= 0.0 && dock.right() <= w && dock.bottom() < h && dock.y > h / 2.0, "{dock:?} with {n} on {w}x{h}");
                 assert_eq!(place(Island::Status).unwrap().right(), w);
-                assert!(place(Island::Pill).is_none(), "an idle pill has nothing to say there");
-                let row: Vec<Rect> = v.iter().filter(|i| !matches!(i.0, Island::Menu | Island::Apps)).map(|i| i.1).collect();
+                // The island keeps the middle, and nothing else comes close to it.
+                let isle = place(Island::Pill).unwrap();
+                assert!((isle.cx() - w / 2.0).abs() <= 1.0 && isle.bottom() <= MENU_H, "{isle:?} on {w}");
+                let row: Vec<Rect> = v.iter().filter(|i| !matches!(i.0, Island::Menu | Island::Apps | Island::Pill)).map(|i| i.1).collect();
+                assert!(row.iter().all(|r| r.x > isle.right() + 20.0 || r.right() == w), "{row:?}");
+                st.cfg.island.on = false;
+                let v = islands(&st, &sh, &mut ctx, None);
+                assert!(!v.iter().any(|x| x.0 == Island::Pill), "an idle pill has nothing to say there");
                 assert!(row.iter().all(|r| r.x > bar::size(&st, &sh, ctx, Island::Menu).0), "{row:?}");
                 assert!(row.windows(2).all(|p| p[1].right() <= p[0].x + 0.01), "{row:?}");
             }
         }
+    }
+    #[test]
+    fn the_island_opens_from_the_middle_and_a_second_one_stands_beside_it() {
+        use crate::state::{Pill, Timer, What};
+        use rancor_core::config::Live;
+        let sh = shared();
+        let (mut ctx, mut st) = screen(1536.0, 864.0);
+        st.cfg.bar.style = rancor_core::config::Style::Mac;
+        let minute = std::time::Duration::from_secs(60);
+        st.timer = Some(Timer { total: 60, ends: std::time::Instant::now() + minute, paused: None, focus: false });
+        let track = rancor_platform::media::Track {
+            app: String::new(),
+            title: "Song".into(),
+            artist: String::new(),
+            cover: None,
+            playing: true,
+            position: 0.0,
+            duration: 100.0,
+            at: std::time::Instant::now(),
+            can_next: true,
+            can_prev: true,
+            can_seek: true,
+            sources: 1,
+        };
+        st.track = Some(track);
+        assert_eq!((st.pill(), st.second()), (Pill::Timer, Some(Live::Music)));
+        let find = |v: &[(Island, Rect)], i| v.iter().find(|x| x.0 == i).map(|x| x.1);
+        let v = islands(&st, &sh, &mut ctx, None);
+        let (a, b) = (find(&v, Island::Pill).unwrap(), find(&v, Island::Second).unwrap());
+        assert_eq!((b.x - a.right(), b.w, b.h, b.y), (SPLIT, a.h, a.h, a.y));
+        // What was clicked comes first, what was hidden stays away until it is over.
+        st.first = Some(Live::Music);
+        assert_eq!((st.pill(), st.second()), (Pill::Media, Some(Live::Timer)));
+        st.hushed.push(Live::Timer);
+        assert_eq!((st.pill(), st.second()), (Pill::Media, None));
+        let s = crate::views::size(&st, &sh, ctx, &What::Live);
+        let v = islands(&st, &sh, &mut ctx, Some((Island::Pill, s)));
+        let open = find(&v, Island::Pill).unwrap();
+        assert!((open.cx() - 768.0).abs() <= 0.5 && open.y == a.y && (open.w, open.h) == s && find(&v, Island::Second).is_none());
+        st.volume_until = Some(std::time::Instant::now() + minute);
+        st.hushed.clear();
+        assert_eq!((st.pill(), st.second()), (Pill::Volume, None));
     }
     #[test]
     fn the_dock_gets_wider_where_icons_are_pushed_aside() {

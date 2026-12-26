@@ -2,7 +2,7 @@
 use rancor_compose::Bitmap;
 use rancor_core::agents::{Agent, Phase};
 use rancor_core::color::{Color, Palette};
-use rancor_core::config::{Agents, Config, Edge, Island, Style};
+use rancor_core::config::{Agents, Config, Edge, Island, Live, Style};
 use rancor_core::date::Date;
 use rancor_core::edit::TextBox;
 use rancor_core::feeds::{Town, Weather};
@@ -26,6 +26,8 @@ use std::time::{Duration, Instant};
 #[derive(Clone, Debug, PartialEq)]
 pub enum What {
     Island(Island),
+    /// The island at the top, opened: what goes on, with all that can be done about it.
+    Live,
     Home,
     /// The Notification Centre, which takes the place of that in the Mac style.
     Centre,
@@ -71,6 +73,8 @@ pub enum Quick {
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Menu {
+    /// What goes on in the island.
+    Live(Option<Live>),
     App(String),
     StartApp(String),
     /// Asks first: many uninstallers do not.
@@ -134,6 +138,7 @@ pub enum Page {
     Desktop,
     Tiles,
     Bar,
+    Island,
     Home,
     Search,
     Alerts,
@@ -144,7 +149,7 @@ pub enum Page {
     About,
 }
 impl Page {
-    pub const ALL: [Page; 26] = [
+    pub const ALL: [Page; 27] = [
         Page::Wifi,
         Page::Bluetooth,
         Page::Sound,
@@ -163,6 +168,7 @@ impl Page {
         Page::Desktop,
         Page::Tiles,
         Page::Bar,
+        Page::Island,
         Page::Home,
         Page::Search,
         Page::Alerts,
@@ -310,6 +316,9 @@ pub enum Act {
     Focus,
     TimerPause,
     TimerStop,
+    /// This one first in the island; or not there until it is over.
+    Front(Live),
+    Hush(Live),
     Tab(Tab),
     /// Copy it and put it where the user was writing.
     Paste(u64),
@@ -513,7 +522,42 @@ pub enum Pill {
     Timer,
     Media,
     Next(usize),
+    /// Files on their way here.
+    Loads,
+    /// Something that has just happened.
+    Flash,
     Idle,
+}
+#[derive(Clone, Debug, PartialEq)]
+pub enum Flash {
+    /// The charger went in or out, or the battery is nearly empty.
+    Power,
+    Caps(bool),
+    /// A download that is complete.
+    Loaded(String),
+    /// Who has begun to listen, or to look.
+    Using(String, bool),
+}
+/// A file on its way here.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Load {
+    /// As it is called now, and as it will be.
+    pub part: String,
+    pub path: String,
+    pub size: u64,
+    pub speed: f64,
+    pub grew: Instant,
+}
+impl Load {
+    /// What to call it. Some browsers do not say before it is complete.
+    pub fn name(&self) -> &str {
+        let n = self.path.rsplit('\\').next().unwrap_or("");
+        if n.starts_with("Unconfirmed ") {
+            rancor_core::i18n::tr("Download")
+        } else {
+            n
+        }
+    }
 }
 
 /// The list under Win+.
@@ -631,6 +675,15 @@ pub struct State {
     pub code: Option<Code>,
     pub shot: Option<Shot>,
     pub volume_until: Option<Instant>,
+    pub flash: Option<(Flash, Instant)>,
+    pub loads: Vec<Load>,
+    /// Until when the island says which song this is.
+    pub named: Option<Instant>,
+    /// What the user wants to see first in the island, and what not at all until it is over.
+    pub first: Option<Live>,
+    pub hushed: Vec<Live>,
+    /// Files are held over it.
+    pub offered: bool,
     pub tray: Vec<os::tray::Icon>,
 
     pub weather: Option<Weather>,
@@ -752,6 +805,12 @@ impl State {
             code: None,
             shot: None,
             volume_until: None,
+            flash: None,
+            loads: vec![],
+            named: None,
+            first: None,
+            hushed: vec![],
+            offered: false,
             lyrics: Default::default(),
             phones: None,
             tray: vec![],
@@ -804,6 +863,27 @@ impl State {
     /// A menu bar and a dock instead of the row of islands?
     pub fn mac(&self) -> bool {
         self.cfg.bar.style == Style::Mac
+    }
+    /// Is there an island in the middle of the menu bar, instead of a part of it that comes and goes?
+    pub fn island(&self) -> bool {
+        self.mac() && self.cfg.island.on
+    }
+    /// What is black there, whatever the rest looks like: the island, and what it turns into.
+    pub fn inky(&self, w: &What) -> bool {
+        self.island() && self.cfg.island.ink && matches!(w, What::Island(Island::Pill | Island::Second) | What::Live | What::Code | What::Shot)
+    }
+    /// The colours for something.
+    pub fn pal_of(&self, w: &What) -> Palette {
+        if !self.inky(w) {
+            return self.pal;
+        }
+        let p = Palette::new(true, self.accent_of(), self.cfg.look.tint);
+        let w = |a| Color::WHITE.alpha(a);
+        Palette { text: Color::WHITE, dim: w(0.62), faint: w(0.4), card: w(0.1), track: w(0.18), well: w(0.09), glow: w(0.1), line: w(0.12), ..p }
+    }
+    /// The accent before it was made darker for light glass.
+    fn accent_of(&self) -> Color {
+        Color::parse(&self.cfg.look.accent).unwrap_or(self.accent)
     }
     /// The edge of the screen a part of the bar is at.
     pub fn edge(&self, i: Island) -> Edge {
@@ -922,19 +1002,56 @@ impl State {
             Pill::Toast
         } else if self.code.as_ref().is_some_and(|c| c.until > now) {
             Pill::Code
-        } else if self.timer.is_some() {
-            Pill::Timer
-        } else if self.track.as_ref().is_some_and(|t| t.playing) {
-            Pill::Media
-        } else if let Some(i) = self.next_event() {
-            Pill::Next(i)
-        } else if !self.busy_agents().is_empty() {
-            Pill::Agents
-        } else if self.track.is_some() {
-            Pill::Media
+        } else if self.flash.as_ref().is_some_and(|f| f.1 > now) {
+            Pill::Flash
         } else {
-            Pill::Idle
+            self.going().first().map_or(Pill::Idle, |l| self.pill_of(*l))
         }
+    }
+    fn pill_of(&self, l: Live) -> Pill {
+        match l {
+            Live::Music => Pill::Media,
+            Live::Timer => Pill::Timer,
+            Live::Downloads => Pill::Loads,
+            Live::Agents => Pill::Agents,
+            Live::Events => self.next_event().map_or(Pill::Idle, Pill::Next),
+            _ => Pill::Idle,
+        }
+    }
+    /// Does this go on right now, whether or not anyone wants to see it?
+    pub fn lasts(&self, l: Live) -> bool {
+        match l {
+            // What was paused is forgotten after a while, but only where it would stay forever.
+            Live::Music => self.track.as_ref().is_some_and(|t| t.playing || !self.island() || t.at.elapsed() < Duration::from_secs(600)),
+            Live::Timer => self.timer.is_some(),
+            Live::Downloads => !self.loads.is_empty(),
+            Live::Events => self.next_event().is_some(),
+            Live::Agents => !self.busy_agents().is_empty(),
+            _ => false,
+        }
+    }
+    /// What goes on, the most important first.
+    pub fn going(&self) -> Vec<Live> {
+        let playing = self.track.as_ref().is_some_and(|t| t.playing);
+        let waits = self.agents.iter().flatten().any(|a| a.phase.waits());
+        let rank = |l: &Live| match l {
+            Live::Agents if waits => 0,
+            Live::Timer => 1,
+            Live::Music if playing => 2,
+            Live::Events => 3,
+            Live::Downloads => 4,
+            Live::Agents => 5,
+            _ => 6,
+        };
+        let shown = |l: &Live| self.lasts(*l) && !(self.island() && (self.cfg.island.off.contains(l) || self.hushed.contains(l)));
+        let mut v: Vec<Live> = Live::ALL.into_iter().filter(shown).collect();
+        v.sort_by_key(|l| (self.island() && self.first != Some(*l), rank(l)));
+        v
+    }
+    /// What the small island next to the other one shows.
+    pub fn second(&self) -> Option<Live> {
+        let news = !matches!(self.pill(), Pill::Timer | Pill::Media | Pill::Next(_) | Pill::Loads | Pill::Agents);
+        self.going().get(1).copied().filter(|_| self.island() && self.cfg.island.second && !news)
     }
     /// T3 Code, if it is installed.
     pub fn t3(&self) -> Option<&os::apps::App> {
@@ -955,7 +1072,7 @@ impl State {
         t.windows.iter().any(|w| self.attention.contains(w)) || !t.windows.is_empty() && self.t3().is_some_and(|a| a.id == t.id) && self.agents.iter().flatten().any(|a| a.phase.waits())
     }
     /// An event starting within the hour.
-    fn next_event(&self) -> Option<usize> {
+    pub fn next_event(&self) -> Option<usize> {
         self.events.iter().position(|e| !e.all_day && e.start >= self.now - 300 && e.start <= self.now + 3600)
     }
     /// Events of one day, own ones included, in order: start, end, title, place, index of an own event.

@@ -7,7 +7,7 @@ use rancor_compose::glass::{fade, go, scale, zoom};
 use rancor_compose::parts::{glide, soft_edge_of, soft_edges, Boxes, Caret, Frame, Lens, Marquee, Wave};
 use rancor_compose::play;
 use rancor_compose::{Coat, Gfx, Glass, GlassStyle, Layer, Shape};
-use rancor_core::color::Color;
+use rancor_core::color::{Color, Palette};
 use rancor_core::config::{Edge, Island, Spread};
 use rancor_core::{rect, Rect};
 use rancor_motion::{Motion, Slack, Spring};
@@ -188,10 +188,10 @@ impl Body {
         clip.SetClip(&c.CreateInsetClip()?)?;
         let scroller = c.CreateContainerVisual()?;
         clip.Children()?.InsertAtTop(&scroller)?;
-        let hover = Frame::new(cx.gfx, (a.w, total * k), 0.0, cx.st.pal.glow)?;
+        let hover = Frame::new(cx.gfx, (a.w, total * k), 0.0, cx.st.pal_of(what).glow)?;
         scroller.Children()?.InsertAtTop(&hover.visual)?;
         let thumb = c.CreateSpriteVisual()?;
-        thumb.SetBrush(&c.CreateColorBrushWithColor(rancor_compose::glass::ui_color(cx.st.pal.faint))?)?;
+        thumb.SetBrush(&c.CreateColorBrushWithColor(rancor_compose::glass::ui_color(cx.st.pal_of(what).faint))?)?;
         thumb.SetOpacity(0.0)?;
         clip.Children()?.InsertAtTop(&thumb)?;
         host.Children()?.InsertAtTop(&clip)?;
@@ -240,7 +240,7 @@ impl Body {
             let out = &mut self.out;
             l.paint(self.area.w, h, k, |p| {
                 p.inner(rect(0.0, -y, self.area.w, self.total), |p| {
-                    let mut ui = Ui::new(p, cx.st, cx.ctx);
+                    let mut ui = Ui::of(p, cx.st, cx.ctx, w);
                     views::body(&mut ui, w);
                     *out = ui.out;
                 })
@@ -370,6 +370,7 @@ pub struct Page {
     root: ContainerVisual,
     above: ContainerVisual,
     chrome: Layer,
+    pal: Palette,
     size: Rect,
     body: Option<Body>,
     movers: Movers,
@@ -403,6 +404,7 @@ impl Page {
             root,
             above,
             chrome,
+            pal: cx.st.pal,
             size: Rect::default(),
             body: None,
             movers: Movers::default(),
@@ -431,6 +433,7 @@ impl Page {
     /// `at`: the glass' target in units of the interface.
     fn paint(&mut self, cx: &Cx, glass: &Glass, w: &What, at: Rect) -> Result<()> {
         let k = cx.scale;
+        self.pal = cx.st.pal_of(w);
         let p = px(at, k);
         if (p.w, p.h) != (self.size.w, self.size.h) {
             self.size = p;
@@ -443,7 +446,7 @@ impl Page {
         }
         let mut out = Out::default();
         self.chrome.paint(at.w, at.h, k, |p| {
-            let mut ui = Ui::new(p, cx.st, cx.ctx);
+            let mut ui = Ui::of(p, cx.st, cx.ctx, w);
             views::draw(&mut ui, w);
             out = ui.out;
         })?;
@@ -496,7 +499,7 @@ impl Page {
     }
 
     fn parts(&mut self, cx: &Cx) -> Result<()> {
-        let (k, pal, kids) = (cx.scale, &cx.st.pal, self.root.Children()?);
+        let (k, pal, kids) = (cx.scale, &self.pal, self.root.Children()?);
         let area = (self.size.w, self.size.h);
         match self.out.choice {
             Some((r, q)) => {
@@ -775,7 +778,7 @@ impl Page {
         }
         let time = cx.motion.bloom();
         let Some(((x, y), (r, q))) = at.zip(self.spot(p).and_then(|s| Some((s.r, s.glow?)))).filter(|_| !time.is_zero()) else { return Ok(()) };
-        let c = cx.st.pal.glow;
+        let c = self.pal.glow;
         let light = c.alpha((c.a * 3.2).min(0.5));
         // Above what is painted, below what moves.
         let (host, above, x, y): (_, Visual, _, _) = match (p, &self.body) {
@@ -870,7 +873,7 @@ impl Page {
         match glow {
             Some((Place::Chrome(_), r, q)) => {
                 if self.hover.is_none() {
-                    let f = Frame::new(cx.gfx, (self.size.w, self.size.h), 0.0, cx.st.pal.glow)?;
+                    let f = Frame::new(cx.gfx, (self.size.w, self.size.h), 0.0, self.pal.glow)?;
                     self.root.Children()?.InsertAbove(&f.visual, &self.chrome.visual)?;
                     self.hover = Some(f);
                 }
@@ -907,7 +910,8 @@ impl Page {
         }
         let Some((p, r, q)) = p.and_then(|p| self.spot(p).map(|s| (p, s.r, s.glow.unwrap_or(10.0)))) else { return Ok(()) };
         let k = cx.scale;
-        let make = |w: f32, h: f32| Frame::new(cx.gfx, (w, h), (2.0 * k).round(), cx.st.pal.text);
+        let pal = self.pal;
+        let make = |w: f32, h: f32| Frame::new(cx.gfx, (w, h), (2.0 * k).round(), pal.text);
         match p {
             Place::Chrome(_) => {
                 if self.focus.is_none() {
@@ -989,6 +993,7 @@ pub struct Surface {
     pub rect: Rect,
     /// How much larger the glass is at the left, top, right and bottom while the icons on it are magnified.
     wider: Cell<[f32; 4]>,
+    joined: Cell<bool>,
 }
 
 impl Surface {
@@ -998,10 +1003,11 @@ impl Surface {
         if matches!(what, What::Menu(_)) {
             glass.over()?;
         }
+        glass.coat(Self::coat(cx.st, what))?;
         glass.style(style, &cx.st.pal)?;
         glass.set_anchor(anchor.0, anchor.1)?;
-        let mut s = Surface { what: what.clone(), key: views::key(cx.st, what), page: Page::new(cx, &glass)?, glass, old: vec![], rect: r, wider: Cell::new([0.0; 4]) };
-        s.glass.coat(Self::coat(cx.st, what))?;
+        let mut s = Surface { what: what.clone(), key: views::key(cx.st, what), page: Page::new(cx, &glass)?, glass, old: vec![], rect: r, wider: Cell::new([0.0; 4]), joined: Cell::new(false) };
+        s.glass.shade(s.dark(r), Duration::ZERO)?;
         s.glass.move_to(s.shape(cx.scale, r), None)?;
         s.page.paint(cx, &s.glass, what, r)?;
         Ok(s)
@@ -1013,7 +1019,9 @@ impl Surface {
     /// The parts of a menu bar lie on it and need no glass of their own.
     pub fn coat(st: &State, w: &What) -> Coat {
         match w {
+            _ if st.inky(w) => Coat::Ink,
             What::Island(Island::Menu) => Coat::Flat,
+            What::Island(Island::Pill | Island::Second) if st.island() => Coat::Full,
             What::Island(Island::Apps) => Coat::Full,
             What::Island(Island::Pill) if crate::layout::banner(st) => Coat::Full,
             What::Island(_) if st.mac() => Coat::Bare,
@@ -1022,12 +1030,31 @@ impl Surface {
             _ => Coat::Full,
         }
     }
+    /// The island lies in the bar while it is small, and above everything once it has grown.
+    fn dark(&self, r: Rect) -> f32 {
+        if matches!(self.what, What::Island(Island::Pill | Island::Second)) && r.y < crate::layout::MENU_H && r.h < crate::layout::MENU_H {
+            0.0
+        } else {
+            1.0
+        }
+    }
     /// Make room at both ends for icons that have grown.
     pub fn widen(&self, by: [f32; 4], k: f32, spring: Option<Spring>) -> Result<()> {
         if self.wider.replace(by) == by {
             return Ok(());
         }
         self.glass.move_to(self.shape(k, self.rect), spring)
+    }
+    /// Head for another place without painting anything.
+    pub fn slip(&self, r: Rect, k: f32, spring: Option<Spring>) -> Result<()> {
+        self.glass.move_to(self.shape(k, r), spring)
+    }
+    /// Hang on to that one like a drop until they are `reach` pixels apart.
+    pub fn join(&self, to: &Surface, reach: f32) -> Result<()> {
+        if self.joined.replace(true) {
+            return Ok(());
+        }
+        self.glass.neck(&to.glass, reach, Color::BLACK)
     }
     /// Be somewhere else at once.
     pub fn slide(&mut self, r: Rect, k: f32) -> Result<()> {
@@ -1082,10 +1109,14 @@ impl Surface {
         }
         self.rect = r;
         self.glass.coat(Self::coat(cx.st, what))?;
+        if cx.st.island() {
+            self.glass.shade(self.dark(r), cx.motion.popover())?;
+        }
         self.glass.move_to(self.shape(cx.scale, r), spring)
     }
     /// Colours or sizes changed: start over, without a transition.
     pub fn redo(&mut self, cx: &Cx, style: &GlassStyle) -> Result<()> {
+        self.glass.coat(Self::coat(cx.st, &self.what))?;
         self.glass.style(style, &cx.st.pal)?;
         for (p, _) in self.old.drain(..) {
             p.remove(&self.glass);

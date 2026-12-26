@@ -5,6 +5,7 @@ pub mod centre;
 pub mod clips;
 pub mod emoji;
 pub mod home;
+pub mod live;
 pub mod mac;
 pub mod menu;
 pub mod quick;
@@ -60,6 +61,7 @@ pub fn title(st: &State, w: &What) -> String {
     use rancor_core::i18n::tr;
     match w {
         What::Home => tr("Home").into(),
+        What::Live => tr("Island").into(),
         What::Centre => tr("Notification Centre").into(),
         What::Start => tr("Start").into(),
         What::Code => tr("Login code").into(),
@@ -90,7 +92,8 @@ pub fn topics(w: &What) -> u32 {
     use rancor_core::config::Island as I;
     use topic::*;
     match w {
-        What::Island(I::Pill) => PILL | MEDIA | TIMER | NOTES | ICONS | AGENDA | CLOCK | SOUND | LISTS,
+        What::Island(I::Pill | I::Second) => PILL | MEDIA | TIMER | NOTES | ICONS | AGENDA | CLOCK | SOUND | LISTS | POWER | PRIVACY,
+        What::Live => PILL | MEDIA | TIMER | NOTES | ICONS | AGENDA | CLOCK | SOUND | LISTS | VIEW,
         What::Island(I::Status) => CLOCK | NET | SOUND | POWER | WEATHER | PRIVACY,
         What::Island(I::Apps) => APPS | ICONS | NOTES | SHELVES,
         What::Widget(I::Apps) => APPS | ICONS,
@@ -143,6 +146,12 @@ pub fn topics(w: &What) -> u32 {
 pub fn key(st: &State, w: &What) -> String {
     use rancor_core::config::Island as I;
     match w {
+        What::Island(I::Pill) if st.island() && !matches!(st.pill(), Pill::Shot | Pill::Toast) => live::key(st),
+        What::Island(I::Second) => format!("second{:?}", st.second()),
+        What::Live => {
+            let first = st.going().first().copied();
+            format!("live{first:?}{}", st.track.as_ref().filter(|_| first == Some(rancor_core::config::Live::Music)).map_or("", |t| t.title.as_str()))
+        }
         What::Island(I::Pill) => match st.pill() {
             Pill::Media => format!("m{}", st.track.as_ref().map_or("", |t| t.title.as_str())),
             Pill::Shot => format!("s{}", st.shot.map_or(0, |s| s.id)),
@@ -168,6 +177,7 @@ pub fn size(st: &State, sh: &Shared, ctx: Ctx, w: &What) -> (f32, f32) {
     match w {
         What::Island(i) => bar::size(st, sh, ctx, *i),
         What::Home => home::size(st, ctx),
+        What::Live => live::size(st, sh, ctx),
         What::Centre => centre::size(st, sh, ctx),
         What::Start => start::size(st, ctx),
         What::Code => bar::CODE_SIZE,
@@ -234,6 +244,7 @@ pub fn draw(ui: &mut Ui, w: &What) {
     match w {
         What::Island(i) => bar::draw(ui, *i),
         What::Home => home::draw(ui),
+        What::Live => live::draw(ui),
         What::Centre => centre::draw(ui),
         What::Start => start::draw(ui),
         What::Code => bar::code(ui),

@@ -49,6 +49,8 @@ pub struct Cargo {
 /// Which island a panel grows out of, if it does. From a menu bar everything hangs down instead.
 pub fn grows_from(st: &State, w: &What) -> Option<Island> {
     match w {
+        What::Live => Some(Island::Pill),
+        What::Code | What::Shot if st.island() => Some(Island::Pill),
         _ if st.mac() => None,
         What::Home | What::Start | What::Code | What::Clips | What::Emoji | What::Shot | What::Update => Some(Island::Pill),
         What::Quick(_) => Some(Island::Status),
@@ -567,14 +569,18 @@ impl Overlay {
                     let held = shown.held.is_some_and(|h| h.0 == *i);
                     let opens = matches!(s.what, What::Island(_)) && !matches!(what, What::Island(_));
                     // Growing swings a little, going back does not.
+                    let alive = st.island() && matches!(i, Island::Pill | Island::Second);
                     let spring = match panel {
                         _ if held || unseen => None,
+                        _ if alive && r.w <= s.rect.w && r.h <= s.rect.h => motion.island_back(),
+                        _ if alive => motion.island(),
                         None if r.w <= s.rect.w && r.h <= s.rect.h => motion.retreat(),
                         _ => motion.panel(),
                     };
                     s.update(&cx, &what, *r, dirty, spring)?;
                     if opens || held {
                         s.glass.lift(0.0, motion.feedback())?;
+                        s.glass.swell(false, motion.island())?;
                         // Panels lie above the other islands.
                         if let Some((_, c)) = self.carriers.iter().find(|c| c.0 == *i) {
                             self.bars.Children()?.Remove(&c.visual)?;
@@ -584,6 +590,27 @@ impl Overlay {
                     if *i == Island::Apps {
                         s.page.turn(&cx, panel.as_ref().is_some_and(|p| p.what == What::Start))?;
                     }
+                    self.bar.push((*i, s));
+                }
+                None if *i == Island::Second && !first => {
+                    // It comes out of the end of the large one, still joined to it for a moment.
+                    let from = self.bar.iter().chain(&old).find(|b| b.0 == Island::Pill).map(|b| b.1.rect);
+                    let start = from.map_or(*r, |p| rect(p.right() - r.w - 1.0, r.y, r.w, r.h));
+                    let mut s = Surface::new(&cx, &self.style, size, &what, start, (0.5, 0.0))?;
+                    let c = Carrier::new(&self.gfx, &s.glass)?;
+                    let pill = self.carriers.iter().find(|c| c.0 == Island::Pill).map(|c| &c.1.visual);
+                    match pill {
+                        Some(p) => self.bars.Children()?.InsertBelow(&c.visual, p)?,
+                        None => self.bars.Children()?.InsertAtTop(&c.visual)?,
+                    }
+                    if self.side.shows(*i) {
+                        s.glass.show()?;
+                    } else {
+                        c.stow()?;
+                        s.glass.show()?;
+                    }
+                    s.update(&cx, &what, *r, 0, motion.island())?;
+                    self.carriers.push((*i, c));
                     self.bar.push((*i, s));
                 }
                 None => {
@@ -605,12 +632,24 @@ impl Overlay {
                 }
             }
         }
+        if let ([(_, small)], [.., (_, large)]) = (&old.iter().filter(|o| o.0 == Island::Second).collect::<Vec<_>>()[..], &self.bar.iter().filter(|b| b.0 == Island::Pill).collect::<Vec<_>>()[..]) {
+            // Back into the large one, wherever that ends now.
+            let (r, p) = (small.rect, large.rect);
+            small.slip(rect((p.right() - r.w - 1.0).min(r.x), r.y, r.w, r.h), self.scale, motion.island_back())?;
+        }
         for (i, s) in old {
             s.glass.pop_out(motion.popover())?;
             let c = self.carriers.iter().position(|c| c.0 == i).map(|k| self.carriers.remove(k).1);
             self.leaving.push((s, c));
         }
 
+        // The two are joined as soon as both are there.
+        if st.inky(&What::Island(Island::Second)) {
+            let of = |i| self.bar.iter().find(|b| b.0 == i).map(|b| &b.1);
+            if let (Some(a), Some(b)) = (of(Island::Pill), of(Island::Second)) {
+                b.join(a, layout::SPLIT * self.scale)?;
+            }
+        }
         if first {
             self.carry(st, motion, None, |i| self.side.shows(i).then_some(true));
         }
@@ -1144,6 +1183,12 @@ impl Overlay {
     }
     /// An island rises to meet the pointer.
     pub fn lift(&self, st: &State, i: Island, up: bool, motion: Motion) {
+        if st.island() && matches!(i, Island::Pill | Island::Second) {
+            if let Some(s) = self.surface(Slot::Bar(i)).filter(|s| !up || matches!(s.what, What::Island(_))) {
+                let _ = s.glass.swell(up && !motion.reduced, motion.island());
+            }
+            return;
+        }
         let Some(s) = self.surface(Slot::Bar(i)).filter(|s| i != Island::Apps && !st.mac() && (!up || matches!(s.what, What::Island(_)))) else { return };
         let dy = if st.cfg.bar.edge == Edge::Bottom { -3.0 } else { 3.0 } * self.scale;
         let _ = s.glass.lift(if up && !motion.reduced { dy.round() } else { 0.0 }, motion.follow());

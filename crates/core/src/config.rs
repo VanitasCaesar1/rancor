@@ -139,6 +139,8 @@ pub enum Island {
     World,
     /// The menu bar behind all of them. Only the `Mac` style has it, and it is never a part of the order.
     Menu,
+    /// The small round one next to the island at the top, for a second thing that goes on. Never a part of it either.
+    Second,
 }
 
 impl Island {
@@ -156,10 +158,11 @@ impl Island {
         Island::Wallpaper,
         Island::World,
         Island::Menu,
+        Island::Second,
     ];
     /// The pill and the apps are the bar itself; the rest can be switched off.
     pub fn fixed(self) -> bool {
-        matches!(self, Island::Pill | Island::Apps | Island::Status | Island::Menu)
+        matches!(self, Island::Pill | Island::Apps | Island::Status | Island::Menu | Island::Second)
     }
 }
 
@@ -169,6 +172,7 @@ pub struct Config {
     pub general: General,
     pub look: Look,
     pub bar: Bar,
+    pub island: Isle,
     pub home: Home,
     pub centre: Centre,
     pub weather: WeatherCfg,
@@ -288,6 +292,47 @@ pub struct Stack {
     pub pile: bool,
 }
 pub const DOWNLOADS: &str = "shell:Downloads";
+
+/// Something that goes on for a while and shows itself in the island.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Live {
+    Music,
+    Timer,
+    Downloads,
+    Events,
+    Agents,
+    /// Only for a moment: the charger, an empty battery, Caps Lock, who listens and looks.
+    Power,
+    Caps,
+    Privacy,
+}
+impl Live {
+    pub const ALL: [Live; 8] = [Live::Music, Live::Timer, Live::Downloads, Live::Events, Live::Agents, Live::Power, Live::Caps, Live::Privacy];
+}
+/// The island in the middle of the menu bar.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Isle {
+    pub on: bool,
+    /// Black, or of the same glass as everything else.
+    pub ink: bool,
+    /// It stays when nothing goes on.
+    pub rest: bool,
+    /// It opens when it is pointed at, not only when it is clicked.
+    pub peek: bool,
+    /// A second thing that goes on gets a small island of its own.
+    pub second: bool,
+    /// The title of a song stays, instead of coming up for a moment when it begins.
+    pub words: bool,
+    /// What it does not show.
+    pub off: Vec<Live>,
+}
+impl Default for Isle {
+    fn default() -> Self {
+        Self { on: true, ink: true, rest: true, peek: true, second: true, words: false, off: vec![] }
+    }
+}
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -692,6 +737,7 @@ impl Config {
             general: section(&t, "general"),
             look: section(&t, "look"),
             bar: section(&t, "bar"),
+            island: section(&t, "island"),
             home: section(&t, "home"),
             centre: section(&t, "centre"),
             weather: section(&t, "weather"),
@@ -729,7 +775,7 @@ impl Config {
         let mut paths = std::collections::HashSet::new();
         self.bar.stacks.retain(|s| !s.path.is_empty() && paths.insert(s.path.to_lowercase()));
         let mut seen = std::collections::HashSet::new();
-        self.bar.order.retain(|i| *i != Island::Menu && seen.insert(*i));
+        self.bar.order.retain(|i| !matches!(i, Island::Menu | Island::Second) && seen.insert(*i));
         for (must, at) in [(Island::Pill, self.bar.order.len() / 2), (Island::Status, 0), (Island::Apps, usize::MAX)] {
             if !self.bar.order.contains(&must) {
                 self.bar.order.insert(at.min(self.bar.order.len()), must);

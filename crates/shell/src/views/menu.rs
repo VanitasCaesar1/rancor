@@ -3,6 +3,7 @@ use crate::search;
 use crate::state::*;
 use crate::ui::*;
 use rancor_compose::painter::Shared;
+use rancor_core::config::Live;
 use rancor_core::i18n::tr;
 use rancor_core::rect;
 use rancor_core::removal::{self, Remove};
@@ -342,6 +343,23 @@ fn items(st: &State, m: &Menu) -> Vec<Option<Item>> {
         }
         Menu::File(path) => {
             vec![i(g::WINDOW, tr("Open"), Act::Url(path.clone())), i(g::FOLDER, tr("Show in folder"), Act::Reveal(path.clone())), i(g::COPY, tr("Copy the path"), Act::Copy(path.clone()))]
+        }
+        Menu::Live(l) => {
+            let mut v = vec![];
+            if let Some(l) = *l {
+                match (l, &st.track, &st.timer) {
+                    (Live::Music, Some(t), _) => v.push(i(if t.playing { g::PAUSE } else { g::PLAY }, if t.playing { tr("Pause") } else { tr("Play") }, Act::Media(rancor_platform::media::Cmd::Toggle))),
+                    (Live::Timer, _, Some(t)) => {
+                        v.push(i(if t.paused.is_some() { g::PLAY } else { g::PAUSE }, if t.paused.is_some() { tr("Resume") } else { tr("Pause") }, Act::TimerPause));
+                        v.push(i(g::CLOSE, tr("End"), Act::TimerStop));
+                    }
+                    _ => {}
+                }
+                v.push(i(g::HIDE, tr("Hide until it is over"), Act::Hush(l)));
+                v.push(None);
+            }
+            v.push(i(g::SETTINGS, tr("Island settings…"), Act::Open(What::Settings(Page::Island))));
+            v
         }
         Menu::Bar => {
             let mut v = vec![];

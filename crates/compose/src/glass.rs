@@ -150,6 +150,8 @@ pub enum Coat {
     Flat,
     /// Only what is in it: it lies on other glass.
     Bare,
+    /// No glass at all but black, with a thin line around it. Call `style` after changing to this or from it.
+    Ink,
 }
 
 pub struct Glass {
@@ -169,6 +171,9 @@ pub struct Glass {
     visible: Cell<bool>,
     pressed: Cell<bool>,
     lifted: Cell<f32>,
+    swollen: Cell<bool>,
+    /// How much of the shadow there is to see.
+    shade: Cell<f32>,
     coat: Cell<Coat>,
     fade_until: Cell<Option<Instant>>,
     /// Blurs what other glass of the same window shows underneath.
@@ -245,6 +250,8 @@ impl Glass {
             visible: Cell::new(false),
             pressed: Cell::new(false),
             lifted: Cell::new(0.0),
+            swollen: Cell::new(false),
+            shade: Cell::new(1.0),
             coat: Cell::new(Coat::Full),
             fade_until: Cell::new(None),
             frost: RefCell::new(None),
@@ -256,11 +263,45 @@ impl Glass {
         if self.coat.replace(c) == c {
             return Ok(());
         }
-        for v in [&self.backdrop, &self.tint] {
-            v.SetIsVisible(c != Coat::Bare)?;
+        self.backdrop.SetIsVisible(matches!(c, Coat::Full | Coat::Flat))?;
+        self.tint.SetIsVisible(c != Coat::Bare)?;
+        self.shadow.SetIsVisible(matches!(c, Coat::Full | Coat::Ink))?;
+        self.rim.SetIsVisible(matches!(c, Coat::Full | Coat::Ink))
+    }
+    /// More or less of the shadow, for something that lies flat while it is small.
+    pub fn shade(&self, v: f32, time: Duration) -> Result<()> {
+        if self.shade.replace(v) == v {
+            return Ok(());
         }
-        self.shadow.SetIsVisible(c == Coat::Full)?;
-        self.rim.SetIsVisible(c == Coat::Full)
+        fade(&self.shadow, None, v, time, Duration::ZERO)
+    }
+    /// Get a little larger, from the point that stays, as somebody comes near.
+    pub fn swell(&self, on: bool, spring: Option<Spring>) -> Result<()> {
+        if self.swollen.replace(on) == on {
+            return Ok(());
+        }
+        let (r, (ax, ay)) = (self.target().rect, self.anchor.get());
+        self.root.SetCenterPoint(Vector3 { X: r.x + r.w * ax, Y: r.y + r.h * ay, Z: 0.0 })?;
+        scale(&self.root, None, if on { 1.06 } else { 1.0 }, spring, Duration::ZERO)
+    }
+    /// Join it to another one while they are closer than `reach`, like two drops: what is between them gets thinner
+    /// the further they are apart, until it breaks.
+    pub fn neck(&self, from: &Glass, reach: f32, color: Color) -> Result<()> {
+        let c = &self.gfx.compositor;
+        let v = c.CreateSpriteVisual()?;
+        v.SetBrush(&c.CreateColorBrushWithColor(ui_color(color))?)?;
+        const END: &str = "(a.px + a.w * (1 - a.ax))";
+        const START: &str = "(b.px - b.w * b.ax)";
+        let thin = format!("Clamp(1 - Max({START} - {END}, 0) / {reach}, 0, 1)");
+        let both = |e: String| -> Result<ExpressionAnimation> {
+            let x = c.CreateExpressionAnimationWithExpression(&HSTRING::from(e))?;
+            x.SetReferenceParameter(h!("a"), &from.props)?;
+            x.SetReferenceParameter(h!("b"), &self.props)?;
+            Ok(x)
+        };
+        v.StartAnimation(h!("Size"), &both(format!("Vector2({thin} > 0 ? Max({START} - {END} + b.h * 0.8, 0) : 0, b.h * {thin})"))?)?;
+        v.StartAnimation(h!("Offset"), &both(format!("Vector3({END} - b.h * 0.4, b.py - b.h * b.ay + b.h * (1 - {thin}) / 2, 0)"))?)?;
+        self.root.Children()?.InsertAtBottom(&v)
     }
     /// For glass that lies on other glass. The live backdrop only knows what is behind the window, so
     /// without this the text underneath would shine through. Call it before `style`.
@@ -334,13 +375,20 @@ impl Glass {
         tint.SetEndPoint(Vector2 { X: 0.0, Y: 1.0 })?;
         tint.ColorStops()?.Append(&c.CreateColorGradientStopWithOffsetAndColor(0.0, ui_color(p.tint.0))?)?;
         tint.ColorStops()?.Append(&c.CreateColorGradientStopWithOffsetAndColor(1.0, ui_color(p.tint.1))?)?;
-        self.tint.SetBrush(&tint)?;
+        let ink = self.coat.get() == Coat::Ink;
+        if ink {
+            self.tint.SetBrush(&c.CreateColorBrushWithColor(ui_color(Color::BLACK))?)?;
+        } else {
+            self.tint.SetBrush(&tint)?;
+        }
 
         let lines = self.rim.Shapes()?;
         lines.Clear()?;
         // The soft bands are light in moving glass; on a still picture the two hairlines are enough.
         let still = !matches!(s.backdrop, Backdrop::Live);
-        for l in edge(p).into_iter().filter(|l| !still || l.width <= 1.0) {
+        let thin = Line { inset: 0.5, width: 1.0, slanted: false, stops: vec![(0.0, Color::WHITE.alpha(0.07)), (1.0, Color::WHITE.alpha(0.17))] };
+        let all = if ink { vec![thin] } else { edge(p).into_iter().filter(|l| !still || l.width <= 1.0).collect() };
+        for l in all {
             lines.Append(&self.line(&l, s.scale)?)?;
         }
 
@@ -424,9 +472,10 @@ impl Glass {
     /// Each part fades by itself. Faded together they would first be drawn into a picture of their own, in which
     /// there is nothing behind the glass to blur: it would turn from clear to frosted when the fade ends.
     fn fade_parts(&self, from: Option<f32>, to: f32, time: Duration, after: Duration) -> Result<()> {
-        for v in [&self.backdrop, &self.tint, &self.shadow].into_iter().chain(&*self.frost.borrow()) {
+        for v in [&self.backdrop, &self.tint].into_iter().chain(&*self.frost.borrow()) {
             fade(v, from, to, time, after)?;
         }
+        fade(&self.shadow, from, to * self.shade.get(), time, after)?;
         fade(&self.rim, from, to, time, after)?;
         fade(&self.content, from, to, time, after)?;
         fade(&self.above, from, to, time, after)

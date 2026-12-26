@@ -12,7 +12,7 @@ use crate::win::{self, Call, Ev};
 use rancor_compose::{Bitmap, Gfx};
 use rancor_core::agents::{Agent, Phase};
 use rancor_core::color::{Color, Palette};
-use rancor_core::config::{Agents, Config, Corners, Edge, Glass, Hide, Island, Lang, MotionSpeed, MotionStyle, Piece, Seat, Sides, Theme};
+use rancor_core::config::{Agents, Config, Corners, Edge, Glass, Hide, Island, Lang, Live, MotionSpeed, MotionStyle, Piece, Seat, Sides, Theme};
 use rancor_core::edit::TextBox;
 use rancor_core::gesture::Sign;
 use rancor_core::i18n::tr;
@@ -49,6 +49,8 @@ pub enum Tick {
     Stats,
     /// Something the pill shows has run out.
     Pill,
+    /// How far are the downloads?
+    Loads,
     Windows,
     /// Is anything covering a screen?
     Look,
@@ -211,6 +213,10 @@ pub struct App {
     /// How full each limit was at the last look: account, limit, length.
     /// Tell when something changes in the folders of the dock, and those where it did.
     watches: HashMap<String, os::folder::Watch>,
+    /// The folder for downloads; how large what is on its way there was, and whether it has been looked at once.
+    incoming: Option<os::folder::Watch>,
+    seen: HashMap<String, u64>,
+    incoming_ready: bool,
     moved: Vec<String>,
     used_up: HashMap<(String, String, i64), f32>,
     /// When T3 Code last wrote something.
@@ -364,6 +370,9 @@ impl App {
             seated: vec![],
             walls: HashMap::new(),
             watches: HashMap::new(),
+            incoming: None,
+            seen: HashMap::new(),
+            incoming_ready: false,
             moved: vec![],
             used_up: HashMap::new(),
             agents_at: None,
@@ -695,7 +704,7 @@ impl App {
             let _ = self.to.net.send(net::Cmd::Watch(switches));
         }
         // The second hand: a running timer, or a song that is being looked at.
-        let home = self.shown.panel.as_ref().is_some_and(|p| matches!(p.what, What::Home | What::Centre));
+        let home = self.shown.panel.as_ref().is_some_and(|p| matches!(p.what, What::Home | What::Centre | What::Live));
         let playing = self.st.track.as_ref().is_some_and(|t| t.playing);
         let running = self.st.timer.as_ref().filter(|t| t.paused.is_none()).map(|t| t.left());
         if let Some(left) = running {
@@ -707,9 +716,14 @@ impl App {
             // On the desktop, but only while it is to be seen.
             self.after(Tick::Second, if self.low.1 { 1000 } else { 4000 });
         }
+        // What was hidden may come again once it is over.
+        let mut hushed = std::mem::take(&mut self.st.hushed);
+        hushed.retain(|l| self.st.lasts(*l));
+        self.st.hushed = hushed;
+        self.st.first = self.st.first.filter(|l| self.st.lasts(*l));
         // When does what the pill shows run out?
         let now = Instant::now();
-        let ends = [self.st.phones.as_ref().map(|p| p.2), self.st.volume_until, self.st.toast.as_ref().map(|t| t.until), self.st.code.as_ref().map(|c| c.until), self.st.shot.map(|s| s.until)];
+        let ends = [self.st.phones.as_ref().map(|p| p.2), self.st.volume_until, self.st.toast.as_ref().map(|t| t.until), self.st.code.as_ref().map(|c| c.until), self.st.shot.map(|s| s.until), self.st.flash.as_ref().map(|f| f.1), self.st.named];
         if let Some(t) = ends.into_iter().flatten().filter(|t| *t > now).min() {
             self.cancel(Tick::Pill);
             self.at(Tick::Pill, t);
@@ -751,7 +765,7 @@ impl App {
                     self.timer_done();
                 }
                 self.low.1 = self.screens.iter().find_map(|s| s.low.as_ref()).is_some_and(|l| l.seen());
-                let open = self.shown.panel.as_ref().is_some_and(|p| matches!(p.what, What::Home | What::Centre));
+                let open = self.shown.panel.as_ref().is_some_and(|p| matches!(p.what, What::Home | What::Centre | What::Live));
                 self.dirty |= topic::TIMER | if open || self.low.1 { topic::MEDIA } else { 0 };
             }
             Tick::Stats => {
@@ -777,9 +791,14 @@ impl App {
                 if self.st.phones.as_ref().is_some_and(|p| p.2 <= now) {
                     self.st.phones = None;
                 }
+                if self.st.flash.as_ref().is_some_and(|f| f.1 <= now) {
+                    self.st.flash = None;
+                }
+                self.st.named = self.st.named.filter(|t| *t > now);
                 self.shot_expires();
                 self.dirty |= topic::PILL | topic::NOTES;
             }
+            Tick::Loads => jobs::loads(&self.link, self.st.folder(rancor_core::config::DOWNLOADS)),
             Tick::Paste => self.go_on_pasting(),
             Tick::Land => self.land(),
             Tick::Level => self.level(),
@@ -1196,6 +1215,10 @@ impl App {
                     }
                     None => st.cover = None,
                 }
+                let song = |t: &Option<os::media::Track>| t.as_ref().filter(|t| t.playing).map(|t| t.title.clone());
+                if song(&t).is_some() && song(&t) != song(&st.track) {
+                    st.named = Some(Instant::now() + crate::views::live::NAMED);
+                }
                 st.track = t;
                 self.dirty |= topic::MEDIA;
                 self.lyrics();
@@ -1252,6 +1275,14 @@ impl App {
                 }
             }
             Msg::InUse(v) => {
+                if st.island() && !st.cfg.island.off.contains(&Live::Privacy) {
+                    let new = |now: &[String], was: &[String]| now.iter().find(|n| !was.contains(n)).cloned();
+                    let who = new(&v.camera, &st.in_use.camera).map(|n| (n, true)).or_else(|| new(&v.microphone, &st.in_use.microphone).map(|n| (n, false)));
+                    if let Some((who, camera)) = who {
+                        self.flash(Flash::Using(who, camera), 3000);
+                    }
+                }
+                let st = &mut self.st;
                 st.in_use = v;
                 self.dirty |= topic::PRIVACY;
             }
@@ -1373,6 +1404,8 @@ impl App {
                 self.after(Tick::Shelves, 350);
             }
             Msg::Shelf(dir, v) => self.shelved(dir, v),
+            Msg::LoadsMoved => self.after(Tick::Loads, 250),
+            Msg::Loads(v) => self.loads(v),
             Msg::Bin(full) => {
                 if std::mem::replace(&mut st.bin_full, full) != full {
                     self.dirty |= topic::APPS;
@@ -2108,7 +2141,7 @@ impl App {
         // A code is offered for longer than anyone wants the pill in the way.
         let code = st.code.as_ref().is_some_and(|c| c.until > now && (c.copied || c.until - now + secs > CODE));
         let shot = st.shot.is_some_and(|s| s.until > now);
-        st.volume_until.is_some_and(|t| t > now) || !full && (shot || st.phones.as_ref().is_some_and(|p| p.2 > now) || st.toast.as_ref().is_some_and(|t| t.until > now) || code)
+        st.volume_until.is_some_and(|t| t > now) || !full && (shot || st.flash.as_ref().is_some_and(|f| f.1 > now) || st.phones.as_ref().is_some_and(|p| p.2 > now) || st.toast.as_ref().is_some_and(|t| t.until > now) || code)
     }
     /// Where the pointer is on the desktop. Automatic checks only pretend to have one.
     pub fn pointer(&self) -> (i32, i32) {
@@ -2141,6 +2174,16 @@ impl App {
 
     fn power(&mut self) {
         let b = power::battery();
+        if let (Some(was), Some(now)) = (&self.st.battery, &b) {
+            let low = |b: &power::Battery| !b.plugged && b.percent <= 20;
+            let empty = |b: &power::Battery| !b.plugged && b.percent <= 10;
+            let news = was.plugged != now.plugged || low(now) && !low(was) || empty(now) && !empty(was);
+            if news && !self.st.cfg.island.off.contains(&Live::Power) {
+                self.st.battery = b;
+                self.dirty |= topic::POWER;
+                self.flash(Flash::Power, 3200);
+            }
+        }
         if b != self.st.battery {
             self.st.battery = b;
             self.dirty |= topic::POWER;
@@ -2150,6 +2193,61 @@ impl App {
                 self.wallpaper();
                 self.after(Tick::Restyle, 25);
             }
+        }
+    }
+    /// Say it in the pill for a moment.
+    pub fn flash(&mut self, f: Flash, ms: u64) {
+        self.st.flash = Some((f, Instant::now() + Duration::from_millis(ms)));
+        self.dirty |= topic::PILL;
+    }
+    /// Keep an eye on the folder for downloads, if anybody wants to know.
+    pub fn watch_loads(&mut self) {
+        let on = self.st.island() && !self.st.cfg.island.off.contains(&Live::Downloads);
+        if on == self.incoming.is_some() {
+            return;
+        }
+        let link = self.link.clone();
+        let dir = self.st.folder(rancor_core::config::DOWNLOADS);
+        self.incoming = if on && !dir.is_empty() { os::folder::watch(&dir, move || link.send(Msg::LoadsMoved)) } else { None };
+        if on {
+            self.after(Tick::Loads, 500);
+        } else {
+            self.st.loads.clear();
+        }
+    }
+    /// What is on its way, just now. While there is something, look again.
+    fn loads(&mut self, v: Vec<(String, String, u64)>) {
+        let now = Instant::now();
+        let old = std::mem::take(&mut self.st.loads);
+        for (part, path, size) in v {
+            // One that was left lying there a long time ago does not count until it grows.
+            let was = self.seen.insert(part.clone(), size);
+            let before = old.iter().find(|l| l.part == part);
+            let grew = was.is_some_and(|w| w != size) || was.is_none() && self.incoming_ready;
+            let since = before.map(|b| b.grew);
+            match (grew, since) {
+                (false, None) => {}
+                (false, Some(t)) if t.elapsed() > Duration::from_secs(20) => {}
+                (true, _) => {
+                    let speed = before.filter(|b| size > b.size).map_or(0.0, |b| (size - b.size) as f64 / b.grew.elapsed().as_secs_f64().max(0.2));
+                    let speed = before.filter(|b| b.speed > 0.0).map_or(speed, |b| b.speed * 0.6 + speed * 0.4);
+                    self.st.loads.push(Load { part, path, size, speed, grew: now });
+                }
+                (false, Some(t)) => self.st.loads.push(Load { part, path, size, speed: if t.elapsed() > Duration::from_secs(4) { 0.0 } else { before.map_or(0.0, |b| b.speed) }, grew: t }),
+            }
+        }
+        self.incoming_ready = true;
+        // Which of them are complete?
+        let done = old.iter().find(|o| !self.st.loads.iter().any(|l| l.part == o.part) && !std::path::Path::new(&o.part).exists() && std::path::Path::new(&o.path).is_file());
+        if let Some(d) = done.map(|d| d.path.clone()) {
+            self.flash(Flash::Loaded(d), 4500);
+        }
+        self.seen.retain(|p, _| std::path::Path::new(p).exists());
+        if self.st.loads != old {
+            self.dirty |= topic::PILL;
+        }
+        if !self.st.loads.is_empty() {
+            self.later(Tick::Loads, 1000);
         }
     }
     /// Give the time since the last look to the app that was in front, unless nobody was there.
@@ -2212,6 +2310,7 @@ impl App {
             What::Windows(_) | What::Stack(..) => Island::Apps,
             What::Centre => Island::Status,
             What::Home if self.st.mac() => Island::Status,
+            What::Live => Island::Pill,
             _ => Island::Pill,
         };
         let from = from.or_else(|| {
@@ -2370,6 +2469,7 @@ impl App {
         let _ = self.to.audio.send(audio::Cmd::Watch(false));
         self.focus = None;
         self.soft = false;
+        self.st.offered = false;
         self.dirty |= topic::VIEW;
         self.later(Tick::Trim, 5000);
         let mine = wins::foreground();
@@ -2736,6 +2836,10 @@ impl App {
         }
         if was.bar.stacks != now.bar.stacks || was.bar.places != now.bar.places || was.bar.style != now.bar.style {
             self.shelve();
+        }
+        if was.island != now.island || was.bar.style != now.bar.style {
+            self.watch_loads();
+            self.after(Tick::Restyle, 0);
         }
         if was.bar.dots != now.bar.dots || was.bar.style != now.bar.style {
             self.after(Tick::Background, 0);

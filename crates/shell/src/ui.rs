@@ -53,6 +53,8 @@ pub mod g {
     pub const PASTE: char = '\u{E77F}';
     pub const CAMERA: char = '\u{E722}';
     pub const MIC: char = '\u{E720}';
+    pub const CAPS: char = '\u{E752}';
+    pub const ISLAND: char = '\u{E8EA}';
     pub const SUN: char = '\u{E706}';
     pub const NIGHT: char = '\u{F08C}';
     pub const TIMER: char = '\u{E916}';
@@ -293,6 +295,10 @@ pub enum Kind {
 impl<'a, 'p> Ui<'a, 'p> {
     pub fn new(p: &'a mut Painter<'p>, st: &'a State, ctx: Ctx) -> Self {
         Ui { p, st, c: st.pal, out: Out::default(), ctx }
+    }
+    /// In the colours of what is being drawn.
+    pub fn of(p: &'a mut Painter<'p>, st: &'a State, ctx: Ctx, w: &What) -> Self {
+        Ui { c: st.pal_of(w), ..Self::new(p, st, ctx) }
     }
     pub fn style(size: f32, weight: u16, color: Color, align: Align) -> TextStyle {
         TextStyle { size, weight, align, color, wrap: false }

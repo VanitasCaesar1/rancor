@@ -59,7 +59,12 @@ pub fn size(st: &State, sh: &Shared, ctx: Ctx, i: Island) -> (f32, f32) {
     if st.mac() && i == Island::Apps {
         return crate::layout::dock(st, ctx).size();
     }
-    let h = if i == Island::Pill && (!st.mac() || crate::layout::banner(st)) {
+    if st.island() && i == Island::Second {
+        return (super::live::REST, super::live::REST);
+    }
+    let h = if i == Island::Pill && st.island() {
+        super::live::height(st)
+    } else if i == Island::Pill && (!st.mac() || crate::layout::banner(st)) {
         pill_height(st)
     } else if st.mac() {
         crate::layout::MENU_H
@@ -78,19 +83,31 @@ fn pill_height(st: &State) -> f32 {
 }
 /// In a menu bar nothing has a colour of its own, unless there is something to worry about.
 fn quiet(st: &State, i: Island) -> Palette {
-    let accent = if st.mac() && i != Island::Pill { st.pal.text } else { st.pal.accent };
-    Palette { accent, ..st.pal }
+    let pal = st.pal_of(&What::Island(i));
+    let accent = if st.mac() && i != Island::Pill { pal.text } else { pal.accent };
+    Palette { accent, ..pal }
 }
 pub fn draw(ui: &mut Ui, i: Island) {
     let (st, ctx, c, h) = (ui.st, ui.ctx, quiet(ui.st, i), ui.p.area().h);
     let sh = ui.p.shared();
     if let Some(whole) = whole(st, i) {
         let mut a = ui.p.area();
-        if st.mac() && !crate::layout::banner(st) {
+        if st.mac() && !crate::layout::banner(st) && !st.island() {
             a = a.inset(0.0, 2.0);
         }
         let s = ui.spot(a, &whole.0, a.h / 2.0, whole.1);
-        s.alt = Act::Open(What::Menu(Menu::Bar));
+        s.alt = match i {
+            Island::Pill if st.island() => Act::Open(What::Menu(Menu::Live(st.going().first().copied()))),
+            Island::Second => Act::Open(What::Menu(Menu::Live(st.second()))),
+            _ => Act::Open(What::Menu(Menu::Bar)),
+        };
+        if st.island() && matches!(i, Island::Pill | Island::Second) {
+            // It answers by growing.
+            s.glow = None;
+        }
+        if let (Island::Pill, Pill::Flash, Some((Flash::Loaded(p), _))) = (i, st.pill(), &st.flash) {
+            s.file = Some(p.clone());
+        }
         s.detail = detail(st, i);
         s.take = st.shot.map(|s| s.id).filter(|_| i == Island::Pill && st.pill() == Pill::Shot);
         // Without words on it, it says them when pointed at.
@@ -145,9 +162,14 @@ fn whole(st: &State, i: Island) -> Option<(String, Act)> {
                 [a] => (format!("{}: {}", a.title, doing(a.phase)), Act::Agent(a.id.clone())),
                 _ => ("T3 Code".into(), st.t3().map_or(Act::Toggle(What::Home), |a| Act::App(a.id.clone()))),
             },
+            Pill::Flash if matches!(&st.flash, Some((Flash::Loaded(_), _))) => {
+                let Some((Flash::Loaded(p), _)) = &st.flash else { return None };
+                (format!("{}: {}", tr("Downloaded"), p.rsplit('\\').next().unwrap_or(p)), Act::Reveal(p.clone()))
+            }
             Pill::Shot => (tr("Screenshot").into(), Act::Open(What::Shot)),
             Pill::Code => (format!("{}: {}", tr("Copy"), st.code.as_ref()?.digits), Act::CopyCode),
-            Pill::Media => (st.track.as_ref().map(|t| format!("{} – {}", t.title, t.artist))?, Act::Toggle(What::Home)),
+            Pill::Media => (st.track.as_ref().map(|t| format!("{} – {}", t.title, t.artist))?, Act::Toggle(if st.island() { What::Live } else { What::Home })),
+            _ if st.island() => (tr("Island").to_string(), Act::Toggle(What::Live)),
             _ => (tr("Home").to_string(), Act::Toggle(What::Home)),
         }),
         Island::Memory => w("Memory"),
@@ -159,6 +181,7 @@ fn whole(st: &State, i: Island) -> Option<(String, Act)> {
         Island::ScreenTime => w("Screen time"),
         Island::Wallpaper => w("Wallpaper"),
         Island::World => Some((tr("World clock").into(), Act::Open(What::Settings(Page::Feeds)))),
+        Island::Second => st.second().map(|l| (super::live::name(l).to_string(), Act::Front(l))),
         Island::Status | Island::Apps | Island::Menu => None,
     }
 }
@@ -283,7 +306,8 @@ fn island(f: &mut Flow, st: &State, ctx: Ctx, i: Island) {
             return;
         }
         Island::Apps => return apps(f, st, ctx),
-        Island::Menu => return super::mac::menus(f, st, ctx.w * 0.6),
+        Island::Second => return super::live::second(f, st),
+        Island::Menu => return super::mac::menus(f, st, ctx.w),
         Island::Status if st.mac() => return super::mac::status(f, st),
         Island::Status => {
             f.gap(6.0);
@@ -575,7 +599,12 @@ pub fn shot_place(st: &State) -> Option<Rect> {
 
 fn pill(f: &mut Flow, st: &State) {
     let c = f.c;
+    if st.island() && super::live::small(f, st) {
+        return;
+    }
     match st.pill() {
+        // These look the same everywhere.
+        Pill::Flash | Pill::Loads => _ = super::live::small(f, st),
         Pill::Idle => {
             f.gap(16.0);
             f.add(7.0, |ui, r| ui.p.circle(r.cx(), r.cy(), 3.0, c.accent));

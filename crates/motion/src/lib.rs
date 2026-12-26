@@ -207,6 +207,13 @@ impl Motion {
     pub fn panel(&self) -> Option<Spring> {
         self.spring(18.0, 0.8)
     }
+    /// The island at the top: it is alive, so it swings more than other glass, and also a little when it closes.
+    pub fn island(&self) -> Option<Spring> {
+        self.spring(19.0, 0.72)
+    }
+    pub fn island_back(&self) -> Option<Spring> {
+        self.spring(21.0, 0.84)
+    }
     /// Columns on their way to make room: large areas of text do not swing.
     pub fn panel_calm(&self) -> Option<Spring> {
         self.spring(22.0, 1.0)

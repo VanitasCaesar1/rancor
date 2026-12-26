@@ -32,7 +32,7 @@ fn tint(p: Page) -> Color {
         Page::Look => 0x5e5ce6,
         Page::Tiles => 0x30b0c7,
         Page::Desktop => 0x34c759,
-        Page::Bar | Page::Home => 0x3a3a3c,
+        Page::Bar | Page::Home | Page::Island => 0x3a3a3c,
         Page::Search => 0x64748b,
         Page::Ai => 0xbf5af2,
         Page::Privacy => 0x0a84ff,
@@ -58,6 +58,7 @@ fn page(p: Page) -> (char, &'static str) {
         Page::Tiles => (g::HALF[0], tr("Window layout")),
         Page::Desktop => (g::SCREEN, tr("Desktop")),
         Page::Bar => (g::APPS, tr("Bar")),
+        Page::Island => (g::ISLAND, tr("Island")),
         Page::Home => (g::HOME, tr("Home panel")),
         Page::Search => (g::SEARCH, tr("Start and search")),
         Page::Alerts => (g::BELL, tr("Notifications")),
@@ -519,6 +520,7 @@ pub fn island_name(i: Island) -> &'static str {
         Island::Wallpaper => tr("Wallpaper"),
         Island::World => tr("World clock"),
         Island::Menu => tr("Menu bar"),
+        Island::Second => tr("Island"),
     }
 }
 
@@ -673,6 +675,35 @@ fn rows(l: &mut List, p: Page) {
                 let k = id.clone();
                 l.button(&st.app_name(id), tr("Hidden from the bar"), tr("Show again"), Act::Set(Rc::new(move |c| c.bar.hidden_apps.retain(|x| *x != k))));
             }
+        }
+        Page::Island => {
+            use rancor_core::config::Live;
+            let i = &cfg.island;
+            if !st.mac() {
+                l.note(tr("The island lives in the menu bar. Choose the style with a menu bar and a dock to have it."));
+            }
+            l.toggle(tr("Island in the menu bar"), tr("What goes on right now, in the middle of the upper edge"), i.on, |c| c.island.on ^= true);
+            if !i.on {
+                return;
+            }
+            l.toggle(tr("Black"), tr("Otherwise it is made of glass, like the rest"), i.ink, |c| c.island.ink ^= true);
+            l.toggle(tr("Open by pointing"), tr("Otherwise it takes a click"), i.peek, |c| c.island.peek ^= true);
+            l.toggle(tr("Two at a time"), tr("A second thing gets a small island next to the first"), i.second, |c| c.island.second ^= true);
+            l.toggle(tr("Keep the title of the song"), tr("Otherwise it comes up when a song begins"), i.words, |c| c.island.words ^= true);
+            l.toggle(tr("Stay when nothing goes on"), "", i.rest, |c| c.island.rest ^= true);
+            l.section(tr("What it shows"));
+            for x in Live::ALL {
+                let on = !i.off.contains(&x);
+                let sub = match x {
+                    Live::Downloads => tr("Files that a browser saves in Downloads"),
+                    Live::Events => tr("What begins within the hour"),
+                    Live::Agents => tr("Threads of T3 Code"),
+                    Live::Privacy => tr("Who has begun to listen or to look"),
+                    _ => "",
+                };
+                l.switch(super::live::name(x), sub, on, Act::Set(Rc::new(move |c| if on { c.island.off.push(x) } else { c.island.off.retain(|o| *o != x) })));
+            }
+            l.note(tr("Volume, headphones, notifications, codes and screenshots show up in it as well. Drop files on it and they wait there. Right-click it to hide something until it is over."));
         }
         Page::Home => {
             l.section(tr("What the pill opens"));

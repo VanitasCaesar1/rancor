@@ -33,6 +33,21 @@ pub fn extension(name: &str) -> String {
     }
 }
 
+/// What a file will be called once a browser has got all of it; `None` for one that is complete.
+pub fn finished(name: &str) -> Option<&str> {
+    let base = &name[..name.rfind('.')?];
+    match extension(name).as_str() {
+        "crdownload" | "opdownload" | "partial" | "download" => Some(base),
+        // Firefox puts some letters in front: `a1B2c3D4.report.pdf.part`.
+        "part" => Some(match base.split_once('.') {
+            Some((mark, rest)) if mark.len() == 8 && rest.contains('.') && mark.chars().all(|c| c.is_ascii_alphanumeric() || "-_".contains(c)) => rest,
+            _ => base,
+        }),
+        _ => None,
+    }
+    .filter(|b| !b.is_empty())
+}
+
 impl Kind {
     pub fn of(name: &str, folder: bool) -> Kind {
         if folder {
@@ -506,5 +521,16 @@ mod tests {
         assert_eq!(when(Date::new(2026, 3, 2).at(61), now, true), "2 Mar, 1:01");
         assert_eq!(when(Date::new(2024, 3, 2).at(61), now, true), "2 Mar 2024");
         assert_eq!(when(0, now, true), "—");
+    }
+}
+#[cfg(test)]
+mod downloads {
+    #[test]
+    fn what_a_download_will_be_called() {
+        use super::finished;
+        assert_eq!(finished("report.pdf.crdownload"), Some("report.pdf"));
+        assert_eq!(finished("a1B2c3D4.report.pdf.part"), Some("report.pdf"));
+        assert_eq!(finished("holidays.mp4.part"), Some("holidays.mp4"));
+        assert_eq!((finished("report.pdf"), finished("notes"), finished(".part")), (None, None, None));
     }
 }

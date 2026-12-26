@@ -224,6 +224,15 @@ impl App {
                 self.dirty |= topic::TIMER;
             }
 
+            Act::Front(l) => {
+                self.st.first = Some(l);
+                self.dirty |= topic::PILL | topic::VIEW;
+            }
+            Act::Hush(l) => {
+                self.st.hushed.push(l);
+                self.close(false);
+                self.dirty |= topic::PILL | topic::VIEW;
+            }
             Act::Tab(t) => {
                 self.set_field(None);
                 self.st.tab = t;

@@ -6,7 +6,7 @@ use crate::{layout, views};
 use rancor_compose::{Bitmap, Coat, Gfx, Painter};
 use rancor_core::agents::{Agent, Phase};
 use rancor_core::color::{rgb, Color, Palette};
-use rancor_core::config::{Agents, Config, Edge, Icons, Island, Spread};
+use rancor_core::config::{Agents, Config, Edge, Icons, Island, Live, Spread};
 use rancor_core::date::Date;
 use rancor_core::edit::TextBox;
 use rancor_core::feeds::{Sky, Town, Weather};
@@ -217,6 +217,38 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
                 _ => What::Clips,
             }
         }
+        "live-music" | "live-timer" | "live-next" | "live-agents" | "live-loads" | "live-rest" | "live-two" | "live-shelf" | "live-drop" | "isle" => {
+            st.cfg.bar.style = rancor_core::config::Style::Mac;
+            st.code = None;
+            let track = st.track.take();
+            let mode = name.trim_start_matches("live-");
+            let timer = Timer { total: 1500, ends: Instant::now() + Duration::from_secs(1112), paused: None, focus: true };
+            let load = |n: &str, size| Load { part: format!(r"C:\{n}.crdownload"), path: format!(r"C:\{n}"), size, speed: 6.4e6, grew: Instant::now() };
+            st.cfg.alerts.agents = Agents::All;
+            match mode {
+                "music" => st.track = track,
+                "timer" => st.timer = Some(timer),
+                "next" => st.events[0].start = st.now + 720,
+                "agents" => st.agents = Some(vec![agent("Dark theme for the settings", Phase::Question), agent("Release notes", Phase::Working)]),
+                "loads" => st.loads = vec![load("Holiday.mp4", 148_000_000), load("Report.pdf", 3_200_000)],
+                "rest" => {}
+                _ => {
+                    st.track = track;
+                    st.timer = Some(timer);
+                    st.first = Some(Live::Music);
+                }
+            }
+            if matches!(mode, "shelf" | "drop") {
+                copy(st);
+                st.shot = None;
+                st.stash.items.iter_mut().filter(|i| matches!(i.kind, StashKind::Files(_)) && mode == "shelf").for_each(|i| i.pinned = true);
+                (st.offered, st.timer) = (mode == "drop", None);
+            }
+            if name == "isle" {
+                return Some(vec![]);
+            }
+            What::Live
+        }
         "about" => {
             st.update = new_version(true);
             What::Settings(Page::About)
@@ -299,7 +331,24 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
                     st.track = None;
                 }
                 let soon = Instant::now() + Duration::from_secs(60);
+                let mode = match mode.strip_prefix("mac-") {
+                    Some(m) => {
+                        st.cfg.bar.style = rancor_core::config::Style::Mac;
+                        m
+                    }
+                    None => mode,
+                };
                 match mode {
+                    "music" => st.track = track,
+                    "title" => (st.track, st.named) = (track, Some(soon)),
+                    "power" | "empty" => {
+                        st.battery = Some(os::power::Battery { percent: if mode == "power" { 82 } else { 10 }, plugged: mode == "power", ..st.battery.unwrap_or(os::power::Battery { percent: 0, charging: false, plugged: false, saver: false, minutes: None }) });
+                        st.flash = Some((Flash::Power, soon));
+                    }
+                    "caps" => st.flash = Some((Flash::Caps(true), soon)),
+                    "loaded" => st.flash = Some((Flash::Loaded(r"C:\Windows\notepad.exe".into()), soon)),
+                    "mic" => st.flash = Some((Flash::Using("Notes".into(), false), soon)),
+                    "loads" => st.loads = vec![Load { part: String::new(), path: r"C:\a.zip".into(), size: 48_000_000, speed: 1e6, grew: Instant::now() }],
                     "toast" => st.toast = st.notes.first().map(|n| Toast { note: n.clone(), until: soon, to: To::Sender }),
                     "agent" => st.agents = Some(vec![agent("Dark theme for the settings", Phase::Question)]),
                     "agents" => st.agents = Some(vec![agent("Dark theme for the settings", Phase::Working), agent("Release notes", Phase::Working)]),
@@ -424,7 +473,7 @@ fn layers(gfx: &Rc<Gfx>, demo: impl Fn() -> State, mut icons: std::collections::
                 let (w, h) = ((r.w * scale).ceil() as u32, (r.h * scale).ceil() as u32);
                 let bgra = gfx.offscreen(w, h, scale, |p| {
                     p.inner(rect(0.0, 0.0, r.w, r.h), |p| {
-                        let mut ui = Ui::new(p, &st, ctx);
+                        let mut ui = Ui::of(p, &st, ctx, &what);
                         views::draw(&mut ui, &what);
                         out = ui.out;
                     });
@@ -432,7 +481,7 @@ fn layers(gfx: &Rc<Gfx>, demo: impl Fn() -> State, mut icons: std::collections::
                     if let Some((a, h)) = out.body {
                         p.clip(a);
                         p.inner(rect(a.x, a.y, a.w, h), |p| {
-                            let mut ui = Ui::new(p, &st, ctx);
+                            let mut ui = Ui::of(p, &st, ctx, &what);
                             views::body(&mut ui, &what);
                             let m = ui.out.movers;
                             m.iter().for_each(|m| m.paint(p));
@@ -508,20 +557,27 @@ fn plain(p: &mut Painter, st: &State, r: Rect, radius: f32) {
     p.fill_gradient(r, radius, &[(0.0, st.pal.tint.0), (1.0, st.pal.tint.1)], false);
 }
 
+/// Black, as the island is.
+fn ink(p: &Painter, r: Rect, radius: f32) {
+    let q = radius.min(r.h / 2.0);
+    p.fill(r, q, Color::BLACK);
+    p.stroke(r, q, 1.0, Color::WHITE.alpha(0.13));
+}
+
 /// One view the way the compositor would show it.
 pub fn view(p: &mut Painter, st: &State, ctx: Ctx, w: &What, r: Rect) -> Out {
     let mut out = Out::default();
     p.inner(r, |p| {
         // The chosen row lies under the text, so it has to be known first.
         p.clip(Rect::default());
-        let mut ui = Ui::new(p, st, ctx);
+        let mut ui = Ui::of(p, st, ctx, w);
         views::draw(&mut ui, w);
         let choice = ui.out.choice;
         p.unclip();
         if let Some((r, q)) = choice {
             p.fill(r, q, st.pal.raised);
         }
-        let mut ui = Ui::new(p, st, ctx);
+        let mut ui = Ui::of(p, st, ctx, w);
         views::draw(&mut ui, w);
         out = ui.out;
         if let Some((r, q)) = out.ring {
@@ -534,7 +590,8 @@ pub fn view(p: &mut Painter, st: &State, ctx: Ctx, w: &What, r: Rect) -> Out {
         if let Some((r, c)) = out.wave {
             for i in 0..5 {
                 let h = r.h * [0.45, 0.8, 1.0, 0.6, 0.3][i];
-                p.fill(rect(r.x + i as f32 * 5.6, r.cy() - h / 2.0, 3.4, h), 1.7, c);
+                let w = r.w / 5.0;
+                p.fill(rect(r.x + i as f32 * w, r.cy() - h / 2.0, w * 0.62, h), w * 0.31, c);
             }
         }
         if let Some((r, t, s)) = &out.marquee {
@@ -556,7 +613,7 @@ pub fn view(p: &mut Painter, st: &State, ctx: Ctx, w: &What, r: Rect) -> Out {
         if let Some((r, h)) = out.body {
             p.clip(r);
             p.inner(rect(r.x, r.y, r.w, h), |p| {
-                let mut ui = Ui::new(p, st, ctx);
+                let mut ui = Ui::of(p, st, ctx, w);
                 views::body(&mut ui, w);
                 let o = ui.out;
                 o.movers.iter().for_each(|m| m.paint(p));
@@ -639,6 +696,7 @@ fn paint(gfx: &Rc<Gfx>, st: &State, list: &[What], scale: f32, soft: Option<Opti
                             under(p, r, 0.0);
                             plain(p, st, r, 0.0);
                         }
+                        Coat::Ink => ink(p, r, views::radius(&what, r.h)),
                         Coat::Bare => {}
                     }
                     view(p, st, ctx, &what, r);
@@ -655,8 +713,10 @@ fn paint(gfx: &Rc<Gfx>, st: &State, list: &[What], scale: f32, soft: Option<Opti
             }
             Some(x) => {
                 let r = rect(40.0, 40.0, w - 80.0, h - 80.0);
-                if crate::surface::Surface::coat(st, x) == Coat::Full {
-                    glass(p, st, r, views::radius(x, r.h));
+                match crate::surface::Surface::coat(st, x) {
+                    Coat::Full => glass(p, st, r, views::radius(x, r.h)),
+                    Coat::Ink => ink(p, r, views::radius(x, r.h)),
+                    _ => {}
                 }
                 view(p, st, ctx, x, r);
             }

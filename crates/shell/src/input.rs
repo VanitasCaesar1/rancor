@@ -529,6 +529,11 @@ impl App {
             Some((Act::App(id), _)) if matches!(hit, Some((_, Slot::Bar(_), _))) => self.st.tasks.iter().find(|t| t.id == *id).filter(|t| !t.windows.is_empty()).map(|t| t.id.clone()),
             _ => None,
         };
+        let isle = self.st.island() && matches!(hit, Some((_, Slot::Bar(Island::Pill | Island::Second), Some(_))));
+        if isle && self.shown.panel.is_none() && self.shown.menu.is_none() && self.can_peek() {
+            // It has swollen already; now whoever stays wants to see more.
+            return self.after(Tick::Tip, 170);
+        }
         if self.soft {
             let over_it =
                 matches!(hit, Some((_, s, _)) if s == Slot::Pop || matches!(s, Slot::Bar(i) if self.shown.panel.as_ref().is_some_and(|p| crate::overlay::grows_from(&self.st, &p.what) == Some(i))));
@@ -552,6 +557,11 @@ impl App {
             self.after(Tick::Tip, rest);
         }
     }
+    /// Does the island open when it is pointed at? Not while it says something that has a use of its own.
+    fn can_peek(&self) -> bool {
+        let own = matches!(self.st.pill(), Pill::Toast | Pill::Shot | Pill::Code) || matches!(&self.st.flash, Some((Flash::Loaded(_), _)));
+        self.st.cfg.island.peek && !own
+    }
     pub fn hide_tip(&mut self) {
         self.cancel(Tick::Tip);
         if self.shown.tip.take().is_some() {
@@ -574,6 +584,15 @@ impl App {
                 }
                 return;
             }
+        }
+        if self.st.island() && matches!(slot, Slot::Bar(Island::Pill | Island::Second)) && self.can_peek() && !self.soft {
+            if self.shown.panel.is_none() {
+                if let (Slot::Bar(Island::Second), l @ Some(_)) = (slot, self.st.second()) {
+                    self.st.first = l;
+                }
+                self.open_soft(What::Live, mon, r);
+            }
+            return;
         }
         if matches!(s.act, Act::Open(What::Shot)) && self.shown.panel.is_none() {
             return self.open_soft(What::Shot, mon, r);
@@ -1074,7 +1093,7 @@ impl App {
         let Some(n) = self.index(h) else { return };
         let (x, y) = self.screens[n].point(x, y);
         let Some((slot, place)) = self.screens[n].hit(&self.st, x, y) else { return };
-        let bar = matches!(self.screens[n].surface(slot).map(|s| &s.what), Some(What::Island(Island::Pill | Island::Status)));
+        let bar = matches!(self.screens[n].surface(slot).map(|s| &s.what), Some(What::Island(Island::Pill | Island::Second | Island::Status) | What::Live));
         // Rolling over something in the dock shows what is in it, rolling back closes that.
         if self.st.mac() && slot == Slot::Bar(Island::Apps) {
             let open = matches!(self.panel(), Some(What::Windows(_) | What::Stack(..)));
@@ -1565,6 +1584,11 @@ impl App {
             Key::Clips => toggle(self, What::Clips),
             Key::Emoji => toggle(self, What::Emoji),
             Key::Activity => toggle(self, What::Activity),
+            Key::Caps(on) => {
+                if self.st.island() && !self.st.cfg.island.off.contains(&rancor_core::config::Live::Caps) {
+                    self.flash(Flash::Caps(on), 1400);
+                }
+            }
             Key::Quit | Key::Away | Key::Sibling if self.run.hands_off => {}
             Key::Quit => {
                 // All windows of it, as on a Mac.
@@ -1747,7 +1771,19 @@ impl App {
                 let (x, y) = self.screens[n].point(x, y);
                 self.over_dock(n, Some((x, y)));
                 let on_pill = matches!(self.screens[n].hit(&self.st, x, y), Some((Slot::Bar(Island::Pill), _)));
-                if on_pill && self.shown.panel.is_none() && self.st.cfg.home.stash {
+                if self.st.island() {
+                    let open = matches!(self.screens[n].hit(&self.st, x, y), Some((Slot::Bar(Island::Pill | Island::Second), _)));
+                    if self.st.offered != open {
+                        self.st.offered = open;
+                        self.dirty |= topic::VIEW;
+                    }
+                    if let (true, None, m, Some(r)) = (open, &self.shown.panel, self.screens[n].m.id, self.screens[n].island(Island::Pill)) {
+                        self.open_soft(What::Live, m, r);
+                    }
+                    if !open && self.soft && self.panel() == Some(&What::Live) {
+                        return self.after(Tick::Unhover, 350);
+                    }
+                } else if on_pill && self.shown.panel.is_none() && self.st.cfg.home.stash {
                     (self.st.tab, self.st.day) = (Tab::Stash, self.st.today());
                     if let (m, Some(r)) = (self.screens[n].m.id, self.screens[n].island(Island::Pill)) {
                         self.open_soft(What::Home, m, r);
@@ -1757,6 +1793,9 @@ impl App {
             }
             None => {
                 self.over_dock(n, None);
+                if std::mem::take(&mut self.st.offered) {
+                    self.dirty |= topic::VIEW;
+                }
                 self.after(Tick::Unhover, 350)
             }
         }
@@ -1949,7 +1988,15 @@ impl App {
         if let Some(o) = over.filter(|_| !files.is_empty()) {
             return self.drop_in(o, files, copy);
         }
-        if !files.is_empty() {
+        if std::mem::take(&mut self.st.offered) && !files.is_empty() {
+            // It stays there until it is taken away.
+            self.keep(StashKind::Files(files));
+            if let Some(i) = self.st.stash.items.iter_mut().max_by_key(|i| i.id) {
+                i.pinned = true;
+            }
+            self.unsaved.stash = true;
+            self.dirty |= topic::VIEW | topic::LISTS;
+        } else if !files.is_empty() {
             self.keep(StashKind::Files(files));
         } else if let Some(t) = text.filter(|t| !t.trim().is_empty()) {
             self.keep(StashKind::Text(t));

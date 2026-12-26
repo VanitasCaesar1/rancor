@@ -39,8 +39,12 @@ fn title(f: &mut Flow, side: f32, label: &str, detail: String, act: Act, draw: i
 }
 
 /// The left side: the mark, the app in front and its menus.
-pub(super) fn menus(f: &mut Flow, st: &State, room: f32) {
+pub(super) fn menus(f: &mut Flow, st: &State, wide: f32) {
     let c = f.c;
+    // The other end of the bar has to stay free, and so does the middle, if the island is there. What does not fit
+    // before it goes on behind it.
+    let (from, to) = (wide / 2.0 - super::live::REACH, wide / 2.0 + super::live::REACH + 20.0);
+    let room = wide * if st.island() { 0.74 } else { 0.6 };
     let menu = |m| Act::Open(What::Menu(m));
     f.gap(6.0);
     title(f, 10.0, rancor_core::APP, String::new(), menu(Menu::System), |f| f.add(16.0, |ui, r| mark(ui.p, &c, r.center(15.0, 15.0))));
@@ -59,8 +63,11 @@ pub(super) fn menus(f: &mut Flow, st: &State, room: f32) {
             all.push((own, Menu::Window));
         }
         for (t, m) in all {
-            // The other end of the bar has to stay free.
-            if f.x > room {
+            let w = f.sh.measure(t, 13.0, 400, None).0.ceil() + 19.0;
+            if st.island() && f.x < to && f.x + w > from {
+                f.x = to;
+            }
+            if f.x + w > room {
                 break;
             }
             title(f, 9.0, t, String::new(), menu(m), |f| f.text(t, 13.0, 400, c.text));

@@ -88,6 +88,9 @@ pub enum Msg {
     Shelf(String, Option<Vec<Item>>),
     /// Something has changed there.
     ShelfMoved(String),
+    /// Something has changed in the folder for downloads; what is on its way there: the file, what it will be, its size.
+    LoadsMoved,
+    Loads(Vec<(String, String, u64)>),
     /// Whether there is anything in the recycle bin.
     Bin(bool),
     /// What Windows' settings say now; `false`: a change was not taken.
@@ -186,6 +189,18 @@ pub fn shelf(link: &Link, dir: String, by: rancor_core::config::Rank) {
             v
         });
         link.send(Msg::Shelf(dir, v));
+    });
+}
+
+/// Look for files that a browser has not finished yet.
+pub fn loads(link: &Link, dir: String) {
+    let link = link.clone();
+    thread("loads", move || {
+        let all = os::folder::list(&dir).unwrap_or_default();
+        let size = |p: &str| std::fs::metadata(p).map(|m| m.len()).ok();
+        // A folder only says how large a file was when it was closed last, so ask the file.
+        let v = all.iter().filter_map(|i| Some((i.path.clone(), format!("{dir}\\{}", rancor_core::listing::finished(&i.name)?), size(&i.path)?))).collect();
+        link.send(Msg::Loads(v));
     });
 }
 
