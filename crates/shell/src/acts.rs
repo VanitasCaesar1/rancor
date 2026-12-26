@@ -49,7 +49,7 @@ impl App {
                 self.st.more = keys::held(windows::Win32::UI::Input::KeyboardAndMouse::VK_MENU);
                 // One menu takes the place of the other, and one of the dock stands on its icon.
                 let (x, y) = match old {
-                    Some(r) if m == Menu::EmptyBin => (r.x, r.y),
+                    Some(r) if matches!(m, Menu::EmptyBin | Menu::Force(_)) => (r.x, r.y),
                     _ if self.st.mac() && at.slot == Slot::Bar(Island::Apps) => self.screen(at.monitor).map_or((at.x, at.y), |s| s.risen(&self.st, at.from)),
                     _ => (at.x, at.y),
                 };
@@ -232,6 +232,20 @@ impl App {
             Act::Paste(id) => self.paste(id),
             Act::Emoji(i) => self.put_emoji(i),
             Act::EmojiGroup(g) => self.emoji_group(g),
+            Act::Programs(only) => {
+                self.st.activity.apps = only;
+                self.list_activity();
+            }
+            Act::Order(by) => {
+                self.st.activity.by = by;
+                self.list_activity();
+            }
+            Act::PickProgram(exe) => {
+                self.st.activity.chosen = Some(exe);
+                self.dirty |= topic::STATS;
+            }
+            Act::QuitProgram(exe) => self.quit_program(&exe),
+            Act::ForceQuit(exe) => self.force_quit(&exe),
             Act::StashCopy(id) => self.copy_item(id),
             Act::Sort(s) => self.sort_clips(s),
             Act::Edit(p) => self.draw_on(p),
@@ -461,6 +475,7 @@ impl App {
             }
             Act::System(d) => {
                 use rancor_platform::system::Do;
+                use rancor_platform::tidy::To::{Back, On};
                 let menu = self.shown.menu.is_some();
                 if menu {
                     self.close_menu();
@@ -483,6 +498,7 @@ impl App {
                     Do::Rest(battery, r) => sys.rest[*battery as usize] = *r,
                     Do::Input(i) => sys.input = i.clone(),
                     Do::Dark(on) => sys.dark_apps = *on,
+                    Do::Tidy(all, to) if *to != Back => sys.junk.iter_mut().filter(|j| all.contains(&j.0)).for_each(|j| j.1 = *to == On),
                     _ => {}
                 }
                 jobs::system(&self.link, Some(d));
@@ -764,7 +780,7 @@ impl App {
             a.dirty |= topic::EDIT;
         };
         match f {
-            Field::Search | Field::Filter | Field::Clips | Field::Emoji | Field::Settings => {}
+            Field::Search | Field::Filter | Field::Clips | Field::Emoji | Field::Activity | Field::Settings => {}
             Field::Short => match rancor_core::typing::parse(&text) {
                 Some((a, b)) => {
                     clear(self);

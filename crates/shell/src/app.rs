@@ -659,14 +659,15 @@ impl App {
             _ => None,
         };
         let measured = |i: &Island| matches!(i, Island::Memory | Island::Cpu | Island::Disk | Island::Network);
-        let stats = widget.is_some_and(|i| measured(&i)) || bar && self.st.cfg.bar.order.iter().any(measured);
+        let watched = self.panel() == Some(&What::Activity);
+        let stats = watched || widget.is_some_and(|i| measured(&i)) || bar && self.st.cfg.bar.order.iter().any(measured);
         if stats && !self.waiting(Tick::Stats) {
             // Real numbers as soon as possible: the processor's load needs two looks.
             self.after(
                 Tick::Stats,
                 if self.st.cpu.len() < 2 {
                     250
-                } else if widget.is_some() {
+                } else if widget.is_some() || watched {
                     1000
                 } else {
                     2000
@@ -745,7 +746,7 @@ impl App {
                     _ => None,
                 };
                 let disks = top.is_none() && self.shown.panel.is_some() || self.st.cfg.bar.order.contains(&Island::Disk);
-                let _ = self.to.stats.send(jobs::Measure { top, disks });
+                let _ = self.to.stats.send(jobs::Measure { top, disks, all: self.panel() == Some(&What::Activity) });
             }
             Tick::Pill => {
                 let now = Instant::now();
@@ -1282,6 +1283,13 @@ impl App {
                 }
                 self.dirty |= topic::STATS;
             }
+            Msg::Programs(v) => self.activity_came(v),
+            Msg::Ended(name, why) => {
+                if let Some(w) = why {
+                    self.say(w, &name);
+                }
+                self.after(Tick::Stats, 100);
+            }
             Msg::Copied(c) => self.copied(c),
             Msg::Snapped(Some(c)) => self.snapped(c),
             Msg::Snapped(None) => self.say(tr("The picture could not be saved"), ""),
@@ -1632,6 +1640,7 @@ impl App {
         keys::SHOTS.store(on && g.shots, Relaxed);
         keys::PRINT.store(on && g.shots && rancor_platform::system::snips_on_print(), Relaxed);
         keys::VOLUME.store(on && g.media_keys, Relaxed);
+        keys::ACTIVITY.store(on && g.activity_key, Relaxed);
         let t = &self.st.cfg.tiles;
         keys::TILES.store(on && t.keys, Relaxed);
         if on && !self.game && t.lights {
@@ -1665,10 +1674,18 @@ impl App {
         // The list of Windows does the job when ours has nothing to show.
         let clips = g.clips_key && self.st.cfg.feeds.clipboard;
         keys::CLIPS.store(on && clips, Relaxed);
-        if on && !self.game && (g.win_key || g.alt_tab || g.overview || g.media_keys || g.shots || clips || t.keys || i.emoji || i.mac_keys || !i.shorts.is_empty()) {
+        if on && !self.game && (g.win_key || g.alt_tab || g.overview || g.media_keys || g.shots || g.activity_key || clips || t.keys || i.emoji || i.mac_keys || !i.shorts.is_empty()) {
             keys::start(self.link.post(Msg::Key));
         } else {
             keys::stop();
+        }
+        if on && !self.run.hands_off {
+            match std::env::current_exe() {
+                Ok(e) if g.folders => {
+                    let _ = rancor_platform::defaults::folders(&e, tr("Open in Files"));
+                }
+                _ => rancor_platform::defaults::folders_back(),
+            }
         }
         if on && g.replace_taskbar {
             if taskbar::hide().is_ok() {
@@ -2227,6 +2244,7 @@ impl App {
             }
             What::Clips => self.open_clips(),
             What::Emoji => self.open_emoji(),
+            What::Activity => self.open_activity(),
             What::Centre => {
                 self.st.day = self.st.today();
                 self.st.now = util::local_now();

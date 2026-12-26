@@ -9,8 +9,10 @@ use rancor_core::config::Sides;
 use rancor_core::date::span;
 use rancor_core::i18n::tr;
 use rancor_core::rect;
+use rancor_platform::defaults::Kind;
 use rancor_platform::power::Mode;
 use rancor_platform::system::{Display, Do, Input, Rest};
+use rancor_platform::tidy::{Junk, To};
 
 fn windows(l: &mut List, title: &str, sub: &str, page: &str) {
     l.link(title, sub, Act::Url(format!("ms-settings:{page}")));
@@ -26,6 +28,8 @@ pub(super) fn rows(l: &mut List, p: Page) {
         Page::Power => power(l),
         Page::Storage => storage(l),
         Page::Startup => startup(l),
+        Page::Opens => opens(l),
+        Page::Tidy => tidy(l),
         Page::Input => input(l),
         Page::Computer => computer(l),
         _ => {}
@@ -269,13 +273,69 @@ fn startup(l: &mut List) {
     if !shared.is_empty() {
         l.section(tr("For everybody on this computer"));
         for s in shared {
-            l.app(&s.exe, &s.name, if s.on { tr("Starts with Windows") } else { tr("Switched off") }, None);
+            l.app(&s.exe, &s.name, if s.on { tr("Starts with Windows") } else { tr("Switched off") }, Some((s.on, Act::System(Do::Startup(s.clone(), !s.on)))));
         }
-        l.button(tr("Only an administrator can change these"), "", tr("Task Manager"), Act::Url("taskmgr.exe".into()));
+        l.note(tr("Windows asks for an administrator the first time. After that it stays quiet for a few minutes."));
     }
     l.section(tr("More in Windows"));
-    windows(l, tr("Default apps"), tr("What opens which files"), "defaultapps");
     windows(l, tr("Store apps that start by themselves"), "", "startupapps");
+}
+
+fn opens(l: &mut List) {
+    let st = l.ui.st;
+    l.section(tr("Folders"));
+    l.toggle(tr("Open folders in Files, everywhere"), tr("From every program, also from Explorer. Explorer has them back when you quit Rancor"), st.cfg.general.folders, |c| c.general.folders ^= true);
+    l.section(tr("What opens files now"));
+    for (k, app, _) in &st.sys.opens {
+        let name = match k {
+            Kind::Pictures => tr("Pictures"),
+            Kind::Pdf => "PDF",
+            Kind::Videos => tr("Videos"),
+            Kind::Music => tr("Music"),
+            Kind::Text => tr("Text"),
+        };
+        l.value(name, if app.is_empty() { tr("Nothing yet") } else { app });
+    }
+    if st.sys.opens.iter().any(|o| !o.2) {
+        l.button(tr("Open them with Rancor"), tr("Its preview is there at once and never changes the file"), tr("Choose…"), Act::System(Do::Defaults(tr("A shell for Windows 11"))));
+        l.note(tr("Only you can choose this, so the settings of Windows open. Pick Rancor there next to each kind of file."));
+    }
+    l.section(tr("More in Windows"));
+    windows(l, tr("All kinds of files, browser and mail"), "", "defaultapps");
+}
+
+fn tidy(l: &mut List) {
+    let st = l.ui.st;
+    let is = |j: Junk| st.sys.junk.iter().any(|x| x.0 == j && x.1);
+    l.note(tr("Windows does all of this by itself. How it was is written down first, so each switch goes back to exactly that."));
+    let words = |j: Junk| match j {
+        Junk::Start => (tr("Recommendations in Start"), tr("Apps, sites and tips in the Start menu of Windows")),
+        Junk::Apps => (tr("Apps nobody asked for"), tr("Windows adds apps it wants to promote")),
+        Junk::Tips => (tr("Tips and offers"), tr("“Finish setting up your device” and its friends")),
+        Junk::Hints => (tr("Suggestions in Settings and Explorer"), ""),
+        Junk::Lock => (tr("Tips on the lock screen"), ""),
+        Junk::Ads => (tr("Personal ads"), tr("A number by which programs know you again")),
+        Junk::Games => (tr("Recording games"), tr("Ready in the background, also when nobody records")),
+        Junk::Web => (tr("Web results in the search of Windows"), ""),
+        Junk::News => (tr("The board with news and widgets"), ""),
+        Junk::Edge => (tr("Edge in the background"), tr("Starts early and stays when closed. Without it Edge says that it is managed")),
+        Junk::Peers => (tr("Updates for other computers"), tr("Yours hands on what it has downloaded")),
+        Junk::Recall => ("Recall", tr("Pictures of your screen for the AI of Windows")),
+    };
+    for admin in [false, true] {
+        l.section(if admin { tr("For these Windows asks once") } else { tr("Ads and suggestions") });
+        for j in Junk::ALL.into_iter().filter(|j| j.admin() == admin) {
+            let (title, sub) = words(j);
+            l.switch(title, sub, is(j), Act::System(Do::Tidy(vec![j], if is(j) { To::Off } else { To::On })));
+        }
+    }
+    l.section(tr("All at once"));
+    if Junk::ALL.into_iter().any(is) {
+        l.button(tr("Switch all of it off"), "", tr("Switch off"), Act::System(Do::Tidy(Junk::ALL.into_iter().filter(|j| is(*j)).collect(), To::Off)));
+    }
+    if st.sys.tidied {
+        l.button(tr("Put everything back"), "", tr("Put back"), Act::System(Do::Tidy(Junk::ALL.to_vec(), To::Back)));
+    }
 }
 
 fn input(l: &mut List) {

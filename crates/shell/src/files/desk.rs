@@ -278,7 +278,12 @@ impl Desk {
         let (top, low) = ((36.0 - f.y).max(6.0), (92.0 - (self.s.hgt - f.bottom())).max(6.0));
         let area = rect(f.x + 8.0, f.y + top, f.w - 16.0, f.h - top - low);
         let size = self.icon();
-        self.room = Room { area, cell: ((size + 40.0).max(92.0), size + 54.0), right: self.look.right, busy: self.busy.iter().map(|[x, y, w, h]| rect(*x as f32 / k, *y as f32 / k, *w as f32 / k, *h as f32 / k)).collect() };
+        self.room = Room {
+            area,
+            cell: ((size + 40.0).max(92.0), size + 54.0),
+            right: self.look.right,
+            busy: self.busy.iter().map(|[x, y, w, h]| rect(*x as f32 / k, *y as f32 / k, *w as f32 / k, *h as f32 / k)).collect(),
+        };
         if let Some(f) = &self.film {
             f.visual.SetSize(windows_numerics::Vector2 { X: self.s.w * k, Y: self.s.hgt * k })?;
         }
@@ -1140,7 +1145,9 @@ impl Desk {
             return;
         }
         s.push(c);
-        let v: Vec<Item> = (0..self.things.len()).map(|n| self.item(n).cloned().unwrap_or_else(|| Item { name: String::new(), path: String::new(), kind: Kind::Other, size: 0, modified: 0, added: 0, hidden: false, from: None })).collect();
+        let v: Vec<Item> = (0..self.things.len())
+            .map(|n| self.item(n).cloned().unwrap_or_else(|| Item { name: String::new(), path: String::new(), kind: Kind::Other, size: 0, modified: 0, added: 0, hidden: false, from: None }))
+            .collect();
         if let Some(n) = typed(&v, 0, &s) {
             self.pick([n].into(), Some(n));
         }

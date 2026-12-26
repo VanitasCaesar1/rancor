@@ -43,6 +43,9 @@ pub enum Msg {
     Windows(os::wins::Change),
     Desks(os::desks::Desks),
     Stats(os::stats::Stats, Option<Vec<os::stats::Process>>),
+    Programs(Vec<os::procs::Program>),
+    /// A program was made to end, or why not.
+    Ended(String, Option<&'static str>),
     Copied(Copied),
     /// A picture we took ourselves, and what was written in one.
     Snapped(Option<Copied>),
@@ -334,6 +337,8 @@ pub struct Measure {
     /// `Some(true)`: what takes the most memory, `Some(false)`: processor.
     pub top: Option<bool>,
     pub disks: bool,
+    /// Everything that runs.
+    pub all: bool,
 }
 /// Measures the computer when asked.
 pub fn stats(link: &Link) -> Sender<Measure> {
@@ -341,12 +346,19 @@ pub fn stats(link: &Link) -> Sender<Measure> {
     let link = link.clone();
     thread("stats", move || {
         let mut s = os::stats::Sampler::default();
+        let mut w = None;
         while let Ok(mut what) = rx.recv() {
             while let Ok(w) = rx.try_recv() {
                 what = w;
             }
             let now = s.sample(what.disks);
             link.send(Msg::Stats(now, what.top.map(|m| s.top(6, m))));
+            // What it remembers is let go when nobody looks.
+            if what.all {
+                link.send(Msg::Programs(w.get_or_insert_with(os::procs::Watcher::default).look()));
+            } else {
+                w = None;
+            }
         }
     });
     tx

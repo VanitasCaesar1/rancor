@@ -44,6 +44,8 @@ pub enum Key {
     Tile(Way, bool),
     /// Win and a full stop.
     Emoji,
+    /// Ctrl+Shift+Esc.
+    Activity,
     /// For Alt as on a Mac: the program in front ends, or the next window of it comes.
     Quit,
     Sibling,
@@ -58,6 +60,7 @@ pub static CLIPS: AtomicBool = AtomicBool::new(false);
 pub static SHOTS: AtomicBool = AtomicBool::new(false);
 pub static TILES: AtomicBool = AtomicBool::new(false);
 pub static EMOJI: AtomicBool = AtomicBool::new(false);
+pub static ACTIVITY: AtomicBool = AtomicBool::new(false);
 /// The left Alt does what the command key does on a Mac.
 pub static MAC: AtomicBool = AtomicBool::new(false);
 /// Short words and what they turn into. With none nobody looks at what is typed.
@@ -147,6 +150,7 @@ struct On {
     print: bool,
     tiles: bool,
     emoji: bool,
+    activity: bool,
     mac: bool,
     switching: bool,
 }
@@ -264,6 +268,9 @@ impl Machine {
         }
         // The right one writes letters in many languages, and comes with Ctrl.
         let ctrl = self.down[VK_LCONTROL.0 as usize] || self.down[VK_RCONTROL.0 as usize];
+        if on.activity && vk == VK_ESCAPE.0 && ctrl && self.shift && !self.alt && !self.win {
+            return Verdict { swallow: true, key: (down && !was).then_some(Key::Activity), ..Default::default() };
+        }
         if on.mac && self.alt && self.down[VK_LMENU.0 as usize] && !self.down[VK_RMENU.0 as usize] && !self.win && !ctrl {
             if let Some(m) = mac(vk, self.shift) {
                 self.alt_kept = true;
@@ -471,6 +478,7 @@ unsafe extern "system" fn hook(code: i32, w: WPARAM, l: LPARAM) -> LRESULT {
                     print: PRINT.load(Relaxed),
                     tiles: TILES.load(Relaxed),
                     emoji: EMOJI.load(Relaxed),
+                    activity: ACTIVITY.load(Relaxed),
                     mac: MAC.load(Relaxed),
                     switching: SWITCHING.load(Relaxed),
                 };
@@ -554,7 +562,7 @@ pub fn stop() {
 #[cfg(test)]
 mod tests {
     use super::*;
-    const ALL: On = On { win: true, alt_tab: true, overview: true, volume: true, clips: true, shots: true, print: true, tiles: true, emoji: true, mac: false, switching: false };
+    const ALL: On = On { win: true, alt_tab: true, overview: true, volume: true, clips: true, shots: true, print: true, tiles: true, emoji: true, activity: true, mac: false, switching: false };
     fn run(m: &mut Machine, on: &On, keys: &[(u16, bool)]) -> Vec<Verdict> {
         keys.iter().map(|k| m.step(k.0, k.1, on)).collect()
     }
@@ -691,8 +699,18 @@ mod tests {
         assert_eq!(m.step(0x41, true, &ALL), Verdict::default(), "just the letter a");
     }
     #[test]
+    fn the_activity_monitor_has_its_keys() {
+        let (ctrl, esc) = (VK_LCONTROL.0, VK_ESCAPE.0);
+        let v = run(&mut Machine::default(), &ALL, &[(ctrl, true), (VK_LSHIFT.0, true), (esc, true), (esc, true), (esc, false)]);
+        assert_eq!(v[2].key, Some(Key::Activity));
+        assert!(v[2].swallow && v[3].swallow && v[3].key.is_none());
+        let v = run(&mut Machine::default(), &ALL, &[(ctrl, true), (esc, true)]);
+        assert!(!v[1].swallow, "Ctrl+Esc is something else");
+    }
+    #[test]
     fn everything_off_changes_nothing() {
-        let off = On { win: false, alt_tab: false, overview: false, volume: false, clips: false, shots: false, print: false, tiles: false, emoji: false, mac: false, switching: false };
+        let off =
+            On { win: false, alt_tab: false, overview: false, volume: false, clips: false, shots: false, print: false, tiles: false, emoji: false, activity: false, mac: false, switching: false };
         let v = run(&mut Machine::default(), &off, &[(LWIN, true), (0x31, true), (0x56, true), (LWIN, false), (ALT, true), (TAB, true), (ALT, false), (VK_VOLUME_UP.0, true)]);
         assert!(v.iter().all(|v| *v == Verdict::default()));
     }

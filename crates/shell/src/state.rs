@@ -34,6 +34,8 @@ pub enum What {
     /// What was copied, to choose from.
     Clips,
     Emoji,
+    /// Everything that runs.
+    Activity,
     /// The screenshot that was just taken.
     Shot,
     /// A new version, and what is new in it.
@@ -91,6 +93,9 @@ pub enum Menu {
     /// The recycle bin, and the question before it is emptied.
     Bin,
     EmptyBin,
+    /// Something that runs, and the question before it is made to end.
+    Program(String),
+    Force(String),
     /// What an app may do in the dock, the dock itself, a folder in it, a minimised window.
     Options(String),
     Dock,
@@ -118,6 +123,8 @@ pub enum Page {
     Power,
     Storage,
     Startup,
+    Opens,
+    Tidy,
     Input,
     Computer,
     General,
@@ -135,7 +142,7 @@ pub enum Page {
     About,
 }
 impl Page {
-    pub const ALL: [Page; 23] = [
+    pub const ALL: [Page; 25] = [
         Page::Wifi,
         Page::Bluetooth,
         Page::Sound,
@@ -144,6 +151,8 @@ impl Page {
         Page::Power,
         Page::Storage,
         Page::Startup,
+        Page::Opens,
+        Page::Tidy,
         Page::Input,
         Page::Computer,
         Page::General,
@@ -222,6 +231,7 @@ pub enum Field {
     /// The search in what was copied.
     Clips,
     Emoji,
+    Activity,
     /// `short = long`
     Short,
     /// The one in the settings.
@@ -301,6 +311,12 @@ pub enum Act {
     /// Type this one, or show another kind of them.
     Emoji(u16),
     EmojiGroup(rancor_core::emoji::Group),
+    /// In the activity monitor: only those with windows, in what order, one of them, end it.
+    Programs(bool),
+    Order(By),
+    PickProgram(String),
+    QuitProgram(String),
+    ForceQuit(String),
     StashCopy(u64),
     StashPin(u64),
     StashDelete(u64),
@@ -492,6 +508,34 @@ pub enum Pill {
 
 /// The list under Win+.
 #[derive(Default)]
+pub struct Activity {
+    pub all: Vec<os::procs::Program>,
+    pub list: Vec<Line>,
+    pub by: By,
+    /// Only those with windows.
+    pub apps: bool,
+    pub chosen: Option<String>,
+}
+/// One program in the list.
+#[derive(Clone)]
+pub struct Line {
+    pub p: os::procs::Program,
+    pub name: String,
+    pub icon: IconRef,
+    pub windows: Vec<isize>,
+    /// It is Rancor itself, or a part of Windows: not to be ended here.
+    pub stays: bool,
+}
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum By {
+    Name,
+    #[default]
+    Cpu,
+    Memory,
+    Disk,
+}
+
+#[derive(Default)]
 pub struct Emoji {
     pub list: Vec<u16>,
     pub group: rancor_core::emoji::Group,
@@ -523,6 +567,7 @@ pub struct State {
     /// Apps used lately, the last one first.
     pub lately: Vec<String>,
     pub emoji: Emoji,
+    pub activity: Activity,
     /// Places of windows, kept under names.
     pub layouts: Vec<rancor_core::tiling::Arrangement>,
     /// Apps that run without a window, and their processes.
@@ -662,6 +707,7 @@ impl State {
             shapes: Default::default(),
             lately: vec![],
             emoji: Emoji::default(),
+            activity: Activity::default(),
             layouts: vec![],
             background: Default::default(),
             shelves: Default::default(),

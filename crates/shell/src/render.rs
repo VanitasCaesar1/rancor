@@ -248,6 +248,34 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
             st.selected = 2;
             What::Emoji
         }
+        "activity" => {
+            const MB: u64 = 1 << 20;
+            let names = [
+                ("Browser", 14, 0.082, 1840, 2.1e6),
+                ("Editor", 9, 0.041, 912, 3.4e5),
+                ("Terminal", 3, 0.012, 214, 0.0),
+                ("Mail", 2, 0.004, 330, 2e4),
+                ("Music", 4, 0.003, 402, 0.0),
+                ("Notes", 1, 0.0, 88, 0.0),
+                ("Rancor", 2, 0.0, 61, 0.0),
+                ("Host Process for Windows Services", 71, 0.0, 820, 9e4),
+            ];
+            st.activity.list = names
+                .iter()
+                .map(|n| Line {
+                    p: os::procs::Program { exe: n.0.into(), name: n.0.into(), pids: (0..n.1).collect(), cpu: n.2, memory: n.3 * MB, disk: n.4, shared: false },
+                    name: n.0.into(),
+                    icon: IconRef::App(n.0.into()),
+                    windows: vec![1],
+                    stays: n.0 == "Rancor",
+                })
+                .collect();
+            st.activity.all = st.activity.list.iter().map(|l| l.p.clone()).collect();
+            st.activity.chosen = Some("Editor".into());
+            st.field = Some(Field::Activity);
+            What::Activity
+        }
+        "menu-force" => What::Menu(Menu::Force("Editor".into())),
         "settings-find" => {
             st.drafts.insert(Field::Settings, TextBox::new("batt"));
             st.field = Some(Field::Settings);
@@ -816,6 +844,9 @@ fn demo(dark: bool, wall: Option<&str>, accent: Option<Color>) -> State {
                 up: 93_000,
             },
             dark_apps: dark,
+            junk: rancor_platform::tidy::Junk::ALL.iter().enumerate().map(|(n, j)| (*j, n % 3 != 1)).collect(),
+            tidied: true,
+            opens: rancor_platform::defaults::Kind::ALL.iter().zip(["Photos", "Microsoft Edge", "Media Player", "Media Player", "Notepad"]).map(|(k, n)| (*k, n.into(), false)).collect(),
         };
         const G: u64 = 1 << 30;
         st.drives = vec![os::stats::Disk { letter: 'C', label: "Windows".into(), free: 182 * G, total: 476 * G }];

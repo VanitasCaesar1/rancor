@@ -26,6 +26,8 @@ fn tint(p: Page) -> Color {
         Page::Power => 0x30d158,
         Page::Storage | Page::General | Page::Computer | Page::About | Page::Keys => 0x8e8e93,
         Page::Startup => 0xff9f0a,
+        Page::Opens => 0x5e5ce6,
+        Page::Tidy => 0x34c759,
         Page::Look => 0x5e5ce6,
         Page::Tiles => 0x30b0c7,
         Page::Desktop => 0x34c759,
@@ -45,6 +47,8 @@ fn page(p: Page) -> (char, &'static str) {
         Page::Power => (g::BATTERY[8], tr("Battery and power")),
         Page::Storage => (g::DISK, tr("Storage")),
         Page::Startup => (g::OPEN, tr("Start with Windows")),
+        Page::Opens => (g::FILE, tr("Default apps")),
+        Page::Tidy => (g::LEAF, tr("Clean-up")),
         Page::Input => (g::MOUSE, tr("Mouse and keyboard")),
         Page::Computer => (g::SCREEN, tr("This computer")),
         Page::General => (g::SETTINGS, tr("General")),
@@ -703,13 +707,18 @@ fn rows(l: &mut List, p: Page) {
             l.section(tr("Widgets"));
             for p in rancor_core::config::Piece::ALL {
                 let on = d.widgets.iter().any(|w| w.piece == p);
-                l.switch(super::centre::label(p).1, "", on, Act::Set(Rc::new(move |c: &mut Config| {
-                    let v = &mut c.desktop.widgets;
-                    match v.iter().position(|w| w.piece == p) {
-                        Some(i) => _ = v.remove(i),
-                        None => v.push(rancor_core::config::Put { piece: p, at: None }),
-                    }
-                })));
+                l.switch(
+                    super::centre::label(p).1,
+                    "",
+                    on,
+                    Act::Set(Rc::new(move |c: &mut Config| {
+                        let v = &mut c.desktop.widgets;
+                        match v.iter().position(|w| w.piece == p) {
+                            Some(i) => _ = v.remove(i),
+                            None => v.push(rancor_core::config::Put { piece: p, at: None }),
+                        }
+                    })),
+                );
             }
             l.note(tr("Pull a widget to where you want it. The right button removes it."));
             l.note(tr("Your files stay where they are, in the folder Desktop. When Rancor ends, the icons of Windows are back."));
@@ -741,6 +750,7 @@ fn rows(l: &mut List, p: Page) {
             l.section(tr("Taken over from Windows"));
             l.toggle(tr("Windows key"), tr("Start, Win+1–9, Win+A, Win+B, Win+N, Win+S"), cfg.general.win_key, |c| c.general.win_key ^= true);
             l.toggle("Alt+Tab", tr("Live window switcher; type to filter, Del closes"), cfg.general.alt_tab, |c| c.general.alt_tab ^= true);
+            l.toggle("Ctrl+Shift+Esc", tr("The Activity Monitor instead of the Task Manager"), cfg.general.activity_key, |c| c.general.activity_key ^= true);
             l.toggle("Win+Tab", tr("All windows next to each other, and the desktops above them"), cfg.general.overview, |c| c.general.overview ^= true);
             l.toggle("Win+Shift+S", tr("A picture of an area, a window or the screen, or the text there; Print Screen does it too"), cfg.general.shots, |c| c.general.shots ^= true);
             l.toggle(tr("Volume keys"), tr("The pill shows the volume instead of the Windows bubble"), cfg.general.media_keys, |c| c.general.media_keys ^= true);

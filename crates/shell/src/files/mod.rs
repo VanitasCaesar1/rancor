@@ -607,7 +607,8 @@ fn look_up(e: &mut Env) {
 /// `--files [folder or file]`, `--preview file` or `--draw file`.
 pub fn start(what: What, path: &str) -> Result<()> {
     let full = |p: &str| if matches!(p, "" | "bin" | "recents") { p.to_string() } else { std::path::absolute(p).map_or(p.into(), |p| p.to_string_lossy().into_owned()) };
-    let path = &full(path);
+    // Of `"C:\\"` a program is given `C:"`.
+    let path = &full(&path.strip_suffix('"').map_or(path.to_string(), |p| format!("{p}\\")));
     if !matches!(what, What::Ask | What::Desktop) && win::ask(what, path) {
         return Ok(());
     }

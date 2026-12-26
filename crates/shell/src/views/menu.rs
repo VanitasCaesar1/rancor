@@ -44,6 +44,10 @@ pub fn question(st: &State, id: &str) -> String {
     };
     tr("Uninstall {}?").replace("{}", &name)
 }
+pub fn force(st: &State, exe: &str) -> String {
+    let name = st.activity.list.iter().find(|l| l.p.exe == exe).map_or(exe, |l| l.name.as_str());
+    tr("Force {} to quit?").replace("{}", name)
+}
 fn items(st: &State, m: &Menu) -> Vec<Option<Item>> {
     let i = |glyph, label: &str, act| Some(Item { glyph, label: label.into(), act, bad: false, keys: String::new() });
     let head = |label: &str| Some(Item { glyph: HEAD, label: label.into(), act: Act::None, bad: false, keys: String::new() });
@@ -55,7 +59,7 @@ fn items(st: &State, m: &Menu) -> Vec<Option<Item>> {
             i(g::SETTINGS, tr("System settings…"), Act::Open(What::Settings(Page::Display))),
             i(g::APPS, tr("Rancor settings…"), Act::Open(What::Settings(Page::General))),
             None,
-            i(g::SPEED, tr("Task Manager"), Act::Url("taskmgr.exe".into())),
+            i(g::SPEED, tr("Activity Monitor"), Act::Open(What::Activity)),
             None,
             i(g::MOON, tr("Sleep"), Act::Session(Session::Sleep)),
             i(g::RESTART, tr("Restart"), Act::Session(Session::Restart)),
@@ -149,6 +153,23 @@ fn items(st: &State, m: &Menu) -> Vec<Option<Item>> {
             let first = Item { glyph: QUESTION, label: tr("Delete everything in it for good?").into(), act: Act::None, bad: false, keys: String::new() };
             vec![Some(first), None, bad(g::DELETE, tr("Empty"), Act::EmptyBin), i(g::CLOSE, tr("Cancel"), Act::None)]
         }
+        Menu::Program(exe) => {
+            let Some(l) = st.activity.list.iter().find(|l| l.p.exe == *exe) else { return vec![] };
+            let mut v = vec![];
+            if !l.windows.is_empty() {
+                v.push(i(g::CLOSE, tr("Quit"), Act::QuitProgram(exe.clone())));
+            }
+            v.push(bad(g::STOP, tr("Force quit"), Act::Open(What::Menu(Menu::Force(exe.clone())))));
+            if exe.contains('\\') {
+                v.extend([None, i(g::FOLDER, tr("Show in folder"), Act::Reveal(exe.clone()))]);
+            }
+            v
+        }
+        Menu::Force(exe) => {
+            let first = Item { glyph: QUESTION, label: force(st, exe), act: Act::None, bad: false, keys: String::new() };
+            let more = Item { glyph: HEAD, label: tr("What is not saved in it is lost").into(), act: Act::None, bad: false, keys: String::new() };
+            vec![Some(first), Some(more), None, bad(g::STOP, tr("Force quit"), Act::ForceQuit(exe.clone())), i(g::CLOSE, tr("Cancel"), Act::None)]
+        }
         Menu::App(id) if st.mac() => {
             let t = st.tasks.iter().find(|t| t.id == *id);
             let wins: Vec<_> = t.map_or(vec![], |t| t.windows.clone());
@@ -219,11 +240,7 @@ fn items(st: &State, m: &Menu) -> Vec<Option<Item>> {
         }
         Menu::Piece(p) => {
             let p = *p;
-            vec![
-                bad(g::CLOSE, tr("Remove"), Act::Set(Rc::new(move |c| c.desktop.widgets.retain(|w| w.piece != p)))),
-                None,
-                i(g::ADD, tr("More widgets…"), Act::Open(What::Settings(Page::Desktop))),
-            ]
+            vec![bad(g::CLOSE, tr("Remove"), Act::Set(Rc::new(move |c| c.desktop.widgets.retain(|w| w.piece != p)))), None, i(g::ADD, tr("More widgets…"), Act::Open(What::Settings(Page::Desktop)))]
         }
         Menu::Dock => {
             use rancor_core::config::{Edge, Hide};
@@ -335,7 +352,7 @@ fn items(st: &State, m: &Menu) -> Vec<Option<Item>> {
                 i(g::SETTINGS, tr("Settings"), Act::Open(What::Settings(Page::General))),
                 i(g::APPS, tr("What is on the bar"), Act::Open(What::Settings(Page::Bar))),
                 None,
-                i(g::SPEED, tr("Task Manager"), Act::Url("taskmgr.exe".into())),
+                i(g::SPEED, tr("Activity Monitor"), Act::Open(What::Activity)),
                 i(g::RESTART, tr("Restart Explorer"), Act::RestartExplorer),
                 None,
                 i(g::CLOSE, tr("Quit"), Act::Quit),

@@ -1,4 +1,5 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+mod activity;
 mod acts;
 mod app;
 mod clips;
@@ -78,6 +79,7 @@ fn main() {
         "--watch" => guard::watch(arg(1).parse().unwrap_or(0)),
         taskbar::PLACE => taskbar::place(&args[1..]),
         "--handover" => update::hand_over(arg(1).parse().unwrap_or(0), arg(2), &args[3.min(args.len())..]),
+        "--helper" => rancor_platform::helper::serve(arg(1), arg(2).parse().unwrap_or(0), arg(3)),
         "--restore" => rancor_platform::restore(),
         "--quit" => {
             // Come back only when it is gone, so that whatever follows can start a new one.

@@ -40,6 +40,8 @@ pub struct Startup {
     pub shared: bool,
     pub key: String,
     pub folder: bool,
+    /// Where Windows remembers whether it is on.
+    pub list: String,
 }
 /// Minutes until the screen goes dark and the computer sleeps; 0 is never.
 #[derive(Clone, Copy, Debug, PartialEq, Default)]
@@ -79,6 +81,12 @@ pub struct System {
     pub input: Input,
     pub computer: Computer,
     pub dark_apps: bool,
+    /// What Windows does by itself, and whether it does.
+    pub junk: Vec<(crate::tidy::Junk, bool)>,
+    /// Whether any of that was changed by us.
+    pub tidied: bool,
+    /// What opens the common kinds of files, and whether that is us.
+    pub opens: Vec<(crate::defaults::Kind, String, bool)>,
 }
 
 /// Something to change.
@@ -94,6 +102,9 @@ pub enum Do {
     Rest(bool, Rest),
     Input(Input),
     Dark(bool),
+    Tidy(Vec<crate::tidy::Junk>, crate::tidy::To),
+    /// Offer ourselves for files, with a word about us, and show where to choose.
+    Defaults(&'static str),
     Transparency(bool),
     Animations(bool),
 }
@@ -106,6 +117,9 @@ pub fn look() -> System {
         input: input(),
         computer: computer(),
         dark_apps: reg_u32(HKEY_CURRENT_USER, PERSONALIZE, "AppsUseLightTheme") == Some(0),
+        junk: crate::tidy::Junk::ALL.iter().map(|j| (*j, crate::tidy::on(*j))).collect(),
+        tidied: crate::tidy::changed(),
+        opens: crate::defaults::look(),
     }
 }
 /// `false`: Windows did not take it.
@@ -118,6 +132,8 @@ pub fn change(d: &Do) -> bool {
         Do::Startup(s, on) => approve(s, *on),
         Do::Rest(battery, r) => set_rest(*battery, *r),
         Do::Input(i) => set_input(i),
+        Do::Tidy(all, to) => crate::tidy::set(all, *to),
+        Do::Defaults(about) => std::env::current_exe().is_ok_and(|e| crate::defaults::register(&e, about).is_ok()) && run(&crate::defaults::page(), "", false),
         Do::Dark(on) => {
             let light = !*on as u32;
             let ok = reg_set_u32(HKEY_CURRENT_USER, PERSONALIZE, "AppsUseLightTheme", light).is_ok() && reg_set_u32(HKEY_CURRENT_USER, PERSONALIZE, "SystemUsesLightTheme", light).is_ok();
@@ -328,7 +344,7 @@ fn startup() -> Vec<Startup> {
             if exe.is_empty() {
                 continue;
             }
-            out.push(Startup { name: nice(&key, &exe), on: approved(root, list, &key), exe, shared, key, folder: false });
+            out.push(Startup { name: nice(&key, &exe), on: approved(root, list, &key), exe, shared, key, folder: false, list: list.into() });
         }
     }
     for (var, root, shared) in [("APPDATA", HKEY_CURRENT_USER, false), ("PROGRAMDATA", HKEY_LOCAL_MACHINE, true)] {
@@ -340,7 +356,7 @@ fn startup() -> Vec<Startup> {
                 continue;
             }
             let exe = e.path().to_string_lossy().into_owned();
-            out.push(Startup { name: file_stem(&exe), on: approved(root, "StartupFolder", &key), exe, shared, key, folder: true });
+            out.push(Startup { name: file_stem(&exe), on: approved(root, "StartupFolder", &key), exe, shared, key, folder: true, list: "StartupFolder".into() });
         }
     }
     out.sort_by_key(|s| (s.shared, s.name.to_lowercase()));
@@ -397,9 +413,11 @@ fn nice(key: &str, exe: &str) -> String {
 }
 fn approve(s: &Startup, on: bool) -> bool {
     if s.shared {
-        return false;
+        return crate::helper::ask(&[crate::helper::Job::Startup(s.list.clone(), s.key.clone(), on)]);
     }
-    let list = if s.folder { "StartupFolder" } else { "Run" };
+    approve_at(HKEY_CURRENT_USER, &s.list, &s.key, on)
+}
+pub(crate) fn approve_at(root: HKEY, list: &str, key: &str, on: bool) -> bool {
     let mut v = [0u8; 12];
     v[0] = if on { 2 } else { 3 };
     if !on {
@@ -407,7 +425,7 @@ fn approve(s: &Startup, on: bool) -> bool {
         v[4..8].copy_from_slice(&t.dwLowDateTime.to_le_bytes());
         v[8..].copy_from_slice(&t.dwHighDateTime.to_le_bytes());
     }
-    reg_set_bytes(HKEY_CURRENT_USER, &format!(r"{APPROVED}\{list}"), &s.key, &v).is_ok()
+    reg_set_bytes(root, &format!(r"{APPROVED}\{list}"), key, &v).is_ok()
 }
 
 // Rest.

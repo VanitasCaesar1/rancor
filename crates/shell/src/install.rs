@@ -4,7 +4,7 @@ use crate::win::{call, Call};
 use rancor_core::i18n::tr;
 use rancor_core::store::write_atomic;
 use rancor_core::APP;
-use rancor_platform::{apps, util};
+use rancor_platform::{apps, defaults, tidy, util};
 use std::io::{Read, Write};
 use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
@@ -133,6 +133,9 @@ pub fn install() -> Done {
         util::reg_set_u32(HKEY_CURRENT_USER, REMOVE, k, v)?;
     }
     if from != to {
+        if defaults::registered() {
+            let _ = defaults::register(&to, tr("A shell for Windows 11"));
+        }
         // From now on Windows starts the installed copy, not the downloaded one.
         if util::reg_text(HKEY_CURRENT_USER, RUN, APP).is_some() {
             util::reg_set_text(HKEY_CURRENT_USER, RUN, APP, &format!("\"{path}\""))?;
@@ -165,6 +168,10 @@ pub fn uninstall() -> Done {
     std::thread::sleep(Duration::from_millis(1500));
     rancor_platform::restore();
     let _ = claude_undo();
+    defaults::forget();
+    if tidy::changed() && ask(tr("Should Windows show its ads and suggestions again, as before the clean-up?"), MB_YESNO | MB_ICONQUESTION) == IDYES {
+        tidy::set(&tidy::Junk::ALL, tidy::To::Back);
+    }
     set_autostart(false)?;
     let _ = std::fs::remove_file(shortcut());
     if has_files() {
