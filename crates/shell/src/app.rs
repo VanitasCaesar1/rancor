@@ -266,6 +266,8 @@ pub struct App {
     pub under: isize,
     /// How often the order of the windows on the desktop is looked at again, and whether the widgets can be seen.
     low: (u8, bool),
+    /// What the lock screen knows.
+    pub told: Option<rancor_core::store::Glance>,
     /// The graphics are not made for a lot of blurring.
     modest: bool,
     pub tray_click: Option<(usize, Instant)>,
@@ -387,6 +389,7 @@ impl App {
             desk: None,
             under: 0,
             low: (0, true),
+            told: None,
             modest: false,
             tray_click: None,
             starting: vec![],
@@ -729,6 +732,8 @@ impl App {
                 self.dirty |= topic::CLOCK | topic::AGENDA;
                 self.power();
                 self.screen_time();
+                self.glance();
+                self.sun();
                 self.after(Tick::Minute, (60 - self.st.now.rem_euclid(60)) as u64 * 1000 + 20);
             }
             Tick::Second => {
@@ -1394,6 +1399,7 @@ impl App {
                 Some(w) => {
                     st.weather = Some(w);
                     self.dirty |= topic::WEATHER;
+                    self.glance();
                 }
                 // Perhaps there is no network yet.
                 None => self.later(Tick::Weather, 60_000),
@@ -1405,6 +1411,7 @@ impl App {
             Msg::Events(v) => {
                 st.events = v;
                 self.dirty |= topic::AGENDA;
+                self.glance();
             }
             Msg::Github(v) => {
                 st.github = v;
@@ -1453,6 +1460,9 @@ impl App {
                     self.restyle();
                 }
                 self.dirty |= topic::WALL;
+                if self.st.cfg.lock.picture {
+                    self.sign_in();
+                }
             }
             Msg::Wallpapers(v) => {
                 st.wallpapers = v;
@@ -1685,6 +1695,11 @@ impl App {
                     let _ = rancor_platform::defaults::folders(&e, tr("Open in Files"));
                 }
                 _ => rancor_platform::defaults::folders_back(),
+            }
+            let l = &self.st.cfg.lock;
+            match std::env::current_exe() {
+                Ok(e) if l.on => _ = rancor_platform::saver::start(&e, l.after as u32),
+                _ => rancor_platform::saver::restore(),
             }
         }
         if on && g.replace_taskbar {
@@ -2644,7 +2659,8 @@ impl App {
                 g.replace_taskbar,
                 g.win_key,
                 (g.alt_tab, g.overview),
-                g.media_keys,
+                (g.media_keys, g.shots, g.activity_key, g.folders),
+                (c.lock.on, c.lock.after),
                 g.clips_key && c.feeds.clipboard,
                 c.bar.reserve_space,
                 c.bar.hide,
@@ -2656,6 +2672,18 @@ impl App {
         }
         if was.tiles != now.tiles {
             self.frames();
+        }
+        if was.lock != now.lock {
+            self.glance();
+            if was.lock.picture != now.lock.picture {
+                self.sign_in();
+            }
+        }
+        let by = |c: &Config| (c.themes.sun, c.themes.day.clone(), c.themes.night.clone());
+        if by(&was) != by(&now) {
+            // At once, not only when the sun rises again.
+            self.st.cfg.themes.worn.clear();
+            self.sun();
         }
         if was.weather.town != now.weather.town {
             self.st.weather = None;

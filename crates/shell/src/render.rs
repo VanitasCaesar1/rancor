@@ -49,6 +49,14 @@ pub fn run(args: &[String]) -> Result<()> {
             }
             return Ok(());
         }
+        if name == "lock" {
+            let wall = val("wall").and_then(|f| os::image::load(f, 4096).ok()).map_or_else(|| os::image::decode(include_bytes!("../art/world.jpg"), 0), Ok)?;
+            let (h, w) = (wall.w * 10 / 16, wall.w);
+            let wall = wall.cut(rect(0.0, (wall.h as f32 - h as f32).max(0.0) / 2.0, w as f32, h.min(wall.h) as f32));
+            let song = st.track.clone().map(|t| os::media::Track { cover: st.cover.as_ref().map(|c| c.0.clone()), ..t });
+            let p = crate::saver::picture(&gfx, &wall, song)?;
+            return os::image::save_png(std::path::Path::new(args.get(1).map_or("lock.png", |s| s.as_str())), &p);
+        }
         if name == "layers" {
             let dir = std::path::PathBuf::from(args.get(1).map_or(".", |s| s.as_str()));
             let names: Vec<_> = args[2.min(args.len())..].iter().filter(|a| *a != "light" && *a != "pl" && !a.contains('=')).collect();
@@ -697,6 +705,9 @@ fn demo(dark: bool, wall: Option<&str>, accent: Option<Color>) -> State {
     cfg.bar.order = vec![Island::Memory, Island::Cpu, Island::Ai, Island::Status, Island::Pill, Island::Apps, Island::Wallpaper, Island::Github, Island::World];
     cfg.feeds.world = "Europe/London".into();
     cfg.weather.town = Some(Town { name: "Kraków".into(), region: "Małopolskie, Polska".into(), lat: 50.0, lon: 20.0 });
+    let kept = |name: &str, dark, wall: &str| rancor_core::config::Dress { name: name.into(), dark, wallpaper: wall.into(), ..Default::default() };
+    cfg.themes.kept = vec![kept("Paper", false, r"C:\Dunes.jpg"), kept("Midnight", true, r"C:\Aurora.jpg")];
+    (cfg.themes.sun, cfg.themes.night, cfg.lock.on) = (true, "Midnight".into(), true);
     cfg.feeds.github = "ada".into();
     cfg.bar.hidden_apps = vec!["Hidden".into()];
     let mut st = State::new(cfg, os::util::SystemLook { dark, transparency: true, animations: true, h24: true, polish: false });
@@ -829,6 +840,8 @@ fn demo(dark: bool, wall: Option<&str>, accent: Option<Color>) -> State {
         };
         let starts = |name: &str, on, shared| Startup { name: name.into(), exe: name.into(), on, shared, ..Default::default() };
         st.sys = System {
+            pointers: (vec!["Windows Aero".into(), "Windows Black".into()], "Windows Aero".into()),
+            sounds: (vec![(".Default".into(), "Windows".into()), (".None".into(), tr("None").into())], ".Default".into()),
             displays: vec![screen(r"\\.\DISPLAY1", "", true), screen(r"\\.\DISPLAY2", "Studio 27", false)],
             startup: vec![starts("Notes", true, false), starts("Player", false, false), starts("Terminal", true, true)],
             rest: [Rest { screen: 10, sleep: 30 }, Rest { screen: 5, sleep: 15 }],

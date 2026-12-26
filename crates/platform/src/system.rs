@@ -87,6 +87,9 @@ pub struct System {
     pub tidied: bool,
     /// What opens the common kinds of files, and whether that is us.
     pub opens: Vec<(crate::defaults::Kind, String, bool)>,
+    /// Sets of pointers and of sounds (what they are called inside, and to the user), and which is in use.
+    pub pointers: (Vec<String>, String),
+    pub sounds: (Vec<(String, String)>, String),
 }
 
 /// Something to change.
@@ -105,6 +108,8 @@ pub enum Do {
     Tidy(Vec<crate::tidy::Junk>, crate::tidy::To),
     /// Offer ourselves for files, with a word about us, and show where to choose.
     Defaults(&'static str),
+    Pointers(String),
+    Sounds(String),
     Transparency(bool),
     Animations(bool),
 }
@@ -120,6 +125,8 @@ pub fn look() -> System {
         junk: crate::tidy::Junk::ALL.iter().map(|j| (*j, crate::tidy::on(*j))).collect(),
         tidied: crate::tidy::changed(),
         opens: crate::defaults::look(),
+        pointers: crate::dress::pointers(),
+        sounds: crate::dress::sounds(),
     }
 }
 /// `false`: Windows did not take it.
@@ -140,6 +147,8 @@ pub fn change(d: &Do) -> bool {
             tell("ImmersiveColorSet");
             ok
         }
+        Do::Pointers(name) => crate::dress::set_pointers(name),
+        Do::Sounds(id) => crate::dress::set_sounds(id),
         Do::Transparency(on) => {
             let ok = reg_set_u32(HKEY_CURRENT_USER, PERSONALIZE, "EnableTransparency", *on as u32).is_ok();
             tell("ImmersiveColorSet");

@@ -17,11 +17,13 @@ mod mission;
 mod overlay;
 mod pick;
 mod render;
+mod saver;
 mod search;
 mod snap;
 mod state;
 mod surface;
 mod take;
+mod theme;
 mod ui;
 mod uia;
 mod update;
@@ -61,6 +63,19 @@ fn main() {
     };
     let _ = unsafe { SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2) };
     rancor_core::i18n::set_polish(util::system_look().polish);
+    // As Windows calls a screen saver: to show itself, in a small preview, or for its settings.
+    match first.to_lowercase().as_str() {
+        "/s" | "-s" => {
+            // Nobody could read a message there.
+            if let Err(e) = saver::run() {
+                eprintln!("{e}");
+            }
+            return;
+        }
+        "/p" | "-p" => return,
+        s if s.starts_with("/c") => return run(false),
+        _ => {}
+    }
     match first {
         "" if install::is_setup() => end(install::set_up()),
         "" | "--try" => run(first == "--try"),

@@ -23,6 +23,7 @@ fn tint(p: Page) -> Color {
         Page::Wifi | Page::Bluetooth | Page::Display | Page::Input => 0x0a84ff,
         Page::Sound | Page::Alerts => 0xff375f,
         Page::Wallpaper | Page::Feeds => 0x32ade6,
+        Page::Lock => 0x5856d6,
         Page::Power => 0x30d158,
         Page::Storage | Page::General | Page::Computer | Page::About | Page::Keys => 0x8e8e93,
         Page::Startup => 0xff9f0a,
@@ -44,6 +45,7 @@ fn page(p: Page) -> (char, &'static str) {
         Page::Sound => (g::SPEAKER, tr("Sound")),
         Page::Display => (g::SUN, tr("Screens")),
         Page::Wallpaper => (g::PICTURE, tr("Wallpaper")),
+        Page::Lock => (g::LOCK, tr("Lock screen")),
         Page::Power => (g::BATTERY[8], tr("Battery and power")),
         Page::Storage => (g::DISK, tr("Storage")),
         Page::Startup => (g::OPEN, tr("Start with Windows")),
@@ -472,6 +474,36 @@ macro_rules! picks {
     };
 }
 
+/// Kept looks, and the two that change with the sun.
+fn themes(l: &mut List) {
+    let st = l.ui.st;
+    let t = &st.cfg.themes;
+    l.section(tr("Themes"));
+    l.buttons(tr("Everything at once"), tr("Panels, programs and Windows"), &[(tr("Light"), Act::Wear(None, false)), (tr("Dark"), Act::Wear(None, true))]);
+    for (n, d) in t.kept.iter().enumerate() {
+        let mut what = vec![if d.dark { tr("Dark") } else { tr("Light") }.to_string()];
+        if !d.wallpaper.is_empty() {
+            what.push(rancor_platform::util::file_stem(&d.wallpaper));
+        }
+        l.buttons(&d.name, &what.join(" · "), &[(tr("Remove"), Act::DressForget(n)), (tr("Apply"), Act::Wear(Some(n), false))]);
+    }
+    l.field(tr("Keep how it looks now"), tr("Wallpaper, colours, pointer and sounds. Type a name and press Enter"), Field::Dress, tr("Name"));
+    let town = st.cfg.weather.town.as_ref().map(|t| t.name.as_str());
+    let when = match town {
+        Some(n) => format!("{} · {n}", tr("At sunrise and sunset")),
+        None => tr("At 7 in the morning and 7 in the evening; with a town for the weather, at sunrise and sunset").to_string(),
+    };
+    l.toggle(tr("Change with day and night"), &when, t.sun, |c| c.themes.sun ^= true);
+    if t.sun {
+        let all = |now: &str, plain: &'static str, set: fn(&mut Config, String)| -> Vec<_> {
+            let one = |label: String, name: String| (label, name == now, Act::Set(Rc::new(move |c: &mut Config| set(c, name.clone()))));
+            [one(plain.into(), String::new())].into_iter().chain(t.kept.iter().map(|d| one(d.name.clone(), d.name.clone()))).collect()
+        };
+        l.menu(tr("By day"), "", &all(&t.day, tr("Light"), |c, n| c.themes.day = n));
+        l.menu(tr("At night"), "", &all(&t.night, tr("Dark"), |c, n| c.themes.night = n));
+    }
+}
+
 pub fn island_name(i: Island) -> &'static str {
     match i {
         Island::Status => tr("Clock and status"),
@@ -510,6 +542,7 @@ fn rows(l: &mut List, p: Page) {
             l.toggle(tr("Step aside for games"), tr("Hides everything and lets go of the keyboard while a game is full screen"), cfg.games.step_aside, |c| c.games.step_aside ^= true);
         }
         Page::Look => {
+            themes(&mut *l);
             l.section(tr("Glass"));
             l.pick(tr("Theme"), "", picks!(cfg.look.theme, look.theme; tr("Dark") => Theme::Dark, tr("Light") => Theme::Light, tr("Like Windows") => Theme::Auto));
             l.pick(
@@ -536,6 +569,14 @@ fn rows(l: &mut List, p: Page) {
             }
             l.section("Windows");
             l.switch(tr("Dark programs"), tr("The Windows theme, which most programs follow"), st.sys.dark_apps, Act::System(Do::Dark(!st.sys.dark_apps)));
+            let (all, now) = &st.sys.pointers;
+            if !all.is_empty() {
+                l.menu(tr("Pointer"), "", &all.iter().map(|n| (n.clone(), n == now, Act::System(Do::Pointers(n.clone())))).collect::<Vec<_>>());
+            }
+            let (all, now) = &st.sys.sounds;
+            if !all.is_empty() {
+                l.menu(tr("Sounds"), tr("Those Windows makes when something happens"), &all.iter().map(|(id, n)| (n.clone(), id == now, Act::System(Do::Sounds(id.clone())))).collect::<Vec<_>>());
+            }
             l.switch(tr("Transparency"), "", st.look.transparency, Act::System(Do::Transparency(!st.look.transparency)));
             l.switch(tr("Animations"), "", st.look.animations, Act::System(Do::Animations(!st.look.animations)));
         }

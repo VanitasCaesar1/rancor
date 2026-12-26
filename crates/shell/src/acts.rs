@@ -453,6 +453,31 @@ impl App {
                     self.dirty |= topic::VIEW;
                 }
             }
+            Act::Wear(n, dark) => {
+                let d = match n {
+                    Some(n) => self.st.cfg.themes.kept.get(n).cloned(),
+                    None => Some(rancor_core::config::Dress { dark, ..Default::default() }),
+                };
+                if let Some(d) = d {
+                    self.wear(&d);
+                }
+            }
+            Act::DressForget(n) => self.set(|c| {
+                if n < c.themes.kept.len() {
+                    let gone = c.themes.kept.remove(n).name;
+                    for x in [&mut c.themes.day, &mut c.themes.night] {
+                        if *x == gone {
+                            x.clear();
+                        }
+                    }
+                }
+            }),
+            Act::TryLock => {
+                self.close(false);
+                if let (Ok(e), false) = (std::env::current_exe(), self.run.hands_off) {
+                    let _ = std::process::Command::new(e).arg("/s").spawn();
+                }
+            }
             Act::Hide(id) => {
                 self.close(false);
                 let all = if id.is_empty() { vec![self.st.active] } else { self.windows_of(&id) };
@@ -498,6 +523,8 @@ impl App {
                     Do::Rest(battery, r) => sys.rest[*battery as usize] = *r,
                     Do::Input(i) => sys.input = i.clone(),
                     Do::Dark(on) => sys.dark_apps = *on,
+                    Do::Pointers(n) => sys.pointers.1 = n.clone(),
+                    Do::Sounds(n) => sys.sounds.1 = n.clone(),
                     Do::Tidy(all, to) if *to != Back => sys.junk.iter_mut().filter(|j| all.contains(&j.0)).for_each(|j| j.1 = *to == On),
                     _ => {}
                 }
@@ -871,6 +898,14 @@ impl App {
                     clear(self);
                     self.set_field(None);
                     self.keep_layout(name);
+                }
+            }
+            Field::Dress => {
+                let name = text.trim().to_string();
+                if !name.is_empty() {
+                    clear(self);
+                    self.set_field(None);
+                    self.keep_dress(name);
                 }
             }
             Field::World => {

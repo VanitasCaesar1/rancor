@@ -169,6 +169,7 @@ pub fn uninstall() -> Done {
     rancor_platform::restore();
     let _ = claude_undo();
     defaults::forget();
+    rancor_platform::saver::picture::back();
     if tidy::changed() && ask(tr("Should Windows show its ads and suggestions again, as before the clean-up?"), MB_YESNO | MB_ICONQUESTION) == IDYES {
         tidy::set(&tidy::Junk::ALL, tidy::To::Back);
     }

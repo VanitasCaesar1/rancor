@@ -177,6 +177,8 @@ pub struct Config {
     pub games: Games,
     pub tiles: Tiles,
     pub desktop: Desktop,
+    pub lock: Lock,
+    pub themes: Themes,
     pub input: Input,
     pub feeds: Feeds,
     pub ai: Ai,
@@ -458,6 +460,56 @@ impl Default for Desktop {
     }
 }
 
+/// What comes when nobody is there, before Windows asks for the PIN.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Lock {
+    pub on: bool,
+    /// After so many minutes.
+    pub after: u8,
+    pub music: bool,
+    pub agenda: bool,
+    pub weather: bool,
+    /// The sign-in screen of Windows has the picture of the desktop.
+    pub picture: bool,
+}
+impl Default for Lock {
+    fn default() -> Self {
+        Self { on: false, after: 5, music: true, agenda: true, weather: true, picture: false }
+    }
+}
+
+/// Everything about how the computer looks and sounds, under a name.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Dress {
+    pub name: String,
+    pub dark: bool,
+    pub wallpaper: String,
+    pub accent: String,
+    /// Sets of Windows. Empty: whatever there is.
+    pub pointer: String,
+    pub sounds: String,
+}
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Themes {
+    pub kept: Vec<Dress>,
+    /// Between sunrise and sunset the one, then the other.
+    pub sun: bool,
+    /// Names of kept ones. Empty: only light or dark.
+    pub day: String,
+    pub night: String,
+    /// Which of the two it changed to last, so that a choice in between stays.
+    pub worn: String,
+}
+impl Themes {
+    pub fn at(&self, day: bool) -> Dress {
+        let name = if day { &self.day } else { &self.night };
+        self.kept.iter().find(|d| !name.is_empty() && d.name == *name).cloned().unwrap_or(Dress { dark: !day, ..Default::default() })
+    }
+}
+
 /// What the process with the desktop is told.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Asked {
@@ -648,6 +700,8 @@ impl Config {
             games: section(&t, "games"),
             tiles: section(&t, "tiles"),
             desktop: section(&t, "desktop"),
+            lock: section(&t, "lock"),
+            themes: section(&t, "themes"),
             input: section(&t, "input"),
             feeds: section(&t, "feeds"),
             ai: section(&t, "ai"),

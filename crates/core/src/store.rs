@@ -90,6 +90,16 @@ pub struct OwnEvent {
     pub start: i64,
 }
 
+/// What there is to see on the lock screen, which runs on its own.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Glance {
+    /// A sign for the sky, how warm it is, and where.
+    pub weather: Option<(String, String, String)>,
+    /// Start, end, title and place, in order.
+    pub events: Vec<(i64, i64, String, String)>,
+}
+
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct ScreenTime {
     /// Day → app → seconds.

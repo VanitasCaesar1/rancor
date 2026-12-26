@@ -12,6 +12,7 @@ pub mod desk;
 pub mod desks;
 pub mod dialogs;
 pub mod dock;
+pub mod dress;
 pub mod files;
 pub mod folder;
 pub mod frames;
@@ -29,6 +30,7 @@ pub mod pdf;
 pub mod power;
 pub mod privacy;
 pub mod procs;
+pub mod saver;
 pub mod snap;
 pub mod sqlite;
 pub mod stats;
@@ -59,4 +61,5 @@ pub fn restore() {
     pad::restore();
     desk::restore();
     defaults::folders_back();
+    saver::restore();
 }

@@ -5,7 +5,7 @@ use super::settings::List;
 use crate::state::*;
 use crate::ui::*;
 use rancor_core::color::{rgb, Color};
-use rancor_core::config::Sides;
+use rancor_core::config::{Config, Sides};
 use rancor_core::date::span;
 use rancor_core::i18n::tr;
 use rancor_core::rect;
@@ -13,6 +13,7 @@ use rancor_platform::defaults::Kind;
 use rancor_platform::power::Mode;
 use rancor_platform::system::{Display, Do, Input, Rest};
 use rancor_platform::tidy::{Junk, To};
+use std::rc::Rc;
 
 fn windows(l: &mut List, title: &str, sub: &str, page: &str) {
     l.link(title, sub, Act::Url(format!("ms-settings:{page}")));
@@ -25,6 +26,7 @@ pub(super) fn rows(l: &mut List, p: Page) {
         Page::Sound => sound(l),
         Page::Display => displays(l),
         Page::Wallpaper => wallpaper(l),
+        Page::Lock => lock(l),
         Page::Power => power(l),
         Page::Storage => storage(l),
         Page::Startup => startup(l),
@@ -176,7 +178,31 @@ fn wallpaper(l: &mut List) {
     }
     l.section(tr("More in Windows"));
     windows(l, tr("Own pictures, slide shows and themes"), "", "personalization-background");
-    windows(l, tr("Lock screen"), "", "lockscreen");
+}
+
+fn lock(l: &mut List) {
+    let st = l.ui.st;
+    let c = &st.cfg.lock;
+    l.toggle(tr("Rancor's lock screen"), tr("When nobody has touched the computer for a while. Then Windows asks for the PIN"), c.on, |c| c.lock.on ^= true);
+    if c.on {
+        let v: Vec<_> = [1, 2, 3, 5, 10, 15].into_iter().map(|m| (format!("{m} min"), m == c.after, Act::Set(Rc::new(move |c: &mut Config| c.lock.after = m)))).collect();
+        l.choose(tr("Comes after"), "", &v);
+    }
+    l.button(tr("See how it looks"), tr("Move the mouse to come back"), tr("Show"), Act::TryLock);
+    let dark = st.sys.rest[st.battery.as_ref().is_some_and(|b| !b.plugged) as usize].screen;
+    if c.on && dark > 0 && dark <= c.after as u32 {
+        l.note(tr("The screen goes dark first, so nobody will see it. That time is under Battery and power."));
+    }
+    if c.on {
+        l.section(tr("On it"));
+        l.toggle(tr("Music"), tr("What plays, with its cover"), c.music, |c| c.lock.music ^= true);
+        l.toggle(tr("Calendar"), tr("What comes next. Everybody who passes by can read it"), c.agenda, |c| c.lock.agenda ^= true);
+        l.toggle(tr("Weather"), "", c.weather, |c| c.lock.weather ^= true);
+    }
+    l.section(tr("The one of Windows"));
+    l.toggle(tr("The picture of the desktop there too"), tr("Windows Spotlight ends with it; switch it on again in Windows when you want it back"), c.picture, |c| c.lock.picture ^= true);
+    windows(l, tr("More in Windows"), "", "lockscreen");
+    l.note(tr("Win+L still shows the one of Windows. Only Windows ever asks for the PIN, Rancor does not see it."));
 }
 
 fn power(l: &mut List) {

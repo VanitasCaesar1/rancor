@@ -28,6 +28,7 @@ pub mod search;
 pub mod snap;
 pub mod stash;
 pub mod store;
+pub mod sun;
 pub mod tags;
 pub mod tasks;
 pub mod tiling;

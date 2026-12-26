@@ -120,6 +120,8 @@ pub enum Page {
     Sound,
     Display,
     Wallpaper,
+    /// What comes when nobody is there.
+    Lock,
     Power,
     Storage,
     Startup,
@@ -142,12 +144,13 @@ pub enum Page {
     About,
 }
 impl Page {
-    pub const ALL: [Page; 25] = [
+    pub const ALL: [Page; 26] = [
         Page::Wifi,
         Page::Bluetooth,
         Page::Sound,
         Page::Display,
         Page::Wallpaper,
+        Page::Lock,
         Page::Power,
         Page::Storage,
         Page::Startup,
@@ -226,6 +229,8 @@ pub enum Field {
     Name,
     /// What the places of the windows are kept under.
     Layout,
+    /// What the way it looks now is kept under.
+    Dress,
     Font,
     Filter,
     /// The search in what was copied.
@@ -373,6 +378,11 @@ pub enum Act {
     /// All windows of a kept arrangement to their places, or forget it.
     Layout(usize),
     LayoutForget(usize),
+    /// Look like that kept theme, or forget it; the simple one is only light or dark.
+    Wear(Option<usize>, bool),
+    DressForget(usize),
+    /// Show the lock screen, without locking.
+    TryLock,
     /// Put away all windows of an app, or those of all others.
     Hide(String),
     HideOthers(String),
