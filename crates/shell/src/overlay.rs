@@ -7,7 +7,7 @@ use crate::ui::{Ctx, Spot};
 use crate::views;
 use crate::win;
 use rancor_compose::parts::{Frame, Lens};
-use rancor_compose::play::{Away, Carrier, Held, Touch};
+use rancor_compose::play::{Away, Carrier, Held};
 use rancor_compose::{Backdrop, Bitmap, Gfx, GlassStyle, Layer, Shot, Thumbs};
 use rancor_core::color::Color;
 use rancor_core::config::{Edge, Island, Piece, Spread};
@@ -223,7 +223,6 @@ pub struct Overlay {
     /// The islands, and what opens above them.
     bars: ContainerVisual,
     panels: ContainerVisual,
-    touch: Touch,
     style: GlassStyle,
     wall: Option<Layer>,
     lens: Lens,
@@ -310,9 +309,6 @@ impl Overlay {
         let root = c.CreateContainerVisual()?;
         target.SetRoot(&root)?;
         let (bars, panels) = (c.CreateContainerVisual()?, c.CreateContainerVisual()?);
-        let glow = st.pal.accent;
-        let touch = Touch::new(gfx, (620.0 * scale, 150.0 * scale), glow.alpha(0.55))?;
-        root.Children()?.InsertAtTop(&touch.visual)?;
         root.Children()?.InsertAtTop(&bars)?;
         root.Children()?.InsertAtTop(&panels)?;
         let o = Overlay {
@@ -325,7 +321,6 @@ impl Overlay {
             _target: target,
             bars,
             panels,
-            touch,
             style: GlassStyle::new(gfx, Backdrop::Solid, scale, Self::shadow(st))?,
             wall: None,
             lens: Lens::new(gfx)?,
@@ -425,7 +420,11 @@ impl Overlay {
     }
     /// The part of the monitor the bar needs, down to the edge: `left, top, right, bottom`.
     pub fn area(&self, st: &State) -> (i32, i32, i32, i32) {
-        let high = if st.mac() { layout::dock(st, self.ctx).h + layout::DOCK_GAP } else { layout::STRIP + 4.0 - layout::MARGIN };
+        if st.mac() {
+            // Only the dock itself: next to it there is room for windows.
+            return self.pixels(layout::dock_rect(st, self.ctx));
+        }
+        let high = layout::STRIP + 4.0 - layout::MARGIN;
         let (m, h) = (&self.m, (high * self.scale).round() as i32);
         match Self::hiding(st) {
             Edge::Bottom => (m.x, m.y + m.h - h, m.x + m.w, m.y + m.h),
@@ -433,6 +432,33 @@ impl Overlay {
             Edge::Left => (m.x, m.y, m.x + h, m.y + m.h),
             Edge::Right => (m.x + m.w - h, m.y, m.x + m.w, m.y + m.h),
         }
+    }
+    fn pixels(&self, r: Rect) -> (i32, i32, i32, i32) {
+        let k = |v: f32| (v * self.scale).round() as i32;
+        (self.m.x + k(r.x), self.m.y + k(r.y), self.m.x + k(r.right()), self.m.y + k(r.bottom()))
+    }
+    /// Is a point of the desktop over the bar, or as good as? What is next to it belongs to the window there,
+    /// however close to the edge of the screen.
+    pub fn over(&self, st: &State, (x, y): (i32, i32)) -> bool {
+        let r = if st.mac() {
+            layout::dock_rect(st, self.ctx)
+        } else {
+            let all = self.bar.iter().map(|b| b.1.rect).filter(|r| r.w > 0.0);
+            all.reduce(|a, b| {
+                let (l, t) = (a.x.min(b.x), a.y.min(b.y));
+                rect(l, t, a.right().max(b.right()) - l, a.bottom().max(b.bottom()) - t)
+            })
+            .unwrap_or_default()
+        };
+        // Up to the edge, a little to the sides, and some more towards the screen, where names come up.
+        let (side, far, edge) = (14.0, 18.0, 24.0);
+        let (l, t, r, b) = self.pixels(match Self::hiding(st) {
+            Edge::Bottom => rect(r.x - side, r.y - far, r.w + 2.0 * side, r.h + far + edge),
+            Edge::Top => rect(r.x - side, r.y - edge, r.w + 2.0 * side, r.h + far + edge),
+            Edge::Left => rect(r.x - edge, r.y - side, r.w + far + edge, r.h + 2.0 * side),
+            Edge::Right => rect(r.x - far, r.y - side, r.w + far + edge, r.h + 2.0 * side),
+        });
+        (l..r).contains(&x) && (t..b).contains(&y)
     }
     /// The edge a panel belongs to: it opens away from there.
     fn edge_of(&self, st: &State, p: &Panel) -> Edge {
@@ -1004,7 +1030,7 @@ impl Overlay {
         let was = self.lens_x.is_some();
         let left = self.island(Island::Apps).unwrap_or_default();
         let d = st.mac().then(|| layout::dock(st, self.ctx));
-        let along = |(x, y): (f32, f32)| d.map_or(x - left.x, |d| d.along(x - left.x, y - left.y));
+        let along = |(x, y): (f32, f32)| d.map_or(x - left.x, |d| d.held(d.along(x - left.x, y - left.y)));
         self.lens_x = at.map(along);
         if let (Some(d), Some((_, s))) = (d, self.bar.iter().find(|b| b.0 == Island::Apps && st.cfg.bar.magnify && !motion.reduced)) {
             // The icons make room for each other, and so does the glass around them.
@@ -1087,7 +1113,7 @@ impl Overlay {
             return;
         }
         // Pictures of windows cannot go along, so they are gone first and come back last.
-        let back = Instant::now() + Duration::from_millis(320);
+        let back = Instant::now() + Duration::from_millis(240);
         self.minis.iter_mut().for_each(|m| m.seen = back);
         if side.shows(Island::Pill) {
             let alone = side == Side::Pill && !st.mac();
@@ -1115,27 +1141,6 @@ impl Overlay {
         if std::mem::replace(&mut self.kept_off, on) != on {
             self.mask(st);
         }
-    }
-    /// The pointer touches the edge where the bar is hidden: answer at once.
-    pub fn touched(&mut self, st: &State, motion: Motion, x: f32, y: f32) {
-        let time = motion.bloom();
-        if time.is_zero() || self.side == Side::Here {
-            return;
-        }
-        if self.side == Side::Gone {
-            self.wake();
-            self.hide_at = Some(Instant::now() + time);
-        }
-        let (x, y, w, h) = (x * self.scale, y * self.scale, self.m.w as f32, self.m.h as f32);
-        let edge = Self::hiding(st);
-        let _ = self.touch.visual.SetRotationAngleInDegrees(if edge.upright() { 90.0 } else { 0.0 });
-        let (x, y) = match edge {
-            Edge::Bottom => (x, h),
-            Edge::Top => (x, 0.0),
-            Edge::Left => (0.0, y),
-            Edge::Right => (w, y),
-        };
-        let _ = self.touch.at(x, y, time);
     }
     /// An island rises to meet the pointer.
     pub fn lift(&self, st: &State, i: Island, up: bool, motion: Motion) {

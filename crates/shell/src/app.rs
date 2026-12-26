@@ -67,6 +67,8 @@ pub enum Tick {
     /// What is being dragged hangs straight again.
     Level,
     Reveal,
+    /// Is the pointer still at the bar that came out for it?
+    Near,
     /// Is the window on the pointer still wanted there?
     Haul,
     /// Icons of what is being started hop again.
@@ -250,6 +252,8 @@ pub struct App {
     reached: Vec<isize>,
     /// The screen where the pointer called the bar back.
     pub revealed: Option<isize>,
+    /// Since when the pointer is no longer there.
+    strayed: Option<Instant>,
     pub game: bool,
     visible: bool,
     listening: bool,
@@ -296,6 +300,11 @@ pub struct App {
 pub fn file(name: &str) -> PathBuf {
     util::data_dir().join(name)
 }
+
+/// How near the edge, in pixels, calls for the bar.
+pub const AT_EDGE: i32 = 2;
+/// How long the pointer may be elsewhere before the bar goes away again.
+const GRACE: Duration = Duration::from_millis(220);
 
 impl App {
     pub fn new(run: Run) -> Result<App> {
@@ -379,6 +388,7 @@ impl App {
             covered: vec![],
             reached: vec![],
             revealed: None,
+            strayed: None,
             game: false,
             visible: true,
             listening: false,
@@ -817,11 +827,12 @@ impl App {
                 }
             }
             Tick::Reveal => {
-                if let Some(s) = self.screens.iter().find(|s| s.side != Side::Here && !self.covered.contains(&s.m.id) && self.depth(s).is_some_and(|d| d <= 3)) {
+                if let Some(s) = self.screens.iter().find(|s| s.side != Side::Here && !self.covered.contains(&s.m.id) && self.depth(s).is_some_and(|d| d <= AT_EDGE)) {
                     self.revealed = Some(s.m.id);
                     self.look_around();
                 }
             }
+            Tick::Near => self.stray(),
             Tick::Hop => self.hop(),
             Tick::Background => self.background(),
             Tick::Shelves => {
@@ -2020,18 +2031,26 @@ impl App {
             }
             self.dirty |= topic::CLOCK;
         }
-        if let Some(m) = self.revealed {
-            // Shown by the pointer at the edge; hidden again once the pointer is elsewhere.
-            let near = !covered.contains(&m) && self.screens.iter().any(|s| s.m.id == m && self.near(s));
-            let busy = self.shown.panel.is_some() || self.shown.menu.is_some() || !matches!(self.grab, crate::input::Grab::None);
-            if !near && !busy {
-                self.revealed = None;
-            } else {
-                self.after(Tick::Look, 400);
-            }
-        }
         self.covered = covered;
+        self.stray();
         self.aside();
+    }
+    /// The bar came out for the pointer. It goes away again soon after the pointer has left it.
+    fn stray(&mut self) {
+        let Some(m) = self.revealed else {
+            self.strayed = None;
+            return;
+        };
+        let full = self.covered.contains(&m);
+        let near = self.screens.iter().any(|s| s.m.id == m && self.near(s));
+        let busy = self.shown.panel.is_some() || self.shown.menu.is_some() || self.focus.is_some() || !matches!(self.grab, crate::input::Grab::None);
+        if !full && (near || busy) {
+            self.strayed = None;
+        } else if full || self.strayed.get_or_insert_with(Instant::now).elapsed() >= GRACE {
+            (self.revealed, self.strayed) = (None, None);
+            return self.aside();
+        }
+        self.after(Tick::Near, 80);
     }
     /// Show as much of the bar on each screen as is wanted there.
     pub fn aside(&mut self) {
@@ -2049,7 +2068,7 @@ impl App {
             // It does not leave from under the pointer, except for something that is full screen.
             if away && !full && s.side == Side::Here && self.revealed.is_none() && self.near(s) {
                 self.revealed = Some(id);
-                self.after(Tick::Look, 400);
+                self.after(Tick::Near, 80);
             }
             let s = &self.screens[n];
             let panel = self.shown.panel.as_ref().filter(|p| p.monitor == id).map(|p| in_the_middle(&p.what));
@@ -2115,8 +2134,9 @@ impl App {
         (util::monitor_at(x, y) == s.m.id).then(|| s.point(x - s.m.x, 0).0)
     }
     fn near(&self, s: &Overlay) -> bool {
-        let reach = if self.st.mac() { crate::layout::dock(&self.st, s.ctx).h + 14.0 } else { 80.0 };
-        self.depth(s).is_some_and(|d| (d as f32) < reach * s.scale)
+        let at = self.pointer();
+        // Along the edge it is on its way there.
+        self.depth(s).is_some_and(|d| d <= AT_EDGE) || s.over(&self.st, at)
     }
 
     fn power(&mut self) {

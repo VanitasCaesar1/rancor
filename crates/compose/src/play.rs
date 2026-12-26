@@ -221,29 +221,3 @@ fn shine(v: &SpriteVisual, keys: &[(f32, f32)], time: Duration) -> Result<()> {
     a.SetDuration(span(time))?;
     v.StartAnimation(h!("Opacity"), &a)
 }
-
-/// A glow on the edge of the screen where the pointer touches it.
-pub struct Touch {
-    pub visual: SpriteVisual,
-    size: (f32, f32),
-}
-impl Touch {
-    pub fn new(gfx: &Gfx, size: (f32, f32), col: Color) -> Result<Touch> {
-        let c = &gfx.compositor;
-        let visual = c.CreateSpriteVisual()?;
-        visual.SetSize(Vector2 { X: size.0, Y: size.1 })?;
-        visual.SetCenterPoint(Vector3 { X: size.0 / 2.0, Y: size.1 / 2.0, Z: 0.0 })?;
-        visual.SetBrush(&light(c, col)?)?;
-        visual.SetOpacity(0.0)?;
-        Ok(Touch { visual, size })
-    }
-    /// Light up around a point and go out again.
-    pub fn at(&self, x: f32, y: f32, time: Duration) -> Result<()> {
-        if time.is_zero() {
-            return Ok(());
-        }
-        self.visual.SetOffset(Vector3 { X: x - self.size.0 / 2.0, Y: y - self.size.1 / 2.0, Z: 0.0 })?;
-        shine(&self.visual, &[(0.0, 0.0), (0.16, 1.0), (1.0, 0.0)], time)?;
-        crate::glass::zoom(&self.visual, Some(0.35), 1.0, time)
-    }
-}

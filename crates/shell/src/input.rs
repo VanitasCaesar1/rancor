@@ -131,13 +131,11 @@ impl App {
             return;
         }
         // The menu bar is still there and has nothing to do with the dock.
-        if self.st.mac() && self.depth(&self.screens[n]).is_none_or(|d| d > 3) {
+        if self.st.mac() && self.depth(&self.screens[n]).is_none_or(|d| d > crate::app::AT_EDGE) {
             return;
         }
-        let m = &self.screens[n].m;
-        let (x, y) = self.screens[n].point(self.last.0 - m.x, self.last.1 - m.y);
-        self.screens[n].touched(&self.st, self.motion, x, y);
-        self.after(Tick::Reveal, 30);
+        // Whoever only overshoots a button down there does not want the bar.
+        self.after(Tick::Reveal, 130);
     }
     /// Does the pointer arrive in a corner that does something?
     fn in_corner(&mut self, n: usize, x: i32, y: i32) -> bool {
@@ -518,7 +516,7 @@ impl App {
     fn previews(&mut self, hit: Option<(isize, Slot, Option<Place>)>, spot: Option<(Act, Option<String>)>) {
         self.hide_tip();
         // Whoever has just called the bar is still looking for something, not pointing at it.
-        let calling = self.revealed.is_some() && self.screens.iter().any(|s| self.depth(s).is_some_and(|d| d <= 3));
+        let calling = self.revealed.is_some() && self.screens.iter().any(|s| self.depth(s).is_some_and(|d| d <= crate::app::AT_EDGE));
         let dock = self.st.mac() && matches!(hit, Some((_, Slot::Bar(Island::Apps), _)));
         let rest = match (calling, dock) {
             (true, _) => 1000,

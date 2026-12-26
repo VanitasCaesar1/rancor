@@ -39,6 +39,11 @@ impl Dock {
     pub fn reach(&self) -> f32 {
         self.slot * 2.4
     }
+    /// Where the lens is for a pointer at `x`. At the ends it stays over the last icon instead of pushing it away.
+    pub fn held(&self, x: f32) -> f32 {
+        let end = (DOCK_PAD + self.slot / 2.0).min(self.w / 2.0);
+        x.clamp(end, self.w - end)
+    }
     /// What it gets wider by at both ends while the pointer is at `x` of it: as far as the icons there are pushed aside.
     pub fn spread(&self, x: f32) -> (f32, f32) {
         let r = self.reach();
@@ -46,6 +51,7 @@ impl Dock {
             let n = (1.0 - far.max(0.0) / r).max(0.0);
             (r * (self.growth - 1.0) * (0.5 - n * n * n * (1.0 - n / 2.0))).round()
         };
+        let x = self.held(x);
         (end(x - DOCK_PAD), end(self.w - DOCK_PAD - x))
     }
     pub fn upright(&self) -> bool {
@@ -367,6 +373,10 @@ pub fn by_dock(st: &State, ctx: Ctx, mid: f32, s: (f32, f32), gap: f32) -> Rect 
     };
     rect(r.x, r.y.max(MENU_H + 2.0), r.w, r.h)
 }
+/// Where the dock is, also while it is away.
+pub fn dock_rect(st: &State, ctx: Ctx) -> Rect {
+    dock_place(&dock(st, ctx), ctx)
+}
 /// Is this a place in the dock?
 pub fn on_dock(st: &State, ctx: Ctx, x: f32, y: f32) -> bool {
     st.mac() && {
@@ -522,7 +532,9 @@ mod tests {
         let d = dock(&st, ctx);
         let full = (d.reach() * (d.growth - 1.0) / 2.0).round();
         assert_eq!(d.spread(d.w / 2.0), (full, full));
-        assert_eq!(d.spread(DOCK_PAD), (0.0, full));
+        // Beyond the middle of the first icon nothing moves any more.
+        assert_eq!(d.spread(0.0), d.spread(DOCK_PAD + d.slot / 2.0));
+        assert_eq!(d.spread(d.w), d.spread(d.w - DOCK_PAD - d.slot / 2.0));
         // The first icon grows by as much to its left as the glass does.
         let (left, grown) = (d.spread(DOCK_PAD + d.slot / 2.0).0, d.icon * (d.growth - 1.0) / 2.0);
         assert!((left - grown).abs() < 3.0, "{left} for {grown}");
