@@ -179,6 +179,8 @@ pub struct Run {
     pub trial: bool,
     /// Never take the keyboard; for automatic checks.
     pub hands_off: bool,
+    /// Such a check that does have a pointer.
+    pub pointer: bool,
     /// Only on these screens: the first is bit 0. None of them means whatever the settings say.
     pub screens: u32,
 }
@@ -287,6 +289,8 @@ pub struct App {
     // What was copied; see `clips`.
     pub pasting: Option<crate::clips::Pasting>,
     pub flight: Option<crate::clips::Flight>,
+    /// Whether the camera is on, or about to be.
+    looks: bool,
     /// When the last screenshot was offered.
     pub shot_at: Option<Instant>,
     /// The last version of a screenshot that is being drawn on.
@@ -370,6 +374,7 @@ impl App {
             seated: vec![],
             walls: HashMap::new(),
             watches: HashMap::new(),
+            looks: false,
             incoming: None,
             seen: HashMap::new(),
             incoming_ready: false,
@@ -434,6 +439,7 @@ impl App {
         }
         a.windows();
         a.shelve();
+        a.watch_loads();
         a.build()?;
         if first {
             a.restyle();
@@ -596,7 +602,25 @@ impl App {
         self.timers.iter().map(|t| t.1).chain(next).min()
     }
 
+    /// The camera is on for as long as somebody looks into the mirror, and not a moment longer.
+    fn look_in_the_mirror(&mut self) {
+        let open = self.shown.panel.as_ref().is_some_and(|p| p.what == What::Live);
+        if !open && self.shown.panel.is_none() {
+            self.st.room = Room::Home;
+        }
+        let on = open && self.st.room == Room::Mirror && !self.st.offered;
+        if on == self.looks {
+            return;
+        }
+        self.looks = on;
+        self.st.mirror = Mirror::Off;
+        if on {
+            let link = self.link.clone();
+            os::camera::Camera::open(move |c| link.send(Msg::Camera(c)));
+        }
+    }
     fn refresh(&mut self, mut dirty: u32) {
+        self.look_in_the_mirror();
         let menu = |p: &Option<Panel>| if let Some(Panel { what: What::Menu(m), .. }) = p { Some(m.clone()) } else { None };
         let lit = (menu(&self.shown.menu), menu(&self.shown.sub));
         if lit != self.st.lit {
@@ -1278,7 +1302,8 @@ impl App {
                 if st.island() && !st.cfg.island.off.contains(&Live::Privacy) {
                     let new = |now: &[String], was: &[String]| now.iter().find(|n| !was.contains(n)).cloned();
                     let who = new(&v.camera, &st.in_use.camera).map(|n| (n, true)).or_else(|| new(&v.microphone, &st.in_use.microphone).map(|n| (n, false)));
-                    if let Some((who, camera)) = who {
+                    // Our own mirror is no news.
+                    if let Some((who, camera)) = who.filter(|w| !(w.1 && self.looks)) {
                         self.flash(Flash::Using(who, camera), 3000);
                     }
                 }
@@ -1404,6 +1429,17 @@ impl App {
                 self.after(Tick::Shelves, 350);
             }
             Msg::Shelf(dir, v) => self.shelved(dir, v),
+            Msg::Camera(c) => {
+                // Too late: it goes off again by itself.
+                if self.looks {
+                    self.st.mirror = match c {
+                        Ok(c) => Mirror::On(Rc::new(c)),
+                        Err(os::camera::Why::Denied) => Mirror::Denied,
+                        Err(_) => Mirror::None,
+                    };
+                    self.dirty |= topic::VIEW;
+                }
+            }
             Msg::LoadsMoved => self.after(Tick::Loads, 250),
             Msg::Loads(v) => self.loads(v),
             Msg::Bin(full) => {

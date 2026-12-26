@@ -217,11 +217,12 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
                 _ => What::Clips,
             }
         }
-        "live-music" | "live-timer" | "live-next" | "live-agents" | "live-loads" | "live-rest" | "live-two" | "live-shelf" | "live-drop" | "isle" => {
+        "live-music" | "live-timer" | "live-next" | "live-agents" | "live-loads" | "live-rest" | "live-two" | "live-shelf" | "live-drop" | "live-day" | "live-empty" | "live-mirror" | "isle" | "open-music" | "open-timer" | "open-rest" | "open-shelf" | "open-day" | "open-drop" => {
             st.cfg.bar.style = rancor_core::config::Style::Mac;
             st.code = None;
             let track = st.track.take();
-            let mode = name.trim_start_matches("live-");
+            let mode = name.trim_start_matches("live-").trim_start_matches("open-");
+            st.battery = Some(rancor_platform::power::Battery { percent: 82, charging: true, plugged: true, saver: false, minutes: None });
             let timer = Timer { total: 1500, ends: Instant::now() + Duration::from_secs(1112), paused: None, focus: true };
             let load = |n: &str, size| Load { part: format!(r"C:\{n}.crdownload"), path: format!(r"C:\{n}"), size, speed: 6.4e6, grew: Instant::now() };
             st.cfg.alerts.agents = Agents::All;
@@ -231,7 +232,10 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
                 "next" => st.events[0].start = st.now + 720,
                 "agents" => st.agents = Some(vec![agent("Dark theme for the settings", Phase::Question), agent("Release notes", Phase::Working)]),
                 "loads" => st.loads = vec![load("Holiday.mp4", 148_000_000), load("Report.pdf", 3_200_000)],
-                "rest" => {}
+                "rest" => st.events.clear(),
+                "day" => st.events[0].start = st.now + 1500,
+                "empty" => st.room = Room::Shelf,
+                "mirror" => (st.room, st.mirror) = (Room::Mirror, Mirror::Denied),
                 _ => {
                     st.track = track;
                     st.timer = Some(timer);
@@ -242,9 +246,13 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
                 copy(st);
                 st.shot = None;
                 st.stash.items.iter_mut().filter(|i| matches!(i.kind, StashKind::Files(_)) && mode == "shelf").for_each(|i| i.pinned = true);
-                (st.offered, st.timer) = (mode == "drop", None);
+                (st.offered, st.timer, st.room) = (mode == "drop", None, Room::Shelf);
             }
             if name == "isle" {
+                return Some(vec![]);
+            }
+            if name.starts_with("open-") {
+                st.monitor = OPENED;
                 return Some(vec![]);
             }
             What::Live
@@ -557,8 +565,19 @@ fn plain(p: &mut Painter, st: &State, r: Rect, radius: f32) {
     p.fill_gradient(r, radius, &[(0.0, st.pal.tint.0), (1.0, st.pal.tint.1)], false);
 }
 
+/// In a picture of the whole screen the island is open.
+const OPENED: isize = -7;
+
 /// Black, as the island is.
-fn ink(p: &Painter, r: Rect, radius: f32) {
+fn ink(p: &Painter, r: Rect, radius: f32, hangs: bool) {
+    if hangs {
+        let (q, e) = (views::live::radius(r.h), views::live::radius(r.h) * 0.55);
+        p.fill(rect(r.x, r.y - q, r.w, r.h + q), q, Color::BLACK);
+        for (x, mid) in [(r.x - e, r.x - e), (r.right() - 1.0, r.right() + e)] {
+            p.arc(mid, r.y + e, e * 1.21, e * 0.42, if x < r.x { 0.0 } else { 0.75 }, if x < r.x { 0.25 } else { 1.0 }, Color::BLACK);
+        }
+        return;
+    }
     let q = radius.min(r.h / 2.0);
     p.fill(r, q, Color::BLACK);
     p.stroke(r, q, 1.0, Color::WHITE.alpha(0.13));
@@ -676,7 +695,8 @@ fn paint(gfx: &Rc<Gfx>, st: &State, list: &[What], scale: f32, soft: Option<Opti
                 if st.mac() {
                     (ctx.w, ctx.h) = (w, h);
                 }
-                let all = layout::islands(st, sh, &mut ctx, None);
+                let open = (st.monitor == OPENED).then(|| (Island::Pill, views::size(st, sh, ctx, &What::Live)));
+                let all = layout::islands(st, sh, &mut ctx, open);
                 let under = |p: &Painter, r: Rect, q: f32| {
                     if let Some(s) = soft.flatten() {
                         let k = s.w as f32 / w;
@@ -686,7 +706,7 @@ fn paint(gfx: &Rc<Gfx>, st: &State, list: &[What], scale: f32, soft: Option<Opti
                 };
                 for (i, r) in all {
                     let r = if st.cfg.bar.edge == Edge::Bottom { r.offset(0.0, h - ctx.h) } else { r };
-                    let what = What::Island(i);
+                    let what = if i == Island::Pill && open.is_some() { What::Live } else { What::Island(i) };
                     match crate::surface::Surface::coat(st, &what) {
                         Coat::Full => {
                             under(p, r, views::radius(&what, r.h));
@@ -696,7 +716,7 @@ fn paint(gfx: &Rc<Gfx>, st: &State, list: &[What], scale: f32, soft: Option<Opti
                             under(p, r, 0.0);
                             plain(p, st, r, 0.0);
                         }
-                        Coat::Ink => ink(p, r, views::radius(&what, r.h)),
+                        Coat::Ink => ink(p, r, views::radius(&what, r.h), st.hangs(&what)),
                         Coat::Bare => {}
                     }
                     view(p, st, ctx, &what, r);
@@ -715,7 +735,7 @@ fn paint(gfx: &Rc<Gfx>, st: &State, list: &[What], scale: f32, soft: Option<Opti
                 let r = rect(40.0, 40.0, w - 80.0, h - 80.0);
                 match crate::surface::Surface::coat(st, x) {
                     Coat::Full => glass(p, st, r, views::radius(x, r.h)),
-                    Coat::Ink => ink(p, r, views::radius(x, r.h)),
+                    Coat::Ink => ink(p, r, views::radius(x, r.h), false),
                     _ => {}
                 }
                 view(p, st, ctx, x, r);

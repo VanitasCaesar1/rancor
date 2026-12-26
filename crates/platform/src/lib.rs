@@ -6,6 +6,7 @@ pub mod agents;
 pub mod apps;
 pub mod arrange;
 pub mod audio;
+pub mod camera;
 pub mod clipboard;
 pub mod defaults;
 pub mod desk;

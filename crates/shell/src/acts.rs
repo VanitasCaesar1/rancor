@@ -228,6 +228,10 @@ impl App {
                 self.st.first = Some(l);
                 self.dirty |= topic::PILL | topic::VIEW;
             }
+            Act::Room(r) => {
+                self.st.room = r;
+                self.dirty |= topic::VIEW;
+            }
             Act::Hush(l) => {
                 self.st.hushed.push(l);
                 self.close(false);

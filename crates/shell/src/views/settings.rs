@@ -677,7 +677,7 @@ fn rows(l: &mut List, p: Page) {
             }
         }
         Page::Island => {
-            use rancor_core::config::Live;
+            use rancor_core::config::{Live, Outline};
             let i = &cfg.island;
             if !st.mac() {
                 l.note(tr("The island lives in the menu bar. Choose the style with a menu bar and a dock to have it."));
@@ -686,7 +686,10 @@ fn rows(l: &mut List, p: Page) {
             if !i.on {
                 return;
             }
-            l.toggle(tr("Black"), tr("Otherwise it is made of glass, like the rest"), i.ink, |c| c.island.ink ^= true);
+            l.pick(tr("Shape"), "", picks!(i.shape, island.shape; tr("Notch") => Outline::Notch, tr("Pill") => Outline::Pill));
+            if i.shape == Outline::Pill {
+                l.toggle(tr("Black"), tr("Otherwise it is made of glass, like the rest"), i.ink, |c| c.island.ink ^= true);
+            }
             l.toggle(tr("Open by pointing"), tr("Otherwise it takes a click"), i.peek, |c| c.island.peek ^= true);
             l.toggle(tr("Two at a time"), tr("A second thing gets a small island next to the first"), i.second, |c| c.island.second ^= true);
             l.toggle(tr("Keep the title of the song"), tr("Otherwise it comes up when a song begins"), i.words, |c| c.island.words ^= true);
@@ -703,7 +706,7 @@ fn rows(l: &mut List, p: Page) {
                 };
                 l.switch(super::live::name(x), sub, on, Act::Set(Rc::new(move |c| if on { c.island.off.push(x) } else { c.island.off.retain(|o| *o != x) })));
             }
-            l.note(tr("Volume, headphones, notifications, codes and screenshots show up in it as well. Drop files on it and they wait there. Right-click it to hide something until it is over."));
+            l.note(tr("Volume, headphones, notifications, codes and screenshots show up in it as well. Drop files on it and they wait there. It also has a mirror; the camera is on only while you look into it. Right-click it to hide something until it is over."));
         }
         Page::Home => {
             l.section(tr("What the pill opens"));

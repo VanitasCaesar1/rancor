@@ -219,6 +219,10 @@ pub fn banner(st: &State) -> bool {
 
 /// Between the island and the small one next to it.
 pub const SPLIT: f32 = 7.0;
+/// The same with the corners that flow into the edge.
+pub fn split(st: &State) -> f32 {
+    SPLIT + if st.notch() { 5.0 } else { 0.0 }
+}
 fn mac(st: &State, sh: &Shared, ctx: &mut Ctx, grown: Option<(Island, (f32, f32))>) -> Vec<(Island, Rect)> {
     ctx.apps = st.tasks.len();
     let c = *ctx;
@@ -244,11 +248,11 @@ fn mac(st: &State, sh: &Shared, ctx: &mut Ctx, grown: Option<(Island, (f32, f32)
         use crate::views::live::TOP;
         let open = grown.filter(|g| g.0 == Island::Pill).map(|g| g.1);
         let (w, h) = open.unwrap_or(pill);
-        let r = rect(((c.w - w) / 2.0).round(), TOP, w, h);
+        let r = rect(((c.w - w) / 2.0).round(), if st.notch() { 0.0 } else { TOP }, w, h);
         // The small one first: it comes out from under the other.
         if st.second().is_some() && open.is_none() {
             let s = size(Island::Second);
-            out.push((Island::Second, rect(r.right() + SPLIT, TOP, s.0, s.1)));
+            out.push((Island::Second, rect(r.right() + split(st), TOP, s.0, s.1)));
         }
         if open.is_some() || st.cfg.island.rest || st.pill() != Pill::Idle {
             out.push((Island::Pill, r));
@@ -553,6 +557,7 @@ mod tests {
         let sh = shared();
         let (mut ctx, mut st) = screen(1536.0, 864.0);
         st.cfg.bar.style = rancor_core::config::Style::Mac;
+        st.cfg.island.shape = rancor_core::config::Outline::Pill;
         let minute = std::time::Duration::from_secs(60);
         st.timer = Some(Timer { total: 60, ends: std::time::Instant::now() + minute, paused: None, focus: false });
         let track = rancor_platform::media::Track {
@@ -584,8 +589,14 @@ mod tests {
         let v = islands(&st, &sh, &mut ctx, Some((Island::Pill, s)));
         let open = find(&v, Island::Pill).unwrap();
         assert!((open.cx() - 768.0).abs() <= 0.5 && open.y == a.y && (open.w, open.h) == s && find(&v, Island::Second).is_none());
-        st.volume_until = Some(std::time::Instant::now() + minute);
+        // As a notch it is part of the edge, and its corners have room beside it.
+        st.cfg.island.shape = rancor_core::config::Outline::Notch;
         st.hushed.clear();
+        let v = islands(&st, &sh, &mut ctx, None);
+        let (a, b) = (find(&v, Island::Pill).unwrap(), find(&v, Island::Second).unwrap());
+        assert_eq!((a.y, a.h, b.x - a.right()), (0.0, MENU_H, split(&st)));
+        assert!(split(&st) > crate::views::live::radius(a.h) * 0.55 && b.right() < 768.0 + crate::views::live::REACH + 20.0, "{a:?} {b:?}");
+        st.volume_until = Some(std::time::Instant::now() + minute);
         assert_eq!((st.pill(), st.second()), (Pill::Volume, None));
     }
     #[test]

@@ -89,6 +89,7 @@ pub enum Msg {
     /// Something has changed there.
     ShelfMoved(String),
     /// Something has changed in the folder for downloads; what is on its way there: the file, what it will be, its size.
+    Camera(Result<os::camera::Camera, os::camera::Why>),
     LoadsMoved,
     Loads(Vec<(String, String, u64)>),
     /// Whether there is anything in the recycle bin.

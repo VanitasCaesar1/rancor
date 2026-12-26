@@ -179,6 +179,9 @@ pub struct Glass {
     /// Blurs what other glass of the same window shows underneath.
     frost: RefCell<Option<SpriteVisual>>,
     on_glass: Cell<bool>,
+    /// The corners that flow into the edge of the screen, once it hangs from there.
+    ears: RefCell<Option<ContainerVisual>>,
+    flush: Cell<bool>,
 }
 
 /// Room around the glass for the lines outside its edge.
@@ -189,7 +192,7 @@ impl Glass {
     pub fn new(gfx: &Rc<Gfx>, overlay: (f32, f32)) -> Result<Glass> {
         let c = &gfx.compositor;
         let props = c.CreatePropertySet()?;
-        for n in NAMES.iter().chain(&[h!("ax"), h!("ay")]) {
+        for n in NAMES.iter().chain(&[h!("ax"), h!("ay"), h!("f")]) {
             props.InsertScalar(n, 0.0)?;
         }
         let expr = |e: &HSTRING| -> Result<ExpressionAnimation> {
@@ -197,15 +200,16 @@ impl Glass {
             x.SetReferenceParameter(h!("g"), &props)?;
             Ok(x)
         };
-        const POS: &str = "Vector2(g.px - g.w * g.ax, g.py - g.h * g.ay)";
-        let pos2 = expr(&HSTRING::from(POS))?;
+        // What hangs from the edge of the screen reaches beyond it, so that its upper corners are not to be seen.
+        let pos2 = expr(h!("Vector2(g.px - g.w * g.ax, g.py - g.h * g.ay - g.f * g.r)"))?;
+        let full = expr(h!("Vector2(g.w, g.h + g.f * g.r)"))?;
         let pos3 = expr(&HSTRING::from("Vector3(g.px - g.w * g.ax, g.py - g.h * g.ay, 0)"))?;
         let size = expr(h!("Vector2(g.w, g.h)"))?;
         let radius = expr(h!("Vector2(Min(g.r, g.h / 2), Min(g.r, g.h / 2))"))?;
 
         let geo = c.CreateRoundedRectangleGeometry()?;
         geo.StartAnimation(h!("Offset"), &pos2)?;
-        geo.StartAnimation(h!("Size"), &size)?;
+        geo.StartAnimation(h!("Size"), &full)?;
         geo.StartAnimation(h!("CornerRadius"), &radius)?;
 
         let root = c.CreateContainerVisual()?;
@@ -256,6 +260,8 @@ impl Glass {
             fade_until: Cell::new(None),
             frost: RefCell::new(None),
             on_glass: Cell::new(true),
+            ears: RefCell::new(None),
+            flush: Cell::new(false),
         })
     }
 
@@ -267,6 +273,39 @@ impl Glass {
         self.tint.SetIsVisible(c != Coat::Bare)?;
         self.shadow.SetIsVisible(matches!(c, Coat::Full | Coat::Ink))?;
         self.rim.SetIsVisible(matches!(c, Coat::Full | Coat::Ink))
+    }
+    /// Hang from the upper edge of the screen, with corners that flow into it. Only for `Coat::Ink`; call `style` after.
+    pub fn flush(&self, on: bool) -> Result<()> {
+        if self.flush.replace(on) == on {
+            return Ok(());
+        }
+        self.props.InsertScalar(h!("f"), if on { 1.0 } else { 0.0 })?;
+        if let Some(e) = self.ears.take() {
+            self.root.Children()?.Remove(&e)?;
+        }
+        if !on {
+            return Ok(());
+        }
+        let c = &self.gfx.compositor;
+        let both = c.CreateContainerVisual()?;
+        // Each is a ring, of which only the part in the corner is to be seen. They lie one pixel over the rest.
+        const THICK: f32 = 80.0;
+        for (at, mid) in [("g.px - g.w * g.ax - g.r * 0.55", "0"), ("g.px + g.w * (1 - g.ax) - 1", "g.r * 0.55 + 1")] {
+            let ring = c.CreateEllipseGeometry()?;
+            ring.StartAnimation(h!("Center"), &self.expr(&HSTRING::from(format!("Vector2({mid}, g.r * 0.55)")))?)?;
+            ring.StartAnimation(h!("Radius"), &self.expr(&HSTRING::from(format!("Vector2(g.r * 0.55 + {0}, g.r * 0.55 + {0})", THICK / 2.0)))?)?;
+            let shape = c.CreateSpriteShapeWithGeometry(&ring)?;
+            shape.SetStrokeThickness(THICK)?;
+            shape.SetStrokeBrush(&c.CreateColorBrushWithColor(ui_color(Color::BLACK))?)?;
+            let v = c.CreateShapeVisual()?;
+            v.Shapes()?.Append(&shape)?;
+            v.StartAnimation(h!("Offset"), &self.expr(&HSTRING::from(format!("Vector3({at}, g.py - g.h * g.ay, 0)")))?)?;
+            v.StartAnimation(h!("Size"), &self.expr(h!("Vector2(g.r * 0.55 + 1, g.r * 0.55)"))?)?;
+            both.Children()?.InsertAtTop(&v)?;
+        }
+        self.root.Children()?.InsertAbove(&both, &self.shadow)?;
+        self.ears.replace(Some(both));
+        Ok(())
     }
     /// More or less of the shadow, for something that lies flat while it is small.
     pub fn shade(&self, v: f32, time: Duration) -> Result<()> {
@@ -328,8 +367,8 @@ impl Glass {
         // Hairlines stay hairlines on a sharper screen, only the soft bands grow.
         let (w, i) = if l.width > 1.0 { (l.width * scale, l.inset * scale) } else { (l.width, l.inset) };
         let geo = c.CreateRoundedRectangleGeometry()?;
-        geo.StartAnimation(h!("Offset"), &self.expr(&HSTRING::from(format!("Vector2({0}, {0})", RIM + i)))?)?;
-        geo.StartAnimation(h!("Size"), &self.expr(&HSTRING::from(format!("Vector2(Max(g.w - 2 * ({i}), 0), Max(g.h - 2 * ({i}), 0))")))?)?;
+        geo.StartAnimation(h!("Offset"), &self.expr(&HSTRING::from(format!("Vector2({0}, {0} - g.f * g.r)", RIM + i)))?)?;
+        geo.StartAnimation(h!("Size"), &self.expr(&HSTRING::from(format!("Vector2(Max(g.w - 2 * ({i}), 0), Max(g.h + g.f * g.r - 2 * ({i}), 0))")))?)?;
         geo.StartAnimation(h!("CornerRadius"), &self.expr(&HSTRING::from(format!("Vector2(Max(Min(g.r, g.h / 2) - ({i}), 0), Max(Min(g.r, g.h / 2) - ({i}), 0))")))?)?;
         let shape = c.CreateSpriteShapeWithGeometry(&geo)?;
         shape.SetStrokeThickness(w)?;
@@ -387,15 +426,15 @@ impl Glass {
         // The soft bands are light in moving glass; on a still picture the two hairlines are enough.
         let still = !matches!(s.backdrop, Backdrop::Live);
         let thin = Line { inset: 0.5, width: 1.0, slanted: false, stops: vec![(0.0, Color::WHITE.alpha(0.07)), (1.0, Color::WHITE.alpha(0.17))] };
-        let all = if ink { vec![thin] } else { edge(p).into_iter().filter(|l| !still || l.width <= 1.0).collect() };
+        let all = if ink && self.flush.get() { vec![] } else if ink { vec![thin] } else { edge(p).into_iter().filter(|l| !still || l.width <= 1.0).collect() };
         for l in all {
             lines.Append(&self.line(&l, s.scale)?)?;
         }
 
         self.shadow.SetBrush(&s.shadow)?;
         let r = s.shadow_reach;
-        self.shadow.StartAnimation(h!("Offset"), &expr(&HSTRING::from(format!("Vector3(g.px - g.w * g.ax - {r}, g.py - g.h * g.ay - {r} + {}, 0)", (r * 0.18).round())))?)?;
-        self.shadow.StartAnimation(h!("Size"), &expr(&HSTRING::from(format!("Vector2(g.w + {}, g.h + {})", r * 2.0, r * 2.0)))?)
+        self.shadow.StartAnimation(h!("Offset"), &expr(&HSTRING::from(format!("Vector3(g.px - g.w * g.ax - {r}, g.py - g.h * g.ay - g.f * g.r - {r} + {}, 0)", (r * 0.18).round())))?)?;
+        self.shadow.StartAnimation(h!("Size"), &expr(&HSTRING::from(format!("Vector2(g.w + {}, g.h + g.f * g.r + {})", r * 2.0, r * 2.0)))?)
     }
 
     pub fn resize_overlay(&self, w: f32, h: f32) -> Result<()> {
@@ -477,6 +516,9 @@ impl Glass {
         }
         fade(&self.shadow, from, to * self.shade.get(), time, after)?;
         fade(&self.rim, from, to, time, after)?;
+        if let Some(e) = &*self.ears.borrow() {
+            fade(e, from, to, time, after)?;
+        }
         fade(&self.content, from, to, time, after)?;
         fade(&self.above, from, to, time, after)
     }
@@ -491,7 +533,9 @@ impl Glass {
             return Ok(());
         }
         let r = self.target().rect;
-        self.root.SetCenterPoint(Vector3 { X: r.cx(), Y: r.cy(), Z: 0.0 })?;
+        // What hangs from the edge does not come off it.
+        let y = if self.flush.get() { r.y } else { r.cy() };
+        self.root.SetCenterPoint(Vector3 { X: r.cx(), Y: y, Z: 0.0 })?;
         scale(&self.root, None, if down { 0.955 } else { 1.0 }, on, Duration::ZERO)
     }
     /// Rise towards the pointer by `dy` pixels; 0 to lie down again.

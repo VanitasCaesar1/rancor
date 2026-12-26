@@ -2,7 +2,7 @@
 use rancor_compose::Bitmap;
 use rancor_core::agents::{Agent, Phase};
 use rancor_core::color::{Color, Palette};
-use rancor_core::config::{Agents, Config, Edge, Island, Live, Style};
+use rancor_core::config::{Agents, Config, Edge, Island, Live, Outline, Style};
 use rancor_core::date::Date;
 use rancor_core::edit::TextBox;
 use rancor_core::feeds::{Town, Weather};
@@ -208,6 +208,21 @@ impl Part {
     }
 }
 
+/// The rooms of the opened island.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Room {
+    #[default]
+    Home,
+    Shelf,
+    Mirror,
+}
+pub enum Mirror {
+    /// Not on, or not yet.
+    Off,
+    On(Rc<os::camera::Camera>),
+    None,
+    Denied,
+}
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Tab {
     /// The cards with the latest of each.
@@ -319,6 +334,7 @@ pub enum Act {
     /// This one first in the island; or not there until it is over.
     Front(Live),
     Hush(Live),
+    Room(Room),
     Tab(Tab),
     /// Copy it and put it where the user was writing.
     Paste(u64),
@@ -684,6 +700,9 @@ pub struct State {
     pub hushed: Vec<Live>,
     /// Files are held over it.
     pub offered: bool,
+    /// What the opened island shows.
+    pub room: Room,
+    pub mirror: Mirror,
     pub tray: Vec<os::tray::Icon>,
 
     pub weather: Option<Weather>,
@@ -811,6 +830,8 @@ impl State {
             first: None,
             hushed: vec![],
             offered: false,
+            room: Room::Home,
+            mirror: Mirror::Off,
             lyrics: Default::default(),
             phones: None,
             tray: vec![],
@@ -868,9 +889,17 @@ impl State {
     pub fn island(&self) -> bool {
         self.mac() && self.cfg.island.on
     }
+    /// Is it part of the edge of the screen?
+    pub fn notch(&self) -> bool {
+        self.island() && self.cfg.island.shape == Outline::Notch
+    }
+    /// Does this hang from the edge?
+    pub fn hangs(&self, w: &What) -> bool {
+        self.notch() && matches!(w, What::Island(Island::Pill) | What::Live | What::Code | What::Shot)
+    }
     /// What is black there, whatever the rest looks like: the island, and what it turns into.
     pub fn inky(&self, w: &What) -> bool {
-        self.island() && self.cfg.island.ink && matches!(w, What::Island(Island::Pill | Island::Second) | What::Live | What::Code | What::Shot)
+        self.island() && (self.cfg.island.ink || self.notch()) && matches!(w, What::Island(Island::Pill | Island::Second) | What::Live | What::Code | What::Shot)
     }
     /// The colours for something.
     pub fn pal_of(&self, w: &What) -> Palette {

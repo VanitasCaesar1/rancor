@@ -104,7 +104,7 @@ impl App {
             Ev::Leave(h) => {
                 self.corner = None;
                 // Automatic checks only pretend to have a pointer, so Windows says it is not here.
-                if matches!(self.grab, Grab::None) && !self.run.hands_off && self.under == h {
+                if matches!(self.grab, Grab::None) && (!self.run.hands_off || self.run.pointer) && self.under == h {
                     if let Some(n) = self.index(h) {
                         self.point(n, None);
                     }

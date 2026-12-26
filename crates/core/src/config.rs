@@ -310,11 +310,21 @@ pub enum Live {
 impl Live {
     pub const ALL: [Live; 8] = [Live::Music, Live::Timer, Live::Downloads, Live::Events, Live::Agents, Live::Power, Live::Caps, Live::Privacy];
 }
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Outline {
+    /// Part of the edge of the screen, as on a MacBook. Always black.
+    #[default]
+    Notch,
+    /// Floating a little below it, as on a phone.
+    Pill,
+}
 /// The island in the middle of the menu bar.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Isle {
     pub on: bool,
+    pub shape: Outline,
     /// Black, or of the same glass as everything else.
     pub ink: bool,
     /// It stays when nothing goes on.
@@ -330,7 +340,7 @@ pub struct Isle {
 }
 impl Default for Isle {
     fn default() -> Self {
-        Self { on: true, ink: true, rest: true, peek: true, second: true, words: false, off: vec![] }
+        Self { on: true, shape: Outline::Notch, ink: true, rest: true, peek: true, second: true, words: false, off: vec![] }
     }
 }
 

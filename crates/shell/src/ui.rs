@@ -79,6 +79,9 @@ pub mod g {
     pub const SPEED: char = '\u{EC4A}';
     pub const CODE: char = '\u{E943}';
     pub const HOME: char = '\u{E80F}';
+    pub const HOUSE: char = '\u{EA8A}';
+    pub const LENS: char = '\u{E8B8}';
+    pub const GEAR: char = '\u{F8B0}';
     pub const HIDE: char = '\u{ED1A}';
     pub const WINDOW: char = '\u{E8A7}';
     pub const FOCUS: char = '\u{F272}';
@@ -258,6 +261,8 @@ pub struct Out {
     pub sprites: Vec<Sprite>,
     pub movers: Vec<Mover>,
     pub wave: Option<(Rect, Color)>,
+    /// Where the picture of the camera goes, and how round it is.
+    pub mirror: Option<(Rect, f32)>,
     pub thumbs: Vec<(isize, Rect)>,
     /// Minimised windows in the dock, where their pictures go, and the icon in the corner.
     pub minis: Vec<(isize, Rect, Option<Rc<Bitmap>>)>,

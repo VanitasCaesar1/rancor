@@ -381,6 +381,7 @@ pub struct Page {
     caret: Option<Caret>,
     wave: Option<(Rect, Color, Wave)>,
     marquee: Option<(Rect, String, Marquee)>,
+    mirror: Option<(Rect, SpriteVisual)>,
     sprites: HashMap<String, Live>,
     /// On their way out: from where to take them, and when.
     gone: Vec<(ContainerVisual, Visual, Instant)>,
@@ -415,6 +416,7 @@ impl Page {
             caret: None,
             wave: None,
             marquee: None,
+            mirror: None,
             sprites: HashMap::new(),
             gone: vec![],
             turned: false,
@@ -555,6 +557,40 @@ impl Page {
             None => {
                 if let Some(w) = self.wave.take() {
                     self.drop_part(&w.2.visual);
+                }
+            }
+        }
+        let camera = if let crate::state::Mirror::On(c) = &cx.st.mirror { Some(c) } else { None };
+        match self.out.mirror.zip(camera) {
+            Some(((r, q), cam)) => {
+                let r = px(r, k);
+                if self.mirror.as_ref().is_none_or(|m| m.0 != r) {
+                    if let Some(m) = self.mirror.take() {
+                        self.drop_part(&m.1);
+                    }
+                    let c = &cx.gfx.compositor;
+                    cam.player.SetSurfaceSize(windows::Foundation::Size { Width: r.w, Height: r.h })?;
+                    let b = c.CreateSurfaceBrushWithSurface(&cam.player.GetSurface(c)?.CompositionSurface()?)?;
+                    b.SetStretch(CompositionStretch::UniformToFill)?;
+                    let v = c.CreateSpriteVisual()?;
+                    v.SetBrush(&b)?;
+                    v.SetSize(Vector2 { X: r.w, Y: r.h })?;
+                    v.SetOffset(Vector3 { X: r.x, Y: r.y, Z: 0.0 })?;
+                    let round = c.CreateRoundedRectangleGeometry()?;
+                    round.SetSize(Vector2 { X: r.w, Y: r.h })?;
+                    round.SetCornerRadius(Vector2 { X: q * k, Y: q * k })?;
+                    v.SetClip(&c.CreateGeometricClipWithGeometry(&round)?)?;
+                    // Left is left, as in a mirror.
+                    v.SetCenterPoint(Vector3 { X: r.w / 2.0, Y: 0.0, Z: 0.0 })?;
+                    v.SetScale(Vector3 { X: -1.0, Y: 1.0, Z: 1.0 })?;
+                    fade(&v, Some(0.0), 1.0, cx.motion.content_in() * 2, Duration::ZERO)?;
+                    kids.InsertAtTop(&v)?;
+                    self.mirror = Some((r, v));
+                }
+            }
+            None => {
+                if let Some(m) = self.mirror.take() {
+                    self.drop_part(&m.1);
                 }
             }
         }
@@ -994,6 +1030,8 @@ pub struct Surface {
     /// How much larger the glass is at the left, top, right and bottom while the icons on it are magnified.
     wider: Cell<[f32; 4]>,
     joined: Cell<bool>,
+    /// It hangs from the upper edge of the screen.
+    hangs: bool,
 }
 
 impl Surface {
@@ -1004,9 +1042,11 @@ impl Surface {
             glass.over()?;
         }
         glass.coat(Self::coat(cx.st, what))?;
+        let hangs = cx.st.hangs(what);
+        glass.flush(hangs)?;
         glass.style(style, &cx.st.pal)?;
         glass.set_anchor(anchor.0, anchor.1)?;
-        let mut s = Surface { what: what.clone(), key: views::key(cx.st, what), page: Page::new(cx, &glass)?, glass, old: vec![], rect: r, wider: Cell::new([0.0; 4]), joined: Cell::new(false) };
+        let mut s = Surface { what: what.clone(), key: views::key(cx.st, what), page: Page::new(cx, &glass)?, glass, old: vec![], rect: r, wider: Cell::new([0.0; 4]), joined: Cell::new(false), hangs };
         s.glass.shade(s.dark(r), Duration::ZERO)?;
         s.glass.move_to(s.shape(cx.scale, r), None)?;
         s.page.paint(cx, &s.glass, what, r)?;
@@ -1014,7 +1054,7 @@ impl Surface {
     }
     fn shape(&self, k: f32, r: Rect) -> Shape {
         let [left, top, right, bottom] = self.wider.get();
-        Shape { rect: px(rect(r.x - left, r.y - top, r.w + left + right, r.h + top + bottom), k), radius: views::radius(&self.what, r.h) * k }
+        Shape { rect: px(rect(r.x - left, r.y - top, r.w + left + right, r.h + top + bottom), k), radius: if self.hangs { views::live::radius(r.h) } else { views::radius(&self.what, r.h) } * k }
     }
     /// The parts of a menu bar lie on it and need no glass of their own.
     pub fn coat(st: &State, w: &What) -> Coat {
@@ -1032,7 +1072,7 @@ impl Surface {
     }
     /// The island lies in the bar while it is small, and above everything once it has grown.
     fn dark(&self, r: Rect) -> f32 {
-        if matches!(self.what, What::Island(Island::Pill | Island::Second)) && r.y < crate::layout::MENU_H && r.h < crate::layout::MENU_H {
+        if matches!(self.what, What::Island(Island::Pill | Island::Second)) && r.y < crate::layout::MENU_H && r.h <= crate::layout::MENU_H {
             0.0
         } else {
             1.0
@@ -1074,6 +1114,8 @@ impl Surface {
         let key = views::key(cx.st, what);
         let same = self.key == key && (self.what == *what || views::flows(&self.what, what));
         let other = self.what != *what;
+        // From one room of the island to the next, where the row at the top is to stay as it is.
+        let rooms = !other && *what == What::Live;
         self.what = what.clone();
         let sized = (px(r, cx.scale).w, px(r, cx.scale).h) != (self.page.size.w, self.page.size.h);
         if !same {
@@ -1095,13 +1137,16 @@ impl Surface {
             if !into.is_zero() {
                 let (ax, ay) = self.glass.anchor();
                 for v in [&next.root, &next.above] {
-                    fade(v, Some(0.0), 1.0, into, out.mul_f32(0.5))?;
+                    fade(v, Some(0.0), 1.0, into, if rooms { Duration::ZERO } else { out.mul_f32(0.5) })?;
                     // It opens up together with the glass.
                     v.SetCenterPoint(Vector3 { X: next.size.w * ax, Y: next.size.h * ay, Z: 0.0 })?;
-                    zoom(v, Some(0.95), 1.0, into * 3)?;
+                    if !rooms {
+                        zoom(v, Some(0.95), 1.0, into * 3)?;
+                    }
                 }
             }
             let was = std::mem::replace(&mut self.page, next);
+            let out = if rooms { into.mul_f32(0.6) } else { out };
             was.leave(out)?;
             self.old.push((was, Instant::now() + out));
         } else if sized || other || dirty & views::topics(what) != 0 {
@@ -1117,6 +1162,8 @@ impl Surface {
     /// Colours or sizes changed: start over, without a transition.
     pub fn redo(&mut self, cx: &Cx, style: &GlassStyle) -> Result<()> {
         self.glass.coat(Self::coat(cx.st, &self.what))?;
+        self.hangs = cx.st.hangs(&self.what);
+        self.glass.flush(self.hangs)?;
         self.glass.style(style, &cx.st.pal)?;
         for (p, _) in self.old.drain(..) {
             p.remove(&self.glass);

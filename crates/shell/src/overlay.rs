@@ -647,7 +647,7 @@ impl Overlay {
         if st.inky(&What::Island(Island::Second)) {
             let of = |i| self.bar.iter().find(|b| b.0 == i).map(|b| &b.1);
             if let (Some(a), Some(b)) = (of(Island::Pill), of(Island::Second)) {
-                b.join(a, layout::SPLIT * self.scale)?;
+                b.join(a, layout::split(st) * self.scale)?;
             }
         }
         if first {
