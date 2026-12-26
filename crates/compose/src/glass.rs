@@ -426,7 +426,13 @@ impl Glass {
         // The soft bands are light in moving glass; on a still picture the two hairlines are enough.
         let still = !matches!(s.backdrop, Backdrop::Live);
         let thin = Line { inset: 0.5, width: 1.0, slanted: false, stops: vec![(0.0, Color::WHITE.alpha(0.07)), (1.0, Color::WHITE.alpha(0.17))] };
-        let all = if ink && self.flush.get() { vec![] } else if ink { vec![thin] } else { edge(p).into_iter().filter(|l| !still || l.width <= 1.0).collect() };
+        let all = if ink && self.flush.get() {
+            vec![]
+        } else if ink {
+            vec![thin]
+        } else {
+            edge(p).into_iter().filter(|l| !still || l.width <= 1.0).collect()
+        };
         for l in all {
             lines.Append(&self.line(&l, s.scale)?)?;
         }

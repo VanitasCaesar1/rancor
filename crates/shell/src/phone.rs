@@ -1,9 +1,9 @@
 //! The iPhone next to the computer: its notifications go among those of Windows, its music into the island, its
 //! calls and messages get a place of their own.
 use crate::app::{App, Tick};
+use crate::jobs::Msg;
 use crate::state::*;
 use crate::views::topic;
-use crate::jobs::Msg;
 use rancor_core::config;
 use rancor_core::edit::TextBox;
 use rancor_core::phone::ams::{Do, Player};
@@ -376,7 +376,20 @@ impl App {
             self.st.phone.asked = key.clone();
             crate::jobs::cover(&self.link, key, p.title.clone(), p.artist.clone(), p.duration);
         }
-        Track { app, cover, playing: p.playing, position: p.position, duration: p.duration, at: p.at, can_next: p.can(Do::Next), can_prev: p.can(Do::Prev), can_seek: false, sources: 1, title: p.title, artist: p.artist }
+        Track {
+            app,
+            cover,
+            playing: p.playing,
+            position: p.position,
+            duration: p.duration,
+            at: p.at,
+            can_next: p.can(Do::Next),
+            can_prev: p.can(Do::Prev),
+            can_seek: false,
+            sources: 1,
+            title: p.title,
+            artist: p.artist,
+        }
     }
     pub fn play_on(&mut self, c: media::Cmd) {
         if !self.st.on_phone() {
@@ -518,7 +531,15 @@ impl App {
 pub fn sample(st: &mut State) {
     st.cfg.phone.on = true;
     let now = st.now;
-    let m = |who: &str, ago: i64, mine: bool, text: &str| Message { handle: format!("{who}{ago}"), who: who.into(), name: String::new(), text: text.into(), at: now - ago * 60, mine, read: mine || ago > 30 };
+    let m = |who: &str, ago: i64, mine: bool, text: &str| Message {
+        handle: format!("{who}{ago}"),
+        who: who.into(),
+        name: String::new(),
+        text: text.into(),
+        at: now - ago * 60,
+        mine,
+        read: mine || ago > 30,
+    };
     let all = [
         m("+1 555 010 2030", 190, false, "Did you book the cabin already?"),
         m("+1 555 010 2030", 188, true, "Yes! Two nights, from Friday."),
@@ -537,7 +558,13 @@ pub fn sample(st: &mut State) {
         name: "iPhone".into(),
         battery: Some(84),
         talks: map::talks(&all),
-        people: vec![c("Mia Hansen", "+1 555 010 2030"), c("Noah Miller", "+1 555 010 7711"), c("Sam Ortiz", "sam@example.com"), c("Emil Berg", "+1 555 010 4242"), c("Camille Roy", "+1 555 010 9000")],
+        people: vec![
+            c("Mia Hansen", "+1 555 010 2030"),
+            c("Noah Miller", "+1 555 010 7711"),
+            c("Sam Ortiz", "sam@example.com"),
+            c("Emil Berg", "+1 555 010 4242"),
+            c("Camille Roy", "+1 555 010 9000"),
+        ],
         who: Some("+1 555 010 2030".into()),
         ..Default::default()
     };
@@ -564,7 +591,10 @@ mod tests {
     }
     #[test]
     fn a_notification_of_the_phone_is_one_like_any_other() {
-        let n = note(&Notice { uid: 7, app: "com.apple.MobileSMS".into(), name: "Messages".into(), title: "Zoë".into(), subtitle: "Trip".into(), body: "Hi".into(), at: Some(7200), ..Default::default() }, 3600);
+        let n = note(
+            &Notice { uid: 7, app: "com.apple.MobileSMS".into(), name: "Messages".into(), title: "Zoë".into(), subtitle: "Trip".into(), body: "Hi".into(), at: Some(7200), ..Default::default() },
+            3600,
+        );
         assert_eq!((n.id, n.at, n.body.as_str(), n.aumid.as_str()), (HIGH | 7, 3600, "Trip\nHi", SMS));
         assert!(is(&n));
     }

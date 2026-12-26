@@ -1056,7 +1056,8 @@ impl Surface {
         glass.flush(hangs)?;
         glass.style(style, &cx.st.pal)?;
         glass.set_anchor(anchor.0, anchor.1)?;
-        let mut s = Surface { what: what.clone(), key: views::key(cx.st, what), page: Page::new(cx, &glass)?, glass, old: vec![], rect: r, wider: Cell::new([0.0; 4]), joined: Cell::new(false), hangs };
+        let mut s =
+            Surface { what: what.clone(), key: views::key(cx.st, what), page: Page::new(cx, &glass)?, glass, old: vec![], rect: r, wider: Cell::new([0.0; 4]), joined: Cell::new(false), hangs };
         s.glass.shade(s.dark(r), Duration::ZERO)?;
         s.glass.move_to(s.shape(cx.scale, r), None)?;
         s.page.paint(cx, &s.glass, what, r)?;

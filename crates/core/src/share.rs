@@ -27,7 +27,13 @@ pub fn read(head: &str, key: &str) -> Option<Ask> {
     if key.len() < 16 || !same(path.next()?, key) {
         return None;
     }
-    let mut out = Ask { how: how.into(), what: plain(path.next().unwrap_or("")), with: with.split('&').filter_map(|w| w.split_once('=')).map(|(k, v)| (plain(k), plain(v))).collect(), length: None, waits: false };
+    let mut out = Ask {
+        how: how.into(),
+        what: plain(path.next().unwrap_or("")),
+        with: with.split('&').filter_map(|w| w.split_once('=')).map(|(k, v)| (plain(k), plain(v))).collect(),
+        length: None,
+        waits: false,
+    };
     for l in lines {
         let Some((k, v)) = l.split_once(':') else { continue };
         let v = v.trim();
@@ -182,7 +188,18 @@ mod tests {
     }
     #[test]
     fn names_stay_where_they_are() {
-        for (a, b) in [("..\\..\\x.exe", "x.exe"), ("../../etc/passwd", "passwd"), ("a:b?.txt", "a_b_.txt"), ("..", "File"), ("", "File"), ("nul.txt", "_nul.txt"), ("COM1", "_COM1"), (".hidden", "hidden"), ("x. . ", "x"), ("IMG 1.HEIC", "IMG 1.HEIC")] {
+        for (a, b) in [
+            ("..\\..\\x.exe", "x.exe"),
+            ("../../etc/passwd", "passwd"),
+            ("a:b?.txt", "a_b_.txt"),
+            ("..", "File"),
+            ("", "File"),
+            ("nul.txt", "_nul.txt"),
+            ("COM1", "_COM1"),
+            (".hidden", "hidden"),
+            ("x. . ", "x"),
+            ("IMG 1.HEIC", "IMG 1.HEIC"),
+        ] {
             assert_eq!(name(a), b, "{a}");
         }
         let long = name(&format!("{}.jpeg", "ż".repeat(300)));

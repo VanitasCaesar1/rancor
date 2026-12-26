@@ -348,7 +348,9 @@ fn items(st: &State, m: &Menu) -> Vec<Option<Item>> {
             let mut v = vec![];
             if let Some(l) = *l {
                 match (l, &st.track, &st.timer) {
-                    (Live::Music, Some(t), _) => v.push(i(if t.playing { g::PAUSE } else { g::PLAY }, if t.playing { tr("Pause") } else { tr("Play") }, Act::Media(rancor_platform::media::Cmd::Toggle))),
+                    (Live::Music, Some(t), _) => {
+                        v.push(i(if t.playing { g::PAUSE } else { g::PLAY }, if t.playing { tr("Pause") } else { tr("Play") }, Act::Media(rancor_platform::media::Cmd::Toggle)))
+                    }
                     (Live::Timer, _, Some(t)) => {
                         v.push(i(if t.paused.is_some() { g::PLAY } else { g::PAUSE }, if t.paused.is_some() { tr("Resume") } else { tr("Pause") }, Act::TimerPause));
                         v.push(i(g::CLOSE, tr("End"), Act::TimerStop));

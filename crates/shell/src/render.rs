@@ -217,7 +217,8 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
                 _ => What::Clips,
             }
         }
-        "live-music" | "live-timer" | "live-next" | "live-agents" | "live-loads" | "live-rest" | "live-two" | "live-shelf" | "live-drop" | "live-day" | "live-empty" | "live-mirror" | "live-send" | "live-sent" | "live-aim" | "live-phone" | "isle" | "open-music" | "open-timer" | "open-rest" | "open-shelf" | "open-day" | "open-drop" => {
+        "live-music" | "live-timer" | "live-next" | "live-agents" | "live-loads" | "live-rest" | "live-two" | "live-shelf" | "live-drop" | "live-day" | "live-empty" | "live-mirror" | "live-send"
+        | "live-sent" | "live-aim" | "live-phone" | "isle" | "open-music" | "open-timer" | "open-rest" | "open-shelf" | "open-day" | "open-drop" => {
             st.cfg.bar.style = rancor_core::config::Style::Mac;
             st.code = None;
             let track = st.track.take();
@@ -393,7 +394,11 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
                     "music" => st.track = track,
                     "title" => (st.track, st.named) = (track, Some(soon)),
                     "power" | "empty" => {
-                        st.battery = Some(os::power::Battery { percent: if mode == "power" { 82 } else { 10 }, plugged: mode == "power", ..st.battery.unwrap_or(os::power::Battery { percent: 0, charging: false, plugged: false, saver: false, minutes: None }) });
+                        st.battery = Some(os::power::Battery {
+                            percent: if mode == "power" { 82 } else { 10 },
+                            plugged: mode == "power",
+                            ..st.battery.unwrap_or(os::power::Battery { percent: 0, charging: false, plugged: false, saver: false, minutes: None })
+                        });
                         st.flash = Some((Flash::Power, soon));
                     }
                     "call" | "talking" => {

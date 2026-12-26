@@ -10,9 +10,9 @@ use rancor_core::phone::{ams, ancs, map::Message, vcard::Contact};
 use std::sync::mpsc::{channel, RecvTimeoutError, Sender};
 use std::time::{Duration, Instant};
 use windows::core::Result;
+use windows::Devices::Enumeration::DevicePairingRequestedEventArgs;
 use windows::Foundation::Deferral;
 use windows::Storage::Streams::{DataReader, DataWriter, IBuffer};
-use windows::Devices::Enumeration::DevicePairingRequestedEventArgs;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Place {
@@ -51,7 +51,10 @@ pub enum Failed {
 }
 pub enum Cmd {
     /// What an answer to a notification does is up to the app: take the call or decline it, or only put it away.
-    Act { uid: u32, yes: bool },
+    Act {
+        uid: u32,
+        yes: bool,
+    },
     Do(ams::Do),
     /// Be found by phones, and look for them.
     Meet(bool),
@@ -61,7 +64,10 @@ pub enum Cmd {
     Retry,
     Messages,
     Text(String),
-    Send { to: String, text: String },
+    Send {
+        to: String,
+        text: String,
+    },
     Contacts,
 }
 #[derive(Clone, Debug)]
@@ -112,7 +118,26 @@ impl Phone {
         let own = tx.clone();
         let address = u64::from_str_radix(address, 16).ok().filter(|a| *a != 0);
         thread("phone", move || {
-            let mut s = Shell { tx: own, post, address, n: 0, state: None, link: None, opening: false, waiting: None, met: None, ask: None, pairing: false, session: Default::default(), late: None, player: Default::default(), car: None, wait: FIRST, next: Instant::now(), name: String::new() };
+            let mut s = Shell {
+                tx: own,
+                post,
+                address,
+                n: 0,
+                state: None,
+                link: None,
+                opening: false,
+                waiting: None,
+                met: None,
+                ask: None,
+                pairing: false,
+                session: Default::default(),
+                late: None,
+                player: Default::default(),
+                car: None,
+                wait: FIRST,
+                next: Instant::now(),
+                name: String::new(),
+            };
             loop {
                 let now = Instant::now();
                 if s.late.is_some_and(|t| t <= now) {

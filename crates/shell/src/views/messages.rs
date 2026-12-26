@@ -264,7 +264,11 @@ pub fn body(ui: &mut Ui) {
                 let empty = text.is_empty();
                 let say = if empty { tr("Picture or attachment") } else { text };
                 let col = if m.mine { Color::WHITE } else { c.text };
-                ui.p.text(say, rect(r.x + 13.5, r.y + 6.5, tw + 2.0, r.h - 13.0), TextStyle { size: LINE, weight: 400, align: Align::Left, color: if empty { col.alpha(0.6) } else { col }, wrap: true });
+                ui.p.text(
+                    say,
+                    rect(r.x + 13.5, r.y + 6.5, tw + 2.0, r.h - 13.0),
+                    TextStyle { size: LINE, weight: 400, align: Align::Left, color: if empty { col.alpha(0.6) } else { col }, wrap: true },
+                );
                 if !empty {
                     ui.spot(r, &format!("{}: {text}", tr("Copy")), 17.0, Act::Copy(text.to_string()));
                 }
@@ -331,7 +335,12 @@ fn files(l: &mut List) {
     }
     l.note(tr("Windows asks once whether Rancor may be reached: allow it for private networks. Only those who have this address get in, and only from the same Wi-Fi. It is not encrypted, so use it at home and not in a café."));
     if s.public {
-        l.button(tr("Windows takes this network for a public one"), tr("Its firewall then keeps the phone out. If it is yours, make it a private one"), tr("Open"), Act::Url("ms-settings:network".into()));
+        l.button(
+            tr("Windows takes this network for a public one"),
+            tr("Its firewall then keeps the phone out. If it is yours, make it a private one"),
+            tr("Open"),
+            Act::Url("ms-settings:network".into()),
+        );
     }
     l.button(tr("A new address"), tr("The old one stops working"), tr("Change"), Act::Share(Hand::Fresh));
 }

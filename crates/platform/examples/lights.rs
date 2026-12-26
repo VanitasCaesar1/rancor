@@ -1,5 +1,6 @@
 //! `lights <out.png>`: open Notepad's kind of window (this example's own), put the buttons on, take a picture of its
 //! title bar only, press each, and measure how long it takes until they stand after a move.
+#![allow(clippy::zombie_processes)]
 use rancor_platform::{image, lights, util, wins};
 use std::time::{Duration, Instant};
 use windows::core::w;

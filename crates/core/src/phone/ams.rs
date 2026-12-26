@@ -31,7 +31,19 @@ pub struct Player {
 }
 impl Default for Player {
     fn default() -> Self {
-        Player { app: String::new(), title: String::new(), artist: String::new(), album: String::new(), playing: false, rate: 1.0, position: 0.0, duration: 0.0, volume: None, at: Instant::now(), can: 0 }
+        Player {
+            app: String::new(),
+            title: String::new(),
+            artist: String::new(),
+            album: String::new(),
+            playing: false,
+            rate: 1.0,
+            position: 0.0,
+            duration: 0.0,
+            volume: None,
+            at: Instant::now(),
+            can: 0,
+        }
     }
 }
 /// What is to be written to `Entity Update` to be told about everything we show.

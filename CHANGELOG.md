@@ -14,7 +14,7 @@ What is under a version here becomes the text of its release. Everything up to 0
 - **Your iPhone next to the computer** (first version, off at first). Over Bluetooth, with nothing installed on the phone: its
   notifications, calls to accept or decline, its music, its battery, and messages to read and to write. Turn it on and pair it under
   *Settings → iPhone*. The sound of a call stays on the phone. It has not met a real iPhone yet, so
-  [tell us](https://github.com/VanitasCaesar1/rancor/issues) how it goes with yours.
+  [tell us](https://github.com/Bloom-Corp/rancor/issues) how it goes with yours.
 - **Files over Wi-Fi, with any phone** (off at first). Scan the square code and a page opens in the browser of the phone: photos, files and
   texts, both ways, inside your own network. Hold files over the island and drop them on *Send to the phone*.
 - **Files instead of the Windows dialog** when a program wants to open or save something.
@@ -45,7 +45,7 @@ All of this has its own switch, and quitting Rancor puts Windows back the way it
 - **A first minute worth having.** Three claws tear the old desktop open, the name falls into the gap, and the bar arrives on top. Then
   five short steps: the shape, the glass, what it may take over, and six keys to remember. Whatever you choose is on the screen at
   once. The claws close again when you are done. You can see it all again under *Settings → About → Welcome*.
-- **One line to install it.** In PowerShell or Terminal: `irm https://vanitascaesar1.github.io/rancor/install.ps1 | iex`. It fetches the latest
+- **One line to install it.** In PowerShell or Terminal: `irm https://bloom-corp.github.io/rancor/install.ps1 | iex`. It fetches the latest
   release from GitHub, checks it against its SHA-256 and sets it up for you only. The setup file is still there for everybody else.
 
 ### Better

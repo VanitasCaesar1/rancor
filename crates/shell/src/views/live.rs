@@ -690,7 +690,13 @@ fn calendar(ui: &mut Ui, r: Rect) {
         let on = i == 3;
         let short = rancor_core::i18n::weekday_short(d.weekday()).to_uppercase();
         ui.center(&short, rect(x.x - 6.0, x.y + 1.0, x.w + 12.0, 13.0), 9.0, 600, if on { BLUE.mix(Color::WHITE, 0.25) } else { c.text.alpha(0.5 - far * 0.09) });
-        ui.center(&format!("{:02}", d.d), rect(x.x - 6.0, x.y + 15.0, x.w + 12.0, 24.0), if on { 21.0 } else { 15.0 }, 600, if on { BLUE.mix(Color::WHITE, 0.12) } else { c.text.alpha(0.86 - far * 0.17) });
+        ui.center(
+            &format!("{:02}", d.d),
+            rect(x.x - 6.0, x.y + 15.0, x.w + 12.0, 24.0),
+            if on { 21.0 } else { 15.0 },
+            600,
+            if on { BLUE.mix(Color::WHITE, 0.12) } else { c.text.alpha(0.86 - far * 0.17) },
+        );
     }
     a.cut_top(9.0);
     ui.p.fill(rect(a.x, a.y, a.w, 1.0), 0.0, c.line);
@@ -1002,7 +1008,11 @@ fn phone(ui: &mut Ui, r: Rect) {
         chip(ui, &mut low, g::CLOSE, tr("Take it all back"), Act::Share(Hand::Back(None)));
     }
     if s.offers.is_empty() {
-        let (title, sub) = if s.open() { (tr("The phone is on the page"), tr("Drop files on the island and they show up there")) } else { (tr("Point the camera of the phone at it"), tr("Files, photos and texts, both ways, in the same Wi-Fi")) };
+        let (title, sub) = if s.open() {
+            (tr("The phone is on the page"), tr("Drop files on the island and they show up there"))
+        } else {
+            (tr("Point the camera of the phone at it"), tr("Files, photos and texts, both ways, in the same Wi-Fi"))
+        };
         ui.text(title, rect(a.x, a.y + 24.0, a.w, 20.0), 14.0, 600, c.text);
         return ui.text(sub, rect(a.x, a.y + 45.0, a.w, 17.0), 12.0, 400, c.dim);
     }

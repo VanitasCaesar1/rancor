@@ -3,9 +3,9 @@
 A glass shell for Windows 11. It takes the place of the taskbar, the Start menu, Alt+Tab, the quick settings and the notification centre,
 and brings its own files, preview and screenshots. One small native program written in Rust, drawn by the compositor Windows itself uses.
 
-**[Have a look at it](https://vanitascaesar1.github.io/rancor/)** · [Trailer](https://vanitascaesar1.github.io/rancor/#film) · [Download](../../releases/latest) · [What has changed](CHANGELOG.md)
+**[Have a look at it](https://bloom-corp.github.io/rancor/)** · [Trailer](https://bloom-corp.github.io/rancor/#film) · [Download](../../releases/latest) · [What has changed](CHANGELOG.md)
 
-[![The trailer, 40 seconds](site/img/film.jpg)](https://vanitascaesar1.github.io/rancor/#film)
+[![The trailer, 40 seconds](site/img/film.jpg)](https://bloom-corp.github.io/rancor/#film)
 
 ![A menu bar, a dock and the Notification Centre](docs/images/desk.jpg)
 
@@ -16,7 +16,7 @@ and brings its own files, preview and screenshots. One small native program writ
 Open *Terminal* or *PowerShell* and paste this line:
 
 ```powershell
-irm https://vanitascaesar1.github.io/rancor/install.ps1 | iex
+irm https://bloom-corp.github.io/rancor/install.ps1 | iex
 ```
 
 It fetches the latest release, compares it with its SHA-256 and installs it. [Read it first](site/install.ps1) if you like; it is short.

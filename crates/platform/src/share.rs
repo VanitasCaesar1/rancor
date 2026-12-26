@@ -10,8 +10,8 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering::SeqCst};
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
 use windows::Win32::Networking::NetworkListManager::{INetwork, INetworkListManager, NetworkListManager, NLM_ENUM_NETWORK_CONNECTED, NLM_NETWORK_CATEGORY_PUBLIC};
-use windows::Win32::System::Com::{CoCreateInstance, CLSCTX_ALL};
 use windows::Win32::Security::Cryptography::{BCryptGenRandom, BCRYPT_USE_SYSTEM_PREFERRED_RNG};
+use windows::Win32::System::Com::{CoCreateInstance, CLSCTX_ALL};
 
 const PORT: u16 = 47811;
 const HEAD: usize = 16 << 10;
@@ -107,7 +107,17 @@ impl Share {
         // The same place every time, so that a page on the home screen still finds it.
         let l = any(PORT).or_else(|_| any(PORT + 1)).or_else(|_| any(0))?;
         let port = l.local_addr()?.port();
-        let inner = Arc::new(Inner { key: key.into(), computer: computer.into(), dir: dir.into(), icon, things: Default::default(), news: Condvar::new(), stop: AtomicBool::new(false), busy: AtomicUsize::new(0), post });
+        let inner = Arc::new(Inner {
+            key: key.into(),
+            computer: computer.into(),
+            dir: dir.into(),
+            icon,
+            things: Default::default(),
+            news: Condvar::new(),
+            stop: AtomicBool::new(false),
+            busy: AtomicUsize::new(0),
+            post,
+        });
         let i = inner.clone();
         thread("share", move || {
             for s in l.incoming() {
