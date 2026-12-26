@@ -28,6 +28,7 @@ pub mod notify;
 pub mod offers;
 pub mod pad;
 pub mod pdf;
+pub mod phone;
 pub mod power;
 pub mod privacy;
 pub mod procs;
