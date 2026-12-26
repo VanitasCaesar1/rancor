@@ -43,8 +43,9 @@ impl App {
                 if st.activity.apps && windows.is_empty() {
                     return None;
                 }
-                let id = windows.first().and_then(|w| st.owner.get(&w.hwnd));
-                let name = id.map(|i| st.app_name(i)).unwrap_or_else(|| p.name.clone());
+                let ours = p.exe.to_lowercase() == own;
+                let id = windows.first().filter(|_| !ours).and_then(|w| st.owner.get(&w.hwnd));
+                let name = if ours { rancor_core::APP.to_string() } else { id.map(|i| st.app_name(i)).unwrap_or_else(|| p.name.clone()) };
                 let file = p.exe.rsplit('\\').next().unwrap_or_default();
                 if !q.is_empty() && !small(&name).contains(&q) && !small(file).contains(&q) {
                     return None;
@@ -57,7 +58,7 @@ impl App {
                     },
                     name,
                     windows: windows.iter().map(|w| w.hwnd).collect(),
-                    stays: p.vital() || p.exe.to_lowercase() == own,
+                    stays: p.vital() || ours,
                     p: p.clone(),
                 })
             })

@@ -1,7 +1,7 @@
 //! Themes: everything about how the computer looks and sounds, under one name. And what the lock screen is told.
 use crate::app::{file, App};
-use crate::views::topic;
 use crate::views::bar::{degrees, sky_glyph, utc};
+use crate::views::topic;
 use rancor_core::config::{Dress, Theme};
 use rancor_core::date::Date;
 use rancor_core::i18n::tr;

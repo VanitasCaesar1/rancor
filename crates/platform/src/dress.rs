@@ -11,8 +11,7 @@ const SYSTEM: &str = r"SOFTWARE\Microsoft\Windows\CurrentVersion\Control Panel\C
 /// The one Windows comes with is not among the sets.
 const PLAIN: &str = r"SOFTWARE\Microsoft\Windows\CurrentVersion\Control Panel\Cursors\Default";
 /// In the order in which a set lists them.
-const ROLES: [&str; 17] =
-    ["Arrow", "Help", "AppStarting", "Wait", "Crosshair", "IBeam", "NWPen", "No", "SizeNS", "SizeWE", "SizeNWSE", "SizeNESW", "SizeAll", "UpArrow", "Hand", "Pin", "Person"];
+const ROLES: [&str; 17] = ["Arrow", "Help", "AppStarting", "Wait", "Crosshair", "IBeam", "NWPen", "No", "SizeNS", "SizeWE", "SizeNWSE", "SizeNESW", "SizeAll", "UpArrow", "Hand", "Pin", "Person"];
 
 fn set_expand(path: &str, name: &str, value: &str) -> bool {
     let v: Vec<u16> = value.encode_utf16().chain([0]).collect();
