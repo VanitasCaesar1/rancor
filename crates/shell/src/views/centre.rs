@@ -87,6 +87,15 @@ fn height(st: &State, p: Piece) -> f32 {
         _ => SMALL,
     }
 }
+/// How large it is on the desktop.
+pub fn piece_size(st: &State, p: Piece) -> (f32, f32) {
+    let w = if small(p) { SMALL } else { W - PAD * 2.0 };
+    (w, height(st, p))
+}
+pub fn piece(ui: &mut Ui, p: Piece) {
+    let r = ui.p.area();
+    widget(ui, r, p)
+}
 fn agenda(st: &State) -> usize {
     st.agenda(st.day).len().clamp(1, 5)
 }

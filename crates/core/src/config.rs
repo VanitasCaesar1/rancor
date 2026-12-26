@@ -423,6 +423,14 @@ impl Default for Tiles {
     }
 }
 
+/// A widget on the desktop, and where: how much of the free space is left of it and above it. Without that it finds a place.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Put {
+    pub piece: Piece,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub at: Option<(f32, f32)>,
+}
+
 /// Our own icons on the desktop, in place of those of Windows.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -437,11 +445,23 @@ pub struct Desktop {
     pub live: String,
     /// It also moves while the computer runs on its battery.
     pub live_on_battery: bool,
+    /// With or without the icons.
+    pub widgets: Vec<Put>,
 }
 impl Default for Desktop {
     fn default() -> Self {
-        Self { on: false, right: true, size: 64, stacks: false, live: String::new(), live_on_battery: false }
+        Self { on: false, right: true, size: 64, stacks: false, live: String::new(), live_on_battery: false, widgets: vec![] }
     }
+}
+
+/// What the process with the desktop is told.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Asked {
+    #[serde(flatten)]
+    pub look: Desktop,
+    /// Where widgets lie, in pixels of its window.
+    #[serde(default)]
+    pub busy: Vec<[i32; 4]>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -661,6 +681,11 @@ impl Config {
         }
         self.tiles.gap = self.tiles.gap.min(24);
         self.desktop.size = self.desktop.size.clamp(40, 128);
+        let mut there = vec![];
+        self.desktop.widgets.retain(|w| !there.contains(&w.piece) && (there.push(w.piece), true).1);
+        for w in &mut self.desktop.widgets {
+            w.at = w.at.filter(|(x, y)| x.is_finite() && y.is_finite()).map(|(x, y)| (x.clamp(0.0, 1.0), y.clamp(0.0, 1.0)));
+        }
         self.alerts.seconds = self.alerts.seconds.clamp(2, 60);
         self.home.focus_minutes = self.home.focus_minutes.clamp(1, 240);
     }
@@ -687,6 +712,7 @@ mod tests {
         c.bar.icons.insert("app".into(), "C:\\x.png".into());
         c.weather.town = Some(Town { name: "Łódź".into(), region: "PL".into(), lat: 51.7, lon: 19.4 });
         c.bar.pins = Some(vec!["a".into()]);
+        c.desktop.widgets = vec![Put { piece: Piece::Weather, at: Some((0.25, 0.5)) }, Put { piece: Piece::Todo, at: None }];
         assert_eq!(Config::parse(&toml::to_string_pretty(&c).unwrap()), c);
     }
     #[test]

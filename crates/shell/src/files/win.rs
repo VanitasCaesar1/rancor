@@ -167,14 +167,10 @@ unsafe extern "system" fn proc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT
             match m {
                 WM_NCHITTEST => return LRESULT(HTCLIENT as isize),
                 WM_NCCALCSIZE | WM_GETMINMAXINFO => return DefWindowProcW(h, m, w, l),
-                // It stays below all other windows, also when it is clicked.
+                // It stays below all other windows, also when it is clicked: only `lie_down` moves it.
                 WM_WINDOWPOSCHANGING => {
                     let p = &mut *(l.0 as *mut WINDOWPOS);
-                    if rancor_platform::desk::RAISED.load(Relaxed) {
-                        p.flags |= SWP_NOZORDER;
-                    } else {
-                        p.hwndInsertAfter = HWND_BOTTOM;
-                    }
+                    p.flags |= SWP_NOZORDER;
                     return LRESULT(0);
                 }
                 WM_DISPLAYCHANGE | WM_DPICHANGED => {

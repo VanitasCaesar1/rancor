@@ -68,6 +68,7 @@ pub fn title(st: &State, w: &What) -> String {
         What::Update => tr("New version").into(),
         What::Quick(_) => tr("Quick settings").into(),
         What::Weather => tr("Weather").into(),
+        What::Piece(p) => centre::label(*p).1.into(),
         What::Windows(id) => st.app_name(id),
         What::Stack(k, _) => stack::name(st, k),
         What::Carried(w) => st.wins.iter().find(|x| x.hwnd == *w).map_or(String::new(), |x| x.title.clone()),
@@ -110,6 +111,20 @@ pub fn topics(w: &What) -> u32 {
         What::Switcher => VIEW | ICONS | EDIT,
         What::Quick(_) => SOUND | NET | POWER | TRAY | ICONS | VIEW | EDIT | TIMER,
         What::Weather => WEATHER,
+        What::Piece(p) => {
+            use rancor_core::config::Piece as P;
+            match p {
+                P::Music => MEDIA,
+                P::Calendar => AGENDA | CLOCK | VIEW,
+                P::Weather => WEATHER,
+                P::Batteries => POWER | NET,
+                P::World => CLOCK,
+                P::Screen => SCREEN | CLOCK,
+                P::Todo => LISTS | EDIT,
+                P::Copied => LISTS | ICONS,
+                P::Timer => TIMER,
+            }
+        }
         What::Windows(_) | What::Carried(_) => APPS | ICONS,
         What::Stack(..) => SHELVES | ICONS | VIEW,
         What::Menu(_) => VIEW,
@@ -133,6 +148,7 @@ pub fn key(st: &State, w: &What) -> String {
         What::Island(i) => format!("{i:?}"),
         What::Home => format!("home{:?}{}", st.tab, st.month),
         What::Centre => format!("centre{}{}", st.month, st.arranging),
+        What::Piece(rancor_core::config::Piece::Calendar) => format!("calendar{}", st.month),
         What::Clips => format!("clips{:?}", st.sort),
         What::Emoji => format!("emoji{:?}", st.emoji.group),
         What::Start => format!("start{}", st.draft(Field::Search).is_empty()),
@@ -159,6 +175,7 @@ pub fn size(st: &State, sh: &Shared, ctx: Ctx, w: &What) -> (f32, f32) {
         What::Quick(q) => quick::size(st, ctx, *q),
         What::Widget(_) | What::Weather | What::Windows(_) => widgets::size(st, ctx, w),
         What::Carried(_) => widgets::PREVIEW,
+        What::Piece(p) => centre::piece_size(st, *p),
         What::Stack(k, d) => stack::size(st, ctx, k, d),
         What::Menu(m) => menu::size(st, sh, m),
         What::Label(t) => (sh.measure(t, 13.0, 400, None).0.min(420.0).ceil() + 26.0, 30.0),
@@ -197,6 +214,7 @@ pub fn radius(w: &What, h: f32) -> f32 {
         What::Island(_) => (h / 2.0).min(24.0),
         What::Menu(_) => 20.0,
         What::Carried(_) => 15.0,
+        What::Piece(_) => 18.0,
         What::Tip(_) => 11.0,
         What::Label(_) => 15.0,
         What::Stack(..) => 26.0,
@@ -221,6 +239,7 @@ pub fn draw(ui: &mut Ui, w: &What) {
         What::Switcher => switcher::draw(ui),
         What::Quick(q) => quick::draw(ui, *q),
         What::Widget(_) | What::Weather | What::Windows(_) | What::Carried(_) => widgets::draw(ui, w),
+        What::Piece(p) => centre::piece(ui, *p),
         What::Menu(m) => menu::draw(ui, m),
         What::Stack(k, d) => stack::draw(ui, k, d),
         What::Label(t) => {

@@ -109,33 +109,38 @@ pub fn free(h: isize) -> f32 {
     }
 }
 
-/// Whether the desktop of Windows lies over all windows right now, with ours on top of it.
-pub static RAISED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+/// Put a window right above another one.
+fn above(h: HWND, other: HWND) {
+    unsafe {
+        let before = GetWindow(other, GW_HWNDPREV).ok().filter(|x| !x.is_invalid());
+        if before != Some(h) {
+            let _ = SetWindowPos(h, Some(before.unwrap_or(HWND_TOP)), 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOSENDCHANGING | SWP_NOOWNERZORDER);
+        }
+    }
+}
+/// What lies on the desktop, below every window of a program: one that shows, one that takes the clicks. When
+/// they are in place already, this costs next to nothing.
+pub fn float(show: isize, input: isize) {
+    match ours().filter(|h| unsafe { IsWindowVisible(hwnd(*h)).as_bool() }) {
+        Some(d) => above(hwnd(input), hwnd(d)),
+        None => lie_down(input),
+    }
+    above(hwnd(show), hwnd(input));
+}
 
-/// “Show desktop” brings the desktop of Windows over all windows, ours among them. Then ours goes on top of it,
-/// otherwise it lies below everything else.
+/// Right above the desktop of Windows, wherever that is: mostly below all windows, but “show desktop” brings it
+/// over them. When it is there already, nothing is moved.
 pub fn lie_down(h: isize) {
     unsafe {
-        let me = hwnd(h);
-        let Ok(shell) = FindWindowW(w!("Progman"), None) else { return };
-        // Is any part of Explorer's desktop above us?
-        let mut above = None;
-        let mut w = GetWindow(me, GW_HWNDPREV).ok();
-        let mut n = 0;
-        while let Some(x) = w.filter(|x| !x.is_invalid() && n < 2000) {
-            if x == shell || (crate::wins::class(x) == "WorkerW" && IsWindowVisible(x).as_bool()) {
-                above = Some(x);
+        let Ok(mut shell) = FindWindowW(w!("Progman"), None) else { return };
+        // Explorer may keep its icons in another window above that one.
+        let mut w = GetWindow(shell, GW_HWNDPREV).ok();
+        while let Some(x) = w.filter(|x| !x.is_invalid()) {
+            if crate::wins::class(x) == "WorkerW" && IsWindowVisible(x).as_bool() {
+                shell = x;
             }
             w = GetWindow(x, GW_HWNDPREV).ok();
-            n += 1;
         }
-        RAISED.store(above.is_some(), std::sync::atomic::Ordering::Relaxed);
-        let flags = SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_NOSENDCHANGING;
-        let after = match above {
-            // Below whatever is right above the desktop, or on top if there is nothing.
-            Some(d) => GetWindow(d, GW_HWNDPREV).ok().filter(|x| !x.is_invalid()).unwrap_or(HWND_TOP),
-            None => HWND_BOTTOM,
-        };
-        let _ = SetWindowPos(me, Some(after), 0, 0, 0, 0, flags);
+        above(hwnd(h), shell);
     }
 }

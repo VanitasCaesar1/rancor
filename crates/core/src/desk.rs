@@ -8,12 +8,14 @@ use std::collections::{BTreeMap, HashSet};
 /// Column and row.
 pub type Slot = (u16, u16);
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Room {
     pub area: Rect,
     pub cell: (f32, f32),
     /// The first column is the last one of the screen, as on a Mac.
     pub right: bool,
+    /// Here lies something else, so icons stay away.
+    pub busy: Vec<Rect>,
 }
 impl Room {
     pub fn cols(&self) -> u16 {
@@ -33,7 +35,14 @@ impl Room {
         ((c.max(0.0) as u16).min(self.cols() - 1), (r.max(0.0) as u16).min(self.rows() - 1))
     }
     fn there(&self, s: Slot) -> bool {
-        s.0 < self.cols() && s.1 < self.rows()
+        s.0 < self.cols() && s.1 < self.rows() && self.open(s)
+    }
+    /// An icon does not fill its place, so a little may lie under the edge of it.
+    fn open(&self, s: Slot) -> bool {
+        self.busy.is_empty() || {
+            let r = self.of(s).inset(6.0, 6.0);
+            !self.busy.iter().any(|b| b.meets(&r))
+        }
     }
     /// Down each column, one after the other. When all is full, things lie on each other.
     pub fn nth(&self, i: usize) -> Slot {
@@ -43,13 +52,13 @@ impl Room {
     }
     fn free(&self, taken: &HashSet<Slot>) -> Slot {
         let n = self.cols() as usize * self.rows() as usize;
-        (0..n).map(|i| self.nth(i)).find(|s| !taken.contains(s)).unwrap_or(self.nth(taken.len()))
+        (0..n).map(|i| self.nth(i)).find(|s| !taken.contains(s) && self.open(*s)).unwrap_or(self.nth(taken.len()))
     }
     /// The free place nearest to this one.
     fn near(&self, s: Slot, taken: &HashSet<Slot>) -> Slot {
         let far = |q: Slot| (q.0 as f32 - s.0 as f32).abs() * self.cell.0 + (q.1 as f32 - s.1 as f32).abs() * self.cell.1;
         let n = self.cols() as usize * self.rows() as usize;
-        (0..n).map(|i| self.nth(i)).filter(|q| !taken.contains(q)).min_by(|a, b| far(*a).total_cmp(&far(*b))).unwrap_or(s)
+        (0..n).map(|i| self.nth(i)).filter(|q| !taken.contains(q) && self.open(*q)).min_by(|a, b| far(*a).total_cmp(&far(*b))).unwrap_or(s)
     }
 }
 
@@ -73,9 +82,57 @@ pub fn carry(at: &mut [Slot], which: &[usize], by: (i32, i32), room: &Room) {
     for i in which {
         let go = |v: u16, d: i32, n: u16| (v as i32 + d).clamp(0, n as i32 - 1) as u16;
         let to = (go(at[*i].0, by.0, room.cols()), go(at[*i].1, by.1, room.rows()));
-        at[*i] = if taken.contains(&to) { room.near(to, &taken) } else { to };
+        at[*i] = if taken.contains(&to) || !room.open(to) { room.near(to, &taken) } else { to };
         taken.insert(at[*i]);
     }
+}
+
+/// Between two widgets that lie next to each other.
+pub const GAP: f32 = 12.0;
+/// From how far they are drawn to the edges of each other.
+const PULL: f32 = 16.0;
+
+fn fits(r: Rect, others: &[Rect], area: Rect) -> bool {
+    let near = r.inset(1.0 - GAP, 1.0 - GAP);
+    r.x >= area.x - 0.5 && r.y >= area.y - 0.5 && r.right() <= area.right() + 0.5 && r.bottom() <= area.bottom() + 0.5 && !others.iter().any(|o| o.meets(&near))
+}
+/// Where a widget goes that nobody has put anywhere: down from the corner, column by column. `right`: from the right one.
+pub fn nook((w, h): (f32, f32), others: &[Rect], area: Rect, right: bool) -> Rect {
+    let mut xs = vec![area.x];
+    let mut ys = vec![area.y];
+    for o in others {
+        xs.extend([o.x, o.right() + GAP].map(|x| if right { area.x + area.right() - x - w } else { x }));
+        xs.push(if right { area.x + area.right() - o.right() } else { o.x });
+        if right {
+            xs.push(area.x + area.right() - (o.x - GAP));
+        }
+        ys.push(o.bottom() + GAP);
+    }
+    xs.sort_by(f32::total_cmp);
+    ys.sort_by(f32::total_cmp);
+    let at = |x: f32, y: f32| rect(if right { area.x + area.right() - x - w } else { x }, y, w, h);
+    xs.iter().flat_map(|x| ys.iter().map(move |y| (*x, *y))).map(|(x, y)| at(x, y)).find(|r| fits(*r, others, area)).unwrap_or(at(area.x, area.y))
+}
+/// Where a widget comes to lie when it is let go: in line with its neighbours, and on none of them.
+pub fn land(r: Rect, others: &[Rect], area: Rect) -> Rect {
+    let inside = |r: Rect| rect(r.x.min(area.right() - r.w).max(area.x), r.y.min(area.bottom() - r.h).max(area.y), r.w, r.h);
+    let pull = |v: f32, to: Vec<f32>| to.into_iter().filter(|t| (t - v).abs() <= PULL).min_by(|a, b| (a - v).abs().total_cmp(&(b - v).abs())).unwrap_or(v);
+    let mut xs = vec![area.x, area.right() - r.w];
+    let mut ys = vec![area.y, area.bottom() - r.h];
+    for o in others {
+        xs.extend([o.x, o.right() - r.w, o.right() + GAP, o.x - GAP - r.w]);
+        ys.extend([o.y, o.bottom() - r.h, o.bottom() + GAP, o.y - GAP - r.h]);
+    }
+    let to = inside(rect(pull(r.x, xs.clone()), pull(r.y, ys.clone()), r.w, r.h));
+    if fits(to, others, area) {
+        return to;
+    }
+    // On another one: the nearest place beside them.
+    xs.push(r.x);
+    ys.push(r.y);
+    let far = |a: &Rect| (a.x - r.x).hypot(a.y - r.y);
+    let all = xs.iter().flat_map(|x| ys.iter().map(move |y| rect(*x, *y, r.w, r.h)));
+    all.filter(|q| fits(*q, others, area)).min_by(|a, b| far(a).total_cmp(&far(b))).unwrap_or(inside(r))
 }
 
 /// The next thing in a direction. Things in the same row or column come before nearer ones aside of it.
@@ -206,7 +263,7 @@ pub fn key(path: &str) -> String {
 mod tests {
     use super::*;
     fn room(right: bool) -> Room {
-        Room { area: rect(10.0, 40.0, 1000.0, 500.0), cell: (100.0, 120.0), right }
+        Room { area: rect(10.0, 40.0, 1000.0, 500.0), cell: (100.0, 120.0), right, busy: vec![] }
     }
     fn item(name: &str, added: i64) -> Item {
         Item { name: name.into(), path: name.into(), kind: Kind::of(name, !name.contains('.')), size: 0, modified: 0, added, hidden: false, from: None }
@@ -272,5 +329,41 @@ mod tests {
         assert_eq!(stacked(&v, &[]), [Thing::Pile(Pile::Pictures, 3, false), Thing::One(3), Thing::One(2)]);
         assert_eq!(stacked(&v, &[Pile::Pictures])[..4], [Thing::Pile(Pile::Pictures, 3, true), Thing::One(1), Thing::One(4), Thing::One(0)]);
         assert_eq!(top(&v, Pile::Pictures, 2), [1, 4]);
+    }
+
+    #[test]
+    fn widgets_find_room_and_keep_their_distance() {
+        let area = rect(20.0, 50.0, 1500.0, 700.0);
+        for right in [false, true] {
+            let mut all: Vec<Rect> = vec![];
+            for s in [(360.0, 158.0), (175.0, 175.0), (175.0, 175.0), (360.0, 300.0), (360.0, 230.0), (175.0, 175.0)] {
+                let r = nook(s, &all, area, right);
+                assert!(fits(r, &all, area), "{r:?} {all:?}");
+                all.push(r);
+            }
+            assert_eq!(all[0].y, 50.0);
+            assert!(if right { all[0].right() == area.right() } else { all[0].x == area.x });
+            // Let go on another one it lies beside it, near one it lies in line with it, and outside it comes back in.
+            let (o, rest) = (all[0], all[1..].to_vec());
+            for (x, y) in [(500.0, 300.0), (all[3].x + 20.0, all[3].y + 30.0), (-400.0, 9000.0)] {
+                let r = land(rect(x, y, o.w, o.h), &rest, area);
+                assert!(fits(r, &rest, area), "{r:?}");
+            }
+        }
+        let one = [rect(400.0, 200.0, 175.0, 175.0)];
+        assert_eq!(land(rect(590.0, 207.0, 175.0, 175.0), &one, area), rect(587.0, 200.0, 175.0, 175.0));
+    }
+    #[test]
+    fn icons_make_room_for_what_lies_there() {
+        let mut m = room(false);
+        m.busy = vec![rect(10.0, 40.0, 150.0, 200.0)];
+        let keys: Vec<String> = (0..6).map(|i| i.to_string()).collect();
+        let kept = BTreeMap::from([("0".to_string(), (0, 0)), ("1".to_string(), (0, 3))]);
+        let v = settle(&keys, &kept, &m);
+        assert!(v.iter().all(|s| !m.of(*s).inset(6.0, 6.0).meets(&m.busy[0])), "{v:?}");
+        assert_eq!(v[1], (0, 3));
+        let mut at = vec![(3, 3)];
+        carry(&mut at, &[0], (-3, -3), &m);
+        assert!(m.there(at[0]));
     }
 }

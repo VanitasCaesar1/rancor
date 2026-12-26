@@ -217,6 +217,14 @@ fn items(st: &State, m: &Menu) -> Vec<Option<Item>> {
             }
             v
         }
+        Menu::Piece(p) => {
+            let p = *p;
+            vec![
+                bad(g::CLOSE, tr("Remove"), Act::Set(Rc::new(move |c| c.desktop.widgets.retain(|w| w.piece != p)))),
+                None,
+                i(g::ADD, tr("More widgets…"), Act::Open(What::Settings(Page::Desktop))),
+            ]
+        }
         Menu::Dock => {
             use rancor_core::config::{Edge, Hide};
             let b = &st.cfg.bar;

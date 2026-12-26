@@ -10,7 +10,7 @@ use crate::uia::Ask;
 use crate::views::topic;
 use crate::win::{self, Button, Ev, Look};
 use rancor_core::color::TINT;
-use rancor_core::config::{Edge, Island, Stack, GROWTH, ICON};
+use rancor_core::config::{Edge, Island, Piece, Stack, GROWTH, ICON};
 use rancor_core::dock::{Line, Thing};
 use rancor_core::edit::{Move, TextBox};
 use rancor_core::i18n::tr;
@@ -51,6 +51,8 @@ pub enum Grab {
     Menu(Instant, f32, f32),
     /// A window hanging on the pointer by its picture.
     Window,
+    /// A widget of the desktop: where it was pressed, where in it that is, and whether it moves by now.
+    Low(Piece, (f32, f32), (f32, f32), bool),
 }
 
 /// Something of ours that other programs can have.
@@ -86,7 +88,14 @@ const NOTCH: f32 = 92.0;
 
 impl App {
     fn index(&self, win: isize) -> Option<usize> {
-        self.screens.iter().position(|s| s.input == win)
+        self.screens.iter().position(|s| s.input == win || s.low.as_ref().is_some_and(|l| l.input == win))
+    }
+    /// The same for where the pointer is, which may be on the desktop below the windows.
+    fn reach(&mut self, win: isize) -> Option<usize> {
+        let n = self.index(win)?;
+        self.under = win;
+        self.screens[n].lower = self.screens[n].input != win;
+        Some(n)
     }
 
     pub fn input(&mut self, e: Ev) {
@@ -95,7 +104,7 @@ impl App {
             Ev::Leave(h) => {
                 self.corner = None;
                 // Automatic checks only pretend to have a pointer, so Windows says it is not here.
-                if matches!(self.grab, Grab::None) && !self.run.hands_off {
+                if matches!(self.grab, Grab::None) && !self.run.hands_off && self.under == h {
                     if let Some(n) = self.index(h) {
                         self.point(n, None);
                     }
@@ -158,7 +167,7 @@ impl App {
         true
     }
     fn moved(&mut self, h: isize, x: i32, y: i32) {
-        let Some(n) = self.index(h) else { return };
+        let Some(n) = self.reach(h) else { return };
         self.last = (self.screens[n].m.x + x, self.screens[n].m.y + y);
         if matches!(self.grab, Grab::Window) {
             return self.haul();
@@ -217,6 +226,12 @@ impl App {
                         self.grab = Grab::Island(i);
                         self.drag_island(n, i, x);
                     }
+                    (Slot::Low(p), _) if far > ISLAND_DRAG => {
+                        let (p, place, from) = (*p, *place, (*px, *py));
+                        self.feel(n, Slot::Low(p), place, None);
+                        self.hold_low(n, p, from);
+                        self.moved(h, (x * self.screens[n].scale) as i32, (y * self.screens[n].scale) as i32);
+                    }
                     (Slot::Pop, None) if far > WINDOW_DRAG && matches!(self.panel(), Some(What::Windows(_))) => {
                         let (place, px, py) = (*place, *px, *py);
                         let Some((Act::Window(win), r)) = self.screens[n].spot(Slot::Pop, place).map(|(s, r)| (s.act.clone(), r)) else { return };
@@ -253,7 +268,43 @@ impl App {
                 self.drag_island(n, i, x);
             }
             Grab::Window => {}
+            Grab::Low(p, from, grip, on) => {
+                let (p, grip) = (*p, *grip);
+                if *on || (x - from.0).hypot(y - from.1) > ISLAND_DRAG {
+                    if !*on {
+                        // From now on nobody looks for a place of their own any more.
+                        let ctx = self.screens[n].ctx;
+                        let all = layout::widgets(&self.st, ctx, None);
+                        self.keep_low(ctx, &all);
+                        self.screens[n].hold_piece(p, true, self.motion);
+                    }
+                    self.grab = Grab::Low(p, (x, y), grip, true);
+                    self.shown.piece = Some((p, (x - grip.0, y - grip.1)));
+                    self.dirty |= topic::PILL;
+                }
+            }
         }
+    }
+    fn hold_low(&mut self, n: usize, p: Piece, at: (f32, f32)) {
+        let Some(r) = self.screens[n].surface(Slot::Low(p)).map(|s| s.rect) else { return };
+        self.hide_tip();
+        self.grab = Grab::Low(p, at, (at.0 - r.x, at.1 - r.y), false);
+    }
+    /// It stays where it is let go.
+    fn drop_low(&mut self, n: usize, p: Piece) {
+        let Some((_, (x, y))) = self.shown.piece.take() else { return };
+        self.screens[n].hold_piece(p, false, self.motion);
+        let ctx = self.screens[n].ctx;
+        let mut all = layout::widgets(&self.st, ctx, Some((p, (x, y))));
+        let others: Vec<Rect> = all.iter().filter(|a| a.0 != p).map(|a| a.1).collect();
+        if let Some(me) = all.iter_mut().find(|a| a.0 == p) {
+            me.1 = rancor_core::desk::land(me.1, &others, layout::ground(&self.st, ctx));
+        }
+        self.keep_low(ctx, &all);
+    }
+    fn keep_low(&mut self, ctx: crate::ui::Ctx, all: &[(Piece, Rect)]) {
+        let v = layout::kept(&self.st, ctx, all);
+        self.set(|c| c.desktop.widgets.iter_mut().for_each(|w| w.at = v.iter().find(|a| a.piece == w.piece).and_then(|a| a.at)));
     }
 
     /// The window on the pointer follows it, and where it would go is marked.
@@ -540,7 +591,7 @@ impl App {
     }
 
     fn press(&mut self, h: isize, button: Button, x: i32, y: i32) {
-        let Some(n) = self.index(h) else { return };
+        let Some(n) = self.reach(h) else { return };
         if matches!(self.grab, Grab::Window) {
             // Any other button means "never mind".
             win::capture(None);
@@ -557,6 +608,29 @@ impl App {
             return;
         }
         let Some((slot, place)) = hit else { return };
+        if let Slot::Low(p) = slot {
+            if self.shown.panel.is_some() {
+                self.close(false);
+            }
+            let act = place.and_then(|a| self.screens[n].spot(slot, a)).map(|(s, _)| s.act.clone());
+            match (button, act) {
+                (Button::Right, _) => return self.open_menu(What::Menu(Menu::Piece(p)), self.screens[n].m.id, x, y),
+                // Nothing can be typed down there, so what is written goes into the list itself.
+                (Button::Left, Some(Act::Field(f))) => {
+                    self.open(What::Home, Some(self.screens[n].m.id), None);
+                    self.st.tab = if f == Field::Todo { Tab::Todo } else { Tab::All };
+                    self.set_field(Some(f));
+                    self.dirty |= topic::VIEW;
+                    return;
+                }
+                (Button::Left, None) => {
+                    win::capture(Some(h));
+                    return self.hold_low(n, p, (x, y));
+                }
+                (Button::Middle, _) => return,
+                _ => {}
+            }
+        }
         let Some((spot, r)) = place.and_then(|p| self.screens[n].spot(slot, p)).map(|(s, r)| (s.clone(), r)) else {
             // Between the things of a fan there is the desktop.
             if slot == Slot::Pop
@@ -642,7 +716,7 @@ impl App {
     }
 
     fn release(&mut self, h: isize, button: Button, x: i32, y: i32) {
-        let Some(n) = self.index(h) else { return };
+        let Some(n) = self.reach(h) else { return };
         if matches!(self.grab, Grab::Window) {
             self.moved(h, x, y);
         }
@@ -710,6 +784,7 @@ impl App {
                 self.dirty |= topic::VIEW;
             }
             Grab::Window => self.drop_window(),
+            Grab::Low(p, ..) => self.drop_low(n, p),
             _ => {}
         }
         self.point(n, Some((x, y)));
@@ -739,6 +814,11 @@ impl App {
             Grab::Window => {
                 self.shown.cargo = None;
                 self.dirty |= topic::VIEW;
+            }
+            Grab::Low(p, ..) => {
+                if let Some(n) = self.screens.iter().position(|s| s.low.is_some()) {
+                    self.drop_low(n, p);
+                }
             }
             Grab::Text(..) | Grab::Menu(..) => {}
         }

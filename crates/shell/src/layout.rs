@@ -3,7 +3,7 @@ use crate::state::{Pill, State};
 use crate::ui::Ctx;
 use crate::views::bar;
 use rancor_compose::painter::Shared;
-use rancor_core::config::{Edge, Hide, Island};
+use rancor_core::config::{Edge, Hide, Island, Piece};
 use rancor_core::dock::{things, Thing};
 use rancor_core::layout::{fit_apps, grow, row, Item, Placed};
 use rancor_core::{rect, Rect};
@@ -247,6 +247,48 @@ pub fn strips(st: &State, ctx: Ctx) -> [(Edge, f32); 2] {
         true => [(Edge::Top, MENU_H), (st.cfg.bar.side, if hide == Hide::Never { dock(st, ctx).h + 2.0 * DOCK_GAP } else { 0.0 })],
         _ => [(edge, if hide == Hide::Never { STRIP } else { 0.0 }), (Edge::Bottom, 0.0)],
     }
+}
+
+/// Where widgets can lie on the desktop: beside the bars.
+pub fn ground(st: &State, ctx: Ctx) -> Rect {
+    let mut r = rect(0.0, 0.0, ctx.w, ctx.h);
+    for (e, h) in strips(st, ctx) {
+        match e {
+            Edge::Top => _ = r.cut_top(h),
+            Edge::Bottom => _ = r.cut_bottom(h),
+            Edge::Left => _ = r.cut_left(h),
+            Edge::Right => _ = r.cut_right(h),
+        }
+    }
+    r.inset(16.0, 14.0)
+}
+/// The widgets of the desktop. `held`: one of them on the pointer, and its corner.
+pub fn widgets(st: &State, ctx: Ctx, held: Option<(Piece, (f32, f32))>) -> Vec<(Piece, Rect)> {
+    let area = ground(st, ctx);
+    let all: Vec<_> = st.cfg.desktop.widgets.iter().map(|w| (w, crate::views::centre::piece_size(st, w.piece))).collect();
+    let mut out: Vec<(Piece, Rect)> = vec![];
+    for (w, s) in &all {
+        if let Some((x, y)) = held.filter(|h| h.0 == w.piece).map(|h| h.1) {
+            out.push((w.piece, rect(x, y, s.0, s.1)));
+        } else if let Some((x, y)) = w.at {
+            out.push((w.piece, rect((area.x + (area.w - s.0) * x).round(), (area.y + (area.h - s.1) * y).round(), s.0, s.1)));
+        }
+    }
+    // Icons begin at the other side.
+    let right = st.cfg.desktop.on && !st.cfg.desktop.right;
+    for (w, s) in &all {
+        if !out.iter().any(|o| o.0 == w.piece) {
+            let others: Vec<Rect> = out.iter().map(|o| o.1).collect();
+            out.push((w.piece, rancor_core::desk::nook(*s, &others, area, right)));
+        }
+    }
+    out
+}
+/// The same as the settings keep it.
+pub fn kept(st: &State, ctx: Ctx, all: &[(Piece, Rect)]) -> Vec<rancor_core::config::Put> {
+    let a = ground(st, ctx);
+    let part = |v: f32, room: f32| if room > 1.0 { (v / room).clamp(0.0, 1.0) } else { 0.0 };
+    all.iter().map(|(p, r)| rancor_core::config::Put { piece: *p, at: Some((part(r.x - a.x, a.w - r.w), part(r.y - a.y, a.h - r.h))) }).collect()
 }
 
 /// Places in units of the interface, on a screen of `w`×`h` such units. Fills in `ctx.apps`.

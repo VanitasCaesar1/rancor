@@ -11,7 +11,7 @@ use crate::state::{Act, Field, What};
 use crate::surface::Place;
 use crate::ui::Role;
 use crate::win::{self, Ev};
-use rancor_core::config::Island;
+use rancor_core::config::{Island, Piece};
 use rancor_core::Rect;
 use rancor_platform::util::{hwnd, id as handle};
 use std::cell::RefCell;
@@ -80,6 +80,7 @@ fn surface_no(s: Slot) -> usize {
         Slot::Sheet => 2,
         Slot::Pop => 3,
         Slot::Sub => 4,
+        Slot::Low(p) => 100 + Piece::ALL.iter().position(|x| *x == p).unwrap_or(0),
         Slot::Bar(i) => 5 + Island::ALL.iter().position(|x| *x == i).unwrap_or(0),
     }
 }
@@ -96,6 +97,7 @@ pub fn decode(id: usize) -> Option<(Slot, Place)> {
         2 => Slot::Sheet,
         3 => Slot::Pop,
         4 => Slot::Sub,
+        n @ 100.. => Slot::Low(*Piece::ALL.get(n - 100)?),
         n => Slot::Bar(*Island::ALL.get(n.checked_sub(5)?)?),
     };
     let n = id & 0x3ffff;
@@ -104,9 +106,13 @@ pub fn decode(id: usize) -> Option<(Slot, Place)> {
 
 /// Copy what is shown now.
 pub fn publish(a: &App) {
-    let all = a.screens.iter().map(|s| {
+    let lows = a.screens.iter().filter_map(|s| Some((s, s.low.as_ref()?.input, true)));
+    let all = a.screens.iter().map(|s| (s, s.input, false)).chain(lows).map(|(s, win, low)| {
         let mut out = Snap::default();
-        let slots = [Slot::Sub, Slot::Menu, Slot::Sheet, Slot::Pop].into_iter().chain(s.bar.iter().map(|b| Slot::Bar(b.0)));
+        let slots: Vec<Slot> = match &s.low {
+            Some(l) if low => l.all.iter().map(|b| Slot::Low(b.0)).collect(),
+            _ => [Slot::Sub, Slot::Menu, Slot::Sheet, Slot::Pop].into_iter().chain(s.bar.iter().map(|b| Slot::Bar(b.0))).collect(),
+        };
         for slot in slots {
             let Some(f) = s.surface(slot).filter(|_| !matches!(slot, Slot::Bar(i) if !s.side.shows(i))) else { continue };
             let group = surface_no(slot) << 20 | GROUP;
@@ -137,10 +143,10 @@ pub fn publish(a: &App) {
                 });
             }
         }
-        if let Some((_, slot, p)) = a.focus.filter(|f| f.0 == s.input) {
+        if let Some((_, slot, p)) = a.focus.filter(|f| f.0 == win) {
             out.focus = encode(slot, p);
         }
-        (s.input, Rc::new(out))
+        (win, Rc::new(out))
     });
     let all: HashMap<_, _> = all.collect();
     SNAPS.set(all);
@@ -465,7 +471,7 @@ mod tests {
     use super::*;
     #[test]
     fn numbers_lead_back_to_places() {
-        let slots = [Slot::Sub, Slot::Menu, Slot::Sheet, Slot::Pop].into_iter().chain(Island::ALL.iter().map(|i| Slot::Bar(*i)));
+        let slots = [Slot::Sub, Slot::Menu, Slot::Sheet, Slot::Pop].into_iter().chain(Island::ALL.iter().map(|i| Slot::Bar(*i))).chain(Piece::ALL.map(Slot::Low));
         for s in slots {
             for p in [Place::Chrome(0), Place::Chrome(7), Place::Body(0), Place::Body(900)] {
                 assert_eq!(decode(encode(s, p)), Some((s, p)));

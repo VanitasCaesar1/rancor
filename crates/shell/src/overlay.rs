@@ -10,7 +10,7 @@ use rancor_compose::parts::{Frame, Lens};
 use rancor_compose::play::{Away, Carrier, Held, Touch};
 use rancor_compose::{Backdrop, Bitmap, Gfx, GlassStyle, Layer, Shot, Thumbs};
 use rancor_core::color::Color;
-use rancor_core::config::{Edge, Island, Spread};
+use rancor_core::config::{Edge, Island, Piece, Spread};
 use rancor_core::{rect, Rect};
 use rancor_motion::{Animated, Motion};
 use rancor_platform::arrange::Aim;
@@ -114,6 +114,8 @@ pub struct Shown {
     /// An island under the pointer while it is being dragged, and the pointer's place.
     pub held: Option<(Island, f32)>,
     pub cargo: Option<Cargo>,
+    /// A widget of the desktop on the pointer, and its corner.
+    pub piece: Option<(Piece, (f32, f32))>,
     /// A window the user pulls to an edge.
     pub aim: Option<Aim>,
     /// Something was just chosen from the menu.
@@ -128,6 +130,60 @@ pub enum Slot {
     Sheet,
     Pop,
     Bar(Island),
+    /// On the desktop, under all windows.
+    Low(Piece),
+}
+
+/// The widgets of the desktop: two windows of their own below all others, as above, and what is in them.
+pub struct Low {
+    show: isize,
+    pub input: isize,
+    _target: DesktopWindowTarget,
+    root: ContainerVisual,
+    pub all: Vec<(Piece, Surface)>,
+    region: Vec<(i32, i32, i32, i32, i32)>,
+}
+impl Low {
+    fn new(gfx: &Gfx, m: &Monitor) -> Result<Low> {
+        let (show, input) = win::pair(m.x, m.y, m.w, m.h, false)?;
+        let made = (|| {
+            let c = &gfx.compositor;
+            let target = unsafe { c.cast::<ICompositorDesktopInterop>()?.CreateDesktopWindowTarget(rancor_platform::util::hwnd(show), false)? };
+            let root = c.CreateContainerVisual()?;
+            target.SetRoot(&root)?;
+            Ok((target, root))
+        })();
+        match made {
+            Ok((_target, root)) => {
+                let l = Low { show, input, _target, root, all: vec![], region: vec![] };
+                l.lie_down();
+                win::visible(show, true);
+                win::visible(input, true);
+                l.lie_down();
+                Ok(l)
+            }
+            Err(e) => {
+                win::destroy(input);
+                win::destroy(show);
+                Err(e)
+            }
+        }
+    }
+    pub fn lie_down(&self) {
+        rancor_platform::desk::float(self.show, self.input);
+    }
+    /// Is enough of the desktop to be seen?
+    pub fn seen(&self) -> bool {
+        rancor_platform::desk::seen(self.show)
+    }
+}
+impl Drop for Low {
+    fn drop(&mut self) {
+        crate::uia::forget(self.input);
+        let _ = self._target.Close();
+        win::destroy(self.input);
+        win::destroy(self.show);
+    }
 }
 
 /// A minimised window in the dock. The window manager draws it on top of ours, so it is told where, again and again.
@@ -207,6 +263,9 @@ pub struct Overlay {
     /// Something is full screen here, and the edge belongs to it.
     kept_off: bool,
     hide_at: Option<Instant>,
+    pub low: Option<Low>,
+    /// The pointer is on the desktop, not on what lies above the windows.
+    pub lower: bool,
 }
 
 impl Overlay {
@@ -215,7 +274,7 @@ impl Overlay {
         let s = match seat {
             Some(s) => s,
             None => {
-                let (show, input) = win::pair(m.x, m.y, m.w, m.h)?;
+                let (show, input) = win::pair(m.x, m.y, m.w, m.h, true)?;
                 Ground { show, input, strips: [None, None] }
             }
         };
@@ -295,6 +354,8 @@ impl Overlay {
             unseen: false,
             kept_off: false,
             hide_at: None,
+            low: None,
+            lower: false,
         };
         win::visible(show, true);
         win::visible(input, true);
@@ -334,6 +395,9 @@ impl Overlay {
         self.style = GlassStyle::new(&self.gfx, backdrop, self.scale, Self::shadow(st))?;
         let cx = Cx { gfx: &self.gfx, st, motion, ctx: self.ctx, scale: self.scale, lens: &self.lens };
         for s in self.bar.iter_mut().map(|b| &mut b.1).chain([&mut self.pop, &mut self.sheet, &mut self.menu, &mut self.sub, &mut self.tip, &mut self.cargo].into_iter().flatten()) {
+            s.redo(&cx, &self.style)?;
+        }
+        for (_, s) in self.low.iter_mut().flat_map(|l| &mut l.all) {
             s.redo(&cx, &self.style)?;
         }
         self.target = None;
@@ -384,6 +448,59 @@ impl Overlay {
         self.strips = [None, None];
     }
 
+    /// Bring the widgets of the desktop in line with the state.
+    fn lay_out(&mut self, st: &State, motion: Motion, held: Option<(Piece, (f32, f32))>, dirty: u32) -> Result<()> {
+        if st.monitor != self.m.id || st.cfg.desktop.widgets.is_empty() {
+            self.low = None;
+            return Ok(());
+        }
+        let want = layout::widgets(st, self.ctx, held);
+        if self.low.is_none() {
+            self.low = Some(Low::new(&self.gfx, &self.m)?);
+        }
+        let Some(low) = &mut self.low else { return Ok(()) };
+        let cx = Cx { gfx: &self.gfx, st, motion, ctx: self.ctx, scale: self.scale, lens: &self.lens };
+        let mut old = std::mem::take(&mut low.all);
+        for (p, r) in &want {
+            let what = What::Piece(*p);
+            let s = match old.iter().position(|o| o.0 == *p) {
+                Some(i) => {
+                    let mut s = old.remove(i).1;
+                    let on = held.is_some_and(|h| h.0 == *p);
+                    s.update(&cx, &what, *r, dirty, if on { None } else { motion.panel() })?;
+                    s
+                }
+                None => {
+                    let s = Surface::new(&cx, &self.style, (self.m.w as f32, self.m.h as f32), &what, *r, (0.5, 0.5))?;
+                    low.root.Children()?.InsertAtTop(&s.glass.root)?;
+                    s.glass.pop_in(px(*r, self.scale).center_point(), 0.92, motion.popover())?;
+                    s
+                }
+            };
+            low.all.push((*p, s));
+        }
+        for (_, s) in old {
+            s.glass.pop_out(motion.popover())?;
+            self.leaving.push((s, None));
+        }
+        let k = self.scale;
+        let v: Vec<_> = low.all.iter().map(|(_, s)| px(s.rect, k)).map(|r| (r.x as i32, r.y as i32, r.right() as i32, r.bottom() as i32, (18.0 * k) as i32)).collect();
+        if v != low.region {
+            win::region(low.input, &v);
+            low.region = v;
+        }
+        Ok(())
+    }
+    /// The one in the hand lies above the others, and is a little larger.
+    pub fn hold_piece(&self, p: Piece, on: bool, motion: Motion) {
+        let Some(l) = &self.low else { return };
+        if let Some((_, s)) = l.all.iter().find(|a| a.0 == p) {
+            if on {
+                let _ = l.root.Children().and_then(|c| c.Remove(&s.glass.root).and_then(|_| c.InsertAtTop(&s.glass.root)));
+            }
+            let _ = s.glass.lift(if on && !motion.reduced { (-4.0 * self.scale).round() } else { 0.0 }, motion.feedback());
+        }
+    }
     /// Bring everything on this screen in line with the state.
     pub fn refresh(&mut self, st: &State, motion: Motion, shown: &Shown, dirty: u32) -> Result<()> {
         let sh = self.gfx.shared.clone();
@@ -572,6 +689,7 @@ impl Overlay {
             let under = self.bar.iter().filter(|b| self.side.shows(b.0)).map(|b| &b.1).chain([&self.pop, &self.sheet].into_iter().flatten());
             m.glass.on_glass(under.into_iter().any(|s| s.rect.meets(&m.rect)), &self.style)?;
         }
+        self.lay_out(st, motion, shown.piece, dirty)?;
         self.tip_from = tip.as_ref().filter(|_| st.mac() && tip_edge != Edge::Top).map(|p| (p.from, self.tip.as_ref().map_or((0.0, 0.0), |s| (s.rect.w, s.rect.h))));
         self.windows_here(motion);
         self.haul(st, motion, shown.cargo.as_ref(), shown.aim.as_ref(), dirty)?;
@@ -829,6 +947,7 @@ impl Overlay {
             Slot::Sheet => self.sheet.as_ref(),
             Slot::Pop => self.pop.as_ref(),
             Slot::Bar(i) => self.bar.iter().find(|b| b.0 == i).map(|b| &b.1),
+            Slot::Low(p) => self.low.as_ref()?.all.iter().find(|b| b.0 == p).map(|b| &b.1),
         }
     }
     /// Do something to a surface that may paint.
@@ -840,11 +959,15 @@ impl Overlay {
             Slot::Sheet => self.sheet.as_mut(),
             Slot::Pop => self.pop.as_mut(),
             Slot::Bar(i) => self.bar.iter_mut().find(|b| b.0 == i).map(|b| &mut b.1),
+            Slot::Low(p) => self.low.as_mut()?.all.iter_mut().find(|b| b.0 == p).map(|b| &mut b.1),
         }?;
         Some(f(&cx, surface))
     }
     /// What is at a point, from the top layer down.
     pub fn hit(&self, st: &State, x: f32, y: f32) -> Option<(Slot, Option<Place>)> {
+        if self.lower {
+            return self.low.as_ref()?.all.iter().rev().find_map(|(p, s)| s.local(x, y).map(|(lx, ly)| (Slot::Low(*p), s.page.hit(lx, ly))));
+        }
         let mut slots = vec![Slot::Sub, Slot::Menu, Slot::Sheet, Slot::Pop];
         // An open panel covers its neighbours.
         let (open, rest): (Vec<_>, Vec<_>) = self.bar.iter().filter(|b| self.side.shows(b.0)).partition(|b| !matches!(b.1.what, What::Island(_)));
@@ -1094,6 +1217,9 @@ impl Overlay {
         for s in self.bar.iter_mut().map(|b| &mut b.1).chain([&mut self.pop, &mut self.sheet, &mut self.menu, &mut self.sub, &mut self.tip, &mut self.cargo].into_iter().flatten()) {
             soon(s.tick(now));
         }
+        for (_, s) in self.low.iter_mut().flat_map(|l| &mut l.all) {
+            soon(s.tick(now));
+        }
         self.leaving.retain_mut(|(s, c)| {
             let t = s.tick(now);
             soon(t);
@@ -1102,6 +1228,7 @@ impl Overlay {
             if !keep {
                 let _ = match c {
                     Some(c) => self.bars.Children().and_then(|k| k.Remove(&c.visual)),
+                    None if matches!(s.what, What::Piece(_)) => self.low.as_ref().map_or(Ok(()), |l| l.root.Children().and_then(|k| k.Remove(&s.glass.root))),
                     None => self.panels.Children().and_then(|k| k.Remove(&s.glass.root)),
                 };
             }

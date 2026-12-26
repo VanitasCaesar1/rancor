@@ -10,7 +10,7 @@ use rancor_compose::glass::{fade, scale};
 use rancor_compose::parts::{glide, Caret, Frame};
 use rancor_compose::{Align, Bitmap, Layer, Painter};
 use rancor_core::color::Color;
-use rancor_core::config::Desktop;
+use rancor_core::config::{Asked, Desktop};
 use rancor_core::desk::{self, Pile, Room, Slot, Thing};
 use rancor_core::edit::TextBox;
 use rancor_core::i18n::{plural, tr};
@@ -101,6 +101,8 @@ struct Film {
 pub struct Desk {
     s: Stage,
     look: Desktop,
+    /// Where widgets lie.
+    busy: Vec<[i32; 4]>,
     dirs: Vec<String>,
     /// Beside the bars.
     free: Rect,
@@ -156,7 +158,7 @@ fn file() -> std::path::PathBuf {
 }
 
 impl Desk {
-    pub fn new(e: &mut Env, look: Desktop) -> Result<Desk> {
+    pub fn new(e: &mut Env, Asked { look, busy }: Asked) -> Result<Desk> {
         let mut s = Stage::desk(&e.gfx)?;
         let free = s.spread();
         let c = &e.gfx.compositor;
@@ -170,9 +172,10 @@ impl Desk {
         };
         let mut d = Desk {
             look,
+            busy,
             dirs,
             free,
-            room: Room { area: free, cell: (108.0, 118.0), right: true },
+            room: Room { area: free, cell: (108.0, 118.0), right: true, busy: vec![] },
             ground: c.CreateContainerVisual()?,
             icons: c.CreateContainerVisual()?,
             band: Frame::new(&e.gfx, (1.0, 1.0), 0.0, Color::WHITE.alpha(0.16))?,
@@ -238,8 +241,9 @@ impl Desk {
         self.s.h
     }
     /// The settings have changed.
-    pub fn wear(&mut self, e: &mut Env, look: Desktop) {
-        if self.look == look {
+    pub fn wear(&mut self, e: &mut Env, Asked { look, busy }: Asked) {
+        let moved = std::mem::replace(&mut self.busy, busy) != self.busy;
+        if self.look == look && !moved {
             return;
         }
         let film = look.live != self.look.live;
@@ -274,7 +278,7 @@ impl Desk {
         let (top, low) = ((36.0 - f.y).max(6.0), (92.0 - (self.s.hgt - f.bottom())).max(6.0));
         let area = rect(f.x + 8.0, f.y + top, f.w - 16.0, f.h - top - low);
         let size = self.icon();
-        self.room = Room { area, cell: ((size + 40.0).max(92.0), size + 54.0), right: self.look.right };
+        self.room = Room { area, cell: ((size + 40.0).max(92.0), size + 54.0), right: self.look.right, busy: self.busy.iter().map(|[x, y, w, h]| rect(*x as f32 / k, *y as f32 / k, *w as f32 / k, *h as f32 / k)).collect() };
         if let Some(f) = &self.film {
             f.visual.SetSize(windows_numerics::Vector2 { X: self.s.w * k, Y: self.s.hgt * k })?;
         }
@@ -762,8 +766,8 @@ impl Desk {
             Ev::Around => {
                 // The news comes before the desktop of Windows has moved, so it is looked at again in a moment.
                 rancor_platform::desk::lie_down(self.h());
-                self.looks = 3;
-                self.s.timer(9, Some(40));
+                self.looks = 4;
+                self.s.timer(9, Some(12));
                 if self.film.is_some() {
                     self.s.timer(8, Some(350));
                 }
@@ -771,7 +775,7 @@ impl Desk {
             Ev::Timer(9) => {
                 rancor_platform::desk::lie_down(self.h());
                 self.looks = self.looks.saturating_sub(1);
-                self.s.timer(9, Some(150).filter(|_| self.looks > 0));
+                self.s.timer(9, [None, Some(400), Some(120), Some(20)][self.looks.min(3) as usize]);
             }
             Ev::Timer(8) => self.watch_film(),
             Ev::Close => e.wishes.push(Wish::Bare),
@@ -1295,7 +1299,7 @@ impl Desk {
         let p = player.clone();
         // The file is looked up on another thread, as it may lie on a disk that sleeps.
         util::thread("film", move || {
-            if let Some(s) = uri.and_then(|u| u.join()).and_then(|f| MediaSource::CreateFromStorageFile(&f)).ok() {
+            if let Ok(s) = uri.and_then(|u| u.join()).and_then(|f| MediaSource::CreateFromStorageFile(&f)) {
                 let _ = p.SetSource(&s);
                 link.send(|a| {
                     if let Some((d, _)) = a.desk() {
@@ -1312,7 +1316,7 @@ impl Desk {
     /// Let it run only while somebody can see it, and on battery only if that is wanted.
     fn watch_film(&mut self) {
         let Some(f) = &mut self.film else { return };
-        let on = (self.look.live_on_battery || !rancor_platform::power::battery().is_some_and(|b| !b.plugged)) && rancor_platform::desk::seen(self.s.h);
+        let on = (self.look.live_on_battery || rancor_platform::power::battery().is_none_or(|b| b.plugged)) && rancor_platform::desk::seen(self.s.h);
         if on != f.on {
             f.on = on;
             let _ = if on { f.player.Play() } else { f.player.Pause() };

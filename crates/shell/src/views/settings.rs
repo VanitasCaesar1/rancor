@@ -700,6 +700,18 @@ fn rows(l: &mut List, p: Page) {
                     l.toggle(tr("Also on battery"), tr("Moving pictures use power"), d.live_on_battery, |c| c.desktop.live_on_battery ^= true);
                 }
             }
+            l.section(tr("Widgets"));
+            for p in rancor_core::config::Piece::ALL {
+                let on = d.widgets.iter().any(|w| w.piece == p);
+                l.switch(super::centre::label(p).1, "", on, Act::Set(Rc::new(move |c: &mut Config| {
+                    let v = &mut c.desktop.widgets;
+                    match v.iter().position(|w| w.piece == p) {
+                        Some(i) => _ = v.remove(i),
+                        None => v.push(rancor_core::config::Put { piece: p, at: None }),
+                    }
+                })));
+            }
+            l.note(tr("Pull a widget to where you want it. The right button removes it."));
             l.note(tr("Your files stay where they are, in the folder Desktop. When Rancor ends, the icons of Windows are back."));
         }
         Page::Tiles => {

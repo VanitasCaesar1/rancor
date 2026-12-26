@@ -256,6 +256,7 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
         _ => match name.split_once('-') {
             Some(("settings", p)) => What::Settings(page(p)?),
             Some(("widget", i)) => What::Widget(island(i)?),
+            Some(("piece", i)) => What::Piece(rancor_core::config::Piece::ALL.into_iter().find(|p| format!("{p:?}").to_lowercase() == i)?),
             Some(("pill", mode)) => {
                 let track = st.track.clone();
                 if mode != "music" {

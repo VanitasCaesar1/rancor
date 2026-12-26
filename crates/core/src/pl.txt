@@ -1,3 +1,6 @@
+Pull a widget to where you want it. The right button removes it. = Przeciągnij widżet tam, gdzie chcesz. Prawy przycisk go usuwa.
+Widgets = Widżety
+More widgets… = Więcej widżetów…
 Choose… = Wybierz…
 Images = Obrazy
 Use stacks = Używaj stosów

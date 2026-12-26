@@ -87,11 +87,11 @@ pub fn instead(h: isize) {
     });
 }
 /// The desktop as the settings want it. Runs on a thread of its own.
-pub fn desktop(d: &rancor_core::config::Desktop) {
+pub fn desktop(d: &rancor_core::config::Asked) {
     use std::os::windows::process::CommandExt;
     use std::sync::atomic::{AtomicU32, Ordering::SeqCst};
     static WANTED: AtomicU32 = AtomicU32::new(0);
-    let json = if d.on { serde_json::to_string(d).unwrap_or_default() } else { String::new() };
+    let json = if d.look.on { serde_json::to_string(d).unwrap_or_default() } else { String::new() };
     let turn = WANTED.fetch_add(1, SeqCst) + 1;
     util::thread("desktop", move || {
         // What the user does quickly one after the other arrives in this order, or not at all.
@@ -544,7 +544,7 @@ impl App {
     }
     /// `json`: how the desktop is to be, or nothing.
     fn set_desk(&mut self, json: &str) {
-        let Ok(look) = serde_json::from_str::<rancor_core::config::Desktop>(json) else { return self.env.wishes.push(Wish::Bare) };
+        let Ok(look) = serde_json::from_str::<rancor_core::config::Asked>(json) else { return self.env.wishes.push(Wish::Bare) };
         look_up(&mut self.env);
         match &mut self.desk {
             Some(d) => d.wear(&mut self.env, look),

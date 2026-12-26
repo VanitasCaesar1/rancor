@@ -42,6 +42,8 @@ pub enum What {
     Quick(Quick),
     Widget(Island),
     Weather,
+    /// A widget on the desktop.
+    Piece(rancor_core::config::Piece),
     /// The windows of one app.
     Windows(String),
     /// What is in a folder of the dock: which one, and the folder below it that is open.
@@ -92,6 +94,8 @@ pub enum Menu {
     /// What an app may do in the dock, the dock itself, a folder in it, a minimised window.
     Options(String),
     Dock,
+    /// A widget on the desktop.
+    Piece(rancor_core::config::Piece),
     Stack(String),
     Small(isize),
     /// What `State::choices` holds.

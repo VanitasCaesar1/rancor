@@ -12,7 +12,7 @@ use crate::win::{self, Call, Ev};
 use rancor_compose::{Bitmap, Gfx};
 use rancor_core::agents::{Agent, Phase};
 use rancor_core::color::{Color, Palette};
-use rancor_core::config::{Agents, Config, Corners, Edge, Glass, Hide, Island, Lang, MotionSpeed, MotionStyle, Seat, Sides, Theme};
+use rancor_core::config::{Agents, Config, Corners, Edge, Glass, Hide, Island, Lang, MotionSpeed, MotionStyle, Piece, Seat, Sides, Theme};
 use rancor_core::edit::TextBox;
 use rancor_core::gesture::Sign;
 use rancor_core::i18n::tr;
@@ -38,6 +38,8 @@ use windows::Win32::UI::WindowsAndMessaging::*;
 /// Things that happen at a time.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Tick {
+    /// The order of the windows on the desktop.
+    Low,
     /// The pointer has rested on a line of a menu: what is behind it comes out, or what came out of another goes.
     Fly,
     /// What was opened gets the keyboard. Windows takes several frames for that, so it is shown first.
@@ -259,7 +261,11 @@ pub struct App {
     /// How many times in a row the screens could not be set up.
     failed: u32,
     /// How the desktop was last asked to be.
-    desk: Option<rancor_core::config::Desktop>,
+    desk: Option<rancor_core::config::Asked>,
+    /// The window of ours the pointer is over.
+    pub under: isize,
+    /// How often the order of the windows on the desktop is looked at again, and whether the widgets can be seen.
+    low: (u8, bool),
     /// The graphics are not made for a lot of blurring.
     modest: bool,
     pub tray_click: Option<(usize, Instant)>,
@@ -379,6 +385,8 @@ impl App {
             said: (String::new(), Instant::now()),
             failed: 0,
             desk: None,
+            under: 0,
+            low: (0, true),
             modest: false,
             tray_click: None,
             starting: vec![],
@@ -608,9 +616,39 @@ impl App {
             }
         }
         self.check_focus();
+        self.tell_desk();
         self.demand();
         self.curtain();
         crate::uia::publish(self);
+    }
+
+    /// Our desktop has to know what the settings say, and where the widgets are: icons make room for them.
+    fn tell_desk(&mut self) {
+        if self.run.trial || self.shown.piece.is_some() {
+            return;
+        }
+        let place = |s: &Overlay| {
+            let l = s.low.as_ref()?;
+            Some(l.all.iter().map(|(_, w)| crate::surface::px(w.rect, s.scale)).map(|r| [r.x as i32, r.y as i32, r.w as i32, r.h as i32]).collect())
+        };
+        let now = rancor_core::config::Asked { look: self.st.cfg.desktop.clone(), busy: self.screens.iter().find_map(place).unwrap_or_default() };
+        if self.desk.as_ref() == Some(&now) {
+            return;
+        }
+        // Nothing to do when it was never there.
+        if now.look.on || self.desk.as_ref().is_some_and(|d| d.look.on) {
+            crate::files::desktop(&now);
+            self.sink();
+        }
+        self.desk = Some(now);
+    }
+    /// What is on the desktop goes below all windows again. The news come before Windows has moved its own, so this is
+    /// done a few times.
+    fn sink(&mut self) {
+        if self.screens.iter().any(|s| s.low.is_some()) {
+            self.low.0 = 5;
+            self.later(Tick::Low, 0);
+        }
     }
 
     /// Start and stop whatever costs something, depending on what is on show.
@@ -651,6 +689,9 @@ impl App {
             self.after(Tick::Second, if ms > 990 || left.is_zero() { 1 } else { ms });
         } else if home && playing {
             self.after(Tick::Second, 1000);
+        } else if playing && self.visible && self.st.cfg.desktop.widgets.iter().any(|w| w.piece == Piece::Music) {
+            // On the desktop, but only while it is to be seen.
+            self.after(Tick::Second, if self.low.1 { 1000 } else { 4000 });
         }
         // When does what the pill shows run out?
         let now = Instant::now();
@@ -693,7 +734,9 @@ impl App {
                 if self.st.timer.as_ref().is_some_and(|t| t.paused.is_none() && t.left().is_zero()) {
                     self.timer_done();
                 }
-                self.dirty |= topic::TIMER | if self.shown.panel.as_ref().is_some_and(|p| matches!(p.what, What::Home | What::Centre)) { topic::MEDIA } else { 0 };
+                self.low.1 = self.screens.iter().find_map(|s| s.low.as_ref()).is_some_and(|l| l.seen());
+                let open = self.shown.panel.as_ref().is_some_and(|p| matches!(p.what, What::Home | What::Centre));
+                self.dirty |= topic::TIMER | if open || self.low.1 { topic::MEDIA } else { 0 };
             }
             Tick::Stats => {
                 let top = match self.shown.panel.as_ref().map(|p| &p.what) {
@@ -752,6 +795,15 @@ impl App {
                 self.restyle();
             }
             Tick::Cover => taskbar::cover(),
+            Tick::Low => {
+                for l in self.screens.iter().filter_map(|s| s.low.as_ref()) {
+                    l.lie_down();
+                }
+                self.low.0 = self.low.0.saturating_sub(1);
+                if self.low.0 > 0 {
+                    self.after(Tick::Low, [900, 200, 40, 20][self.low.0.min(4) as usize - 1]);
+                }
+            }
             Tick::Tip => self.show_tip(),
             Tick::Unhover => {
                 if self.soft {
@@ -955,6 +1007,7 @@ impl App {
                     s.forget_strip();
                 }
                 self.reserve();
+                self.sink();
                 self.after(Tick::Cover, 1500);
             }
             Ev::Ending => {
@@ -1004,6 +1057,7 @@ impl App {
         // While a picture is taken nothing comes before it, and who was in front stays the one in front.
         if ACTIVATED.contains(&code) && self.snap.is_none() {
             self.activated();
+            self.sink();
             for s in &self.screens {
                 s.raise();
             }
@@ -1605,13 +1659,6 @@ impl App {
             arrange::start(self.link.post(Msg::Aim));
         } else {
             arrange::stop();
-        }
-        if on && self.desk.as_ref() != Some(&self.st.cfg.desktop) {
-            // Nothing to do when it was never there.
-            if self.desk.is_some() || self.st.cfg.desktop.on {
-                crate::files::desktop(&self.st.cfg.desktop);
-            }
-            self.desk = Some(self.st.cfg.desktop.clone());
         }
         let g = &self.st.cfg.general;
         let t = &self.st.cfg.tiles;
