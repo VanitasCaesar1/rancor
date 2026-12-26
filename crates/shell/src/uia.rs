@@ -148,6 +148,7 @@ pub fn publish(a: &App) {
     let chosen = match a.panel() {
         Some(What::Start) => a.st.results.get(a.st.selected).map(|h| format!("{}, {}", h.title, h.kind)),
         Some(What::Clips) => a.st.clips.get(a.st.selected).and_then(|id| a.st.stash.get(*id)).map(crate::views::clips::title),
+        Some(What::Emoji) => a.st.emoji.list.get(a.st.selected).map(|i| rancor_core::emoji::all()[*i as usize].name().to_string()),
         Some(What::Switcher) => a.st.switch.get(a.st.selected).and_then(|h| a.st.wins.iter().find(|w| w.hwnd == *h)).map(|w| w.title.clone()),
         _ => None,
     };

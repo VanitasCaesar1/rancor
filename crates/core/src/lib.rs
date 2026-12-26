@@ -8,7 +8,9 @@ pub mod config;
 pub mod date;
 pub mod dock;
 pub mod edit;
+pub mod emoji;
 pub mod feeds;
+pub mod gesture;
 pub mod i18n;
 pub mod ics;
 pub mod layout;
@@ -29,6 +31,7 @@ pub mod tags;
 pub mod tasks;
 pub mod tiling;
 pub mod toast;
+pub mod typing;
 pub mod usage;
 
 pub use rancor_shapes::{color, geom, rect, Rect};

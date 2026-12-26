@@ -14,6 +14,8 @@ use windows::Win32::Graphics::Dxgi::Common::DXGI_FORMAT_B8G8R8A8_UNORM;
 use windows_numerics::{Matrix3x2, Vector2};
 
 const ICONS: &str = "Segoe Fluent Icons";
+/// As a weight: in colour, also those that are plain letters in other typefaces.
+pub const EMOJI: u16 = 1;
 const MONO: PCWSTR = w!("Cascadia Mono");
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Default)]
@@ -104,12 +106,15 @@ impl Shared {
             let fam = self.family.borrow();
             let name = if icon {
                 HSTRING::from(ICONS)
+            } else if weight == EMOJI {
+                HSTRING::from("Segoe UI Emoji")
             } else if size >= 18.0 {
                 fam.1.clone()
             } else {
                 fam.0.clone()
             };
-            let f = self.dwrite.CreateTextFormat(&name, None, DWRITE_FONT_WEIGHT(weight as i32), DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL, size, w!(""))?;
+            let weight = if weight == EMOJI { 400 } else { weight as i32 };
+            let f = self.dwrite.CreateTextFormat(&name, None, DWRITE_FONT_WEIGHT(weight), DWRITE_FONT_STYLE_NORMAL, DWRITE_FONT_STRETCH_NORMAL, size, w!(""))?;
             f.SetTextAlignment(match align {
                 Align::Left => DWRITE_TEXT_ALIGNMENT_LEADING,
                 Align::Center => DWRITE_TEXT_ALIGNMENT_CENTER,

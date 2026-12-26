@@ -2,6 +2,7 @@
 pub mod bar;
 pub mod centre;
 pub mod clips;
+pub mod emoji;
 pub mod home;
 pub mod mac;
 pub mod menu;
@@ -62,6 +63,7 @@ pub fn title(st: &State, w: &What) -> String {
         What::Start => tr("Start").into(),
         What::Code => tr("Login code").into(),
         What::Clips => tr("Clipboard").into(),
+        What::Emoji => tr("Emoji and signs").into(),
         What::Shot => tr("Screenshot").into(),
         What::Update => tr("New version").into(),
         What::Quick(_) => tr("Quick settings").into(),
@@ -102,6 +104,7 @@ pub fn topics(w: &What) -> u32 {
         What::Start => SEARCH | ICONS | APPS | EDIT | VIEW,
         What::Code => PILL | VIEW,
         What::Clips => LISTS | ICONS | EDIT | VIEW | CLOCK,
+        What::Emoji => EDIT | VIEW,
         What::Shot => PILL | LISTS | ICONS | VIEW,
         What::Update => UPDATE | VIEW,
         What::Switcher => VIEW | ICONS | EDIT,
@@ -131,6 +134,7 @@ pub fn key(st: &State, w: &What) -> String {
         What::Home => format!("home{:?}{}", st.tab, st.month),
         What::Centre => format!("centre{}{}", st.month, st.arranging),
         What::Clips => format!("clips{:?}", st.sort),
+        What::Emoji => format!("emoji{:?}", st.emoji.group),
         What::Start => format!("start{}", st.draft(Field::Search).is_empty()),
         What::Update => format!("update{:?}", std::mem::discriminant(&st.update.stage)),
         // The list of pages stays, only what is next to it changes.
@@ -148,6 +152,7 @@ pub fn size(st: &State, sh: &Shared, ctx: Ctx, w: &What) -> (f32, f32) {
         What::Start => start::size(st, ctx),
         What::Code => bar::CODE_SIZE,
         What::Clips => clips::size(ctx),
+        What::Emoji => emoji::size(ctx),
         What::Shot => clips::shot_size(st),
         What::Update => update::size(st, sh, ctx),
         What::Switcher => switcher::size(st, ctx),
@@ -210,6 +215,7 @@ pub fn draw(ui: &mut Ui, w: &What) {
         What::Start => start::draw(ui),
         What::Code => bar::code(ui),
         What::Clips => clips::draw(ui),
+        What::Emoji => emoji::draw(ui),
         What::Shot => clips::shot(ui),
         What::Update => update::draw(ui),
         What::Switcher => switcher::draw(ui),
@@ -249,6 +255,7 @@ pub fn body(ui: &mut Ui, w: &What) {
         What::Centre => centre::body(ui),
         What::Start => start::body(ui),
         What::Clips => clips::body(ui),
+        What::Emoji => emoji::body(ui),
         What::Quick(q) => quick::body(ui, *q),
         What::Settings(p) => settings::body(ui, *p),
         What::Update => update::body(ui),

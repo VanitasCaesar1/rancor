@@ -3,6 +3,7 @@ mod acts;
 mod app;
 mod clips;
 mod drop;
+mod emoji;
 mod files;
 mod guard;
 mod icons;

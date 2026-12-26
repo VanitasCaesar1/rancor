@@ -33,6 +33,7 @@ pub enum What {
     Code,
     /// What was copied, to choose from.
     Clips,
+    Emoji,
     /// The screenshot that was just taken.
     Shot,
     /// A new version, and what is new in it.
@@ -214,6 +215,9 @@ pub enum Field {
     Filter,
     /// The search in what was copied.
     Clips,
+    Emoji,
+    /// `short = long`
+    Short,
     /// The one in the settings.
     Settings,
 }
@@ -287,6 +291,9 @@ pub enum Act {
     Tab(Tab),
     /// Copy it and put it where the user was writing.
     Paste(u64),
+    /// Type this one, or show another kind of them.
+    Emoji(u16),
+    EmojiGroup(rancor_core::emoji::Group),
     StashCopy(u64),
     StashPin(u64),
     StashDelete(u64),
@@ -476,6 +483,14 @@ pub enum Pill {
     Idle,
 }
 
+/// The list under Win+.
+#[derive(Default)]
+pub struct Emoji {
+    pub list: Vec<u16>,
+    pub group: rancor_core::emoji::Group,
+    /// The last one used comes first.
+    pub recent: Vec<String>,
+}
 pub struct State {
     pub cfg: Config,
     pub look: os::util::SystemLook,
@@ -500,6 +515,7 @@ pub struct State {
     pub shapes: HashMap<isize, f32>,
     /// Apps used lately, the last one first.
     pub lately: Vec<String>,
+    pub emoji: Emoji,
     /// Places of windows, kept under names.
     pub layouts: Vec<rancor_core::tiling::Arrangement>,
     /// Apps that run without a window, and their processes.
@@ -638,6 +654,7 @@ impl State {
             small: vec![],
             shapes: Default::default(),
             lately: vec![],
+            emoji: Emoji::default(),
             layouts: vec![],
             background: Default::default(),
             shelves: Default::default(),

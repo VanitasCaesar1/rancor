@@ -31,6 +31,7 @@ pub enum Msg {
     Key(os::keys::Key),
     /// Where the window goes that the user is pulling around.
     Aim(Option<os::arrange::Aim>),
+    Sign(rancor_core::gesture::Sign),
     Track(Option<os::media::Track>),
     Levels([f32; os::audio::BANDS]),
     Sound(os::audio::Sound),

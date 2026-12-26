@@ -5,6 +5,7 @@ use super::settings::List;
 use crate::state::*;
 use crate::ui::*;
 use rancor_core::color::{rgb, Color};
+use rancor_core::config::Sides;
 use rancor_core::date::span;
 use rancor_core::i18n::tr;
 use rancor_core::rect;
@@ -295,6 +296,35 @@ fn input(l: &mut List) {
     l.slide(tr("Repeat speed"), "", i.repeat as f32 / 31.0, None, Slide::Repeat);
     let v: Vec<_> = [(tr("Short"), 0), (tr("Medium"), 1), (tr("Long"), 2), (tr("Longest"), 3)].into_iter().map(|(t, x)| (t.to_string(), x == i.delay, set(&move |n| n.delay = x))).collect();
     l.choose(tr("Wait before repeating"), "", &v);
+    let k = &l.ui.st.cfg.input;
+    l.section(tr("Three fingers on the touchpad"));
+    l.toggle(tr("Swipe with three fingers"), tr("Up for all windows, down for those of the app, pinch with four for Start"), k.gestures, |c| c.input.gestures ^= true);
+    if k.gestures {
+        let v = [(tr("Desktops"), Sides::Desktops), (tr("Apps"), Sides::Apps)].map(|(t, x)| (t.to_string(), x == k.sides, Act::Set(std::rc::Rc::new(move |c| c.input.sides = x))));
+        l.choose(tr("To the sides"), "", &v);
+        l.note(tr("Windows leaves these fingers to Rancor while it runs. If it still answers too, sign out once."));
+    }
+    l.section(tr("Like on a Mac"));
+    l.toggle(tr("Smooth scrolling with the wheel"), tr("In every program; the faster you turn, the further it goes"), k.smooth, |c| c.input.smooth ^= true);
+    l.toggle(tr("Alt as the command key"), tr("Alt+C copies, Alt+Q ends a program, Alt+Space searches. The right Alt stays as it is"), k.mac_keys, |c| c.input.mac_keys ^= true);
+    l.toggle("Win + .", tr("Our emoji and signs, with a search"), k.emoji, |c| c.input.emoji ^= true);
+    l.section(tr("Text shortcuts"));
+    for (n, (a, b)) in k.shorts.iter().enumerate() {
+        l.button(
+            a,
+            b,
+            tr("Remove"),
+            Act::Set(std::rc::Rc::new(move |c| {
+                if n < c.input.shorts.len() {
+                    c.input.shorts.remove(n);
+                }
+            })),
+        );
+    }
+    l.field(tr("Add one"), tr("A short word becomes a long text when you type a space after it"), Field::Short, "omw = On my way");
+    if !k.shorts.is_empty() {
+        l.note(tr("For this the last letters you typed are looked at. They are never written down."));
+    }
     l.section(tr("More in Windows"));
     windows(l, tr("Touchpad gestures"), "", "devices-touchpad");
     windows(l, tr("Languages and layouts"), "", "regionlanguage");

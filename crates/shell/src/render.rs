@@ -236,6 +236,18 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
         "welcome2" => What::Welcome(2),
         "welcome3" => What::Welcome(3),
         "welcome4" => What::Welcome(4),
+        "emoji" | "emoji-find" => {
+            use rancor_core::emoji::{find, of, Group};
+            if name == "emoji" {
+                (st.emoji.list, st.emoji.group) = (of(Group::Faces, &[]), Group::Faces);
+            } else {
+                st.drafts.insert(Field::Emoji, TextBox::new("heart"));
+                st.emoji.list = find("heart");
+            }
+            st.field = Some(Field::Emoji);
+            st.selected = 2;
+            What::Emoji
+        }
         "settings-find" => {
             st.drafts.insert(Field::Settings, TextBox::new("batt"));
             st.field = Some(Field::Settings);

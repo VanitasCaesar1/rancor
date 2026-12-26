@@ -1,0 +1,1717 @@
+0	😀	grinning face	cheerful cheery grin happy laugh nice smile smiling teeth	szeroko uśmiechnięta twarz	haha hehe roześmiana buźka śmiech uśmiech
+0	😃	grinning face with big eyes	awesome grin happy mouth open smile smiling teeth yay	uśmiechnięta twarz z otwartymi ustami	buźka haha hehe radosny śmiech szczęśliwy uśmiech wesoły
+0	😄	grinning face with smiling eyes	eye grin happy laugh lol mouth open smile	uśmiechnięta twarz z otwartymi ustami i roześmianymi oczami	buźka haha hehe śmiech uśmiech wesoły zadowolenia
+0	😁	beaming face with smiling eyes	eye grin grinning happy nice smile teeth	szeroko uśmiechnięta twarz o roześmianych oczach	buźka haha hehe śmiech uśmiech wyszczerzone zęby
+0	😆	grinning squinting face	closed eyes haha hahaha happy laugh lol mouth open	uśmiechnięta twarz z przymrużonymi oczami	buźka haha hahaha hehe lol rozbawienie satysfakcja śmiech uśmiech
+0	😅	grinning face with sweat	cold dejected excited mouth nervous open smile smiling stress	uśmiechnięta twarz z otwartymi ustami, oblana zimnym potem	buźka gafa haha hehe kropla potu pot śmiech uśmiech
+0	🤣	rolling on the floor laughing	crying face funny haha happy hehe hilarious joy laugh	tarza się ze śmiechu	buźka haha hehe kulać lol łza łzy płakać śmiech
+0	😂	face with tears of joy	crying feels funny haha happy hehe hilarious laugh lmao	twarz ze łzami radości	absurd buźka haha hehe lol łza łzy płacz śmiech
+0	🙂	slightly smiling face	happy smile	lekko uśmiechnięta twarz	buźka haha hehe miły śmiech uśmiech wesoły
+0	🙃	upside-down face	hehe smile upside-down	odwrócona twarz	buźka do góry nogami haha hehe śmiech uśmiech wesoły
+0	🫠	melting face	disappear dissolve embarrassed haha heat hot liquid lol melt	roztapiająca się twarz	gorąco płynna rozpuszczająca rozpuszczanie roztapianie sarkazm zawstydzenie znikająca
+0	😉	winking face	flirt heartbreaker sexy slide tease wink winks	twarz puszczająca oko	buźka mrugnięcie oczko puszczać puszczenie oka zaczepka
+0	😊	smiling face with smiling eyes	blush eye glad satisfied smile	uśmiechnięta twarz o roześmianych oczach	buźka haha hehe przyjazny serdeczny śmiech uśmiech
+0	😇	smiling face with halo	angel angelic angels blessed fairy fairytale fantasy happy innocent	uśmiechnięta twarz z aureolą	buźka haha hehe nic nie zrobiłem niewinny uśmiech śmiech
+0	🥰	smiling face with hearts	adore crush heart ily love romance smile you	uśmiechnięta buźka z sercami	kochać kocham cię miłość romans serca serce twarz uśmiech
+0	😍	smiling face with heart-eyes	143 bae eye feels heart-eyes hearts ily kisses love	uśmiechnięta twarz z oczami w kształcie serca	buźka kocham miłość uśmiech zachwyt zakochany
+0	🤩	star-struck	excited eyes face grinning smile star-struck starry-eyed wow	zafascynowany	buźka fascynacja głowa gwiazdy haha hehe śmiech szczęście twarz
+0	😘	face blowing a kiss	adorbs bae flirt heart ily love lover miss muah	twarz przesyłająca całusa	buzi buźka całuję całus kocham miłość serce ślę
+0	😗	kissing face	143 date dating flirt ily kiss love smooch smooches	całująca twarz	buzi buźka całus pocałunek ślę całusa
+0	☺️	smiling face	happy outlined relaxed smile	uśmiechnięta twarz	buźka marzę marzenie rumieniec serdeczny uśmiech wypieki zrelaksowany
+0	😚	kissing face with closed eyes	143 bae blush date dating eye flirt ily kisses	całująca twarz z zamkniętymi oczami	buzi buźka całus rumieniec ślę całusa
+0	😙	kissing face with smiling eyes	143 closed date dating eye flirt ily kiss kisses	całująca twarz o roześmianych oczach	buzi buźka całus pocałunek ślę całusa
+0	🥲	smiling face with tear	glad grateful happy joy pain proud relieved smile smiley	uśmiechnięta buźka ze łzą	dumny łza ulga uśmiechnięty wdzięczność wdzięczny wzruszenie wzruszony
+0	😋	face savoring food	delicious eat full hungry savor smile smiling tasty um	twarz delektująca się pysznym jedzeniem	buźka jedzenie mniam oblizywać smaczne uśmiech
+0	😛	face with tongue	awesome cool nice party stuck-out sweet	twarz wystawiająca język	buźka pokazująca pokazany pokazywać uśmiech
+0	😜	winking face with tongue	crazy epic eye funny joke loopy nutty party stuck-out	twarz wystawiająca język i puszczająca oko	buźka haha hehe mrugnięcie pokazuję śmiech żart
+0	🤪	zany face	crazy eye eyes goofy large small	szalona twarz	buźka crazy duże głowa haha hehe małe oko oszaleć
+0	😝	squinting face with tongue	closed eye eyes gross horrible omg stuck-out taste whatever	twarz ze zmrużonymi oczami wystawiająca język	ble buźka haha hehe niesmaczne okropne pokazywać smak zamknięte
+0	🤑	money-mouth face	money-mouth paid	twarz z pieniędzmi na ustach	bogaty buźka hajs kasa pieniądze
+0	🤗	smiling face with open hands	hug hugging	twarz z gestem przytulania	buźka przytulać przytulanie ręka ściskam uśmiech
+0	🤭	face with hand over mouth	giggle giggling oops realization secret shock sudden surprise whoops	twarz z ręką na ustach	buźka chichotać głowa haha hehe hihi śmiech ups
+0	🫢	face with open eyes and hand over mouth	amazement awe disbelief embarrass gasp omg quiet scared shock	twarz z otwartymi oczami i ręką na ustach	niedowierzanie niespodzianka omg przestrach przestraszona szok zasłonięte usta zawstydzona
+0	🫣	face with peeking eye	captivated embarrass hide hiding peek peep scared shy stare	twarz z podglądającym okiem	chowanie się gapienie nieśmiałość podglądanie strach ukrywanie zaabsorbowana zawstydzenie
+0	🤫	shushing face	quiet shh shush	uciszająca twarz	buźka cicho cii cisza głowa sza uciszać
+0	🤔	thinking face	chin consider hmm ponder pondering wondering	myśląca twarz	buźka hm hmm myślę zamyślony zastanawiam się zastanowienie
+0	🫡	saluting face	good luck ma’am ok respect salute sir troops yes	salutująca twarz	ok pogodna powodzenia salutowanie tak jest wojsko
+0	🤐	zipper-mouth face	keep quiet secret shut zip zipper-mouth	twarz z zamkiem błyskawicznym na ustach	buzia kłódkę buźka nic nie powiem tajemnica
+0	🤨	face with raised eyebrow	disapproval disbelief distrust emoji hmm mild skeptic skeptical skepticism	twarz z podniesioną brwią	brew buźka dziwne głowa hę hmm nie wierzę sceptyczny
+0	😐	neutral face	awkward blank deadpan expressionless fine jealous meh oh shade	neutralna twarz	buźka bez wyrazu hm nic nie mam zdania obchodzi
+0	😑	expressionless face	awkward dead fine inexpressive jealous meh not oh omg	twarz bez wyrazu	brak emocji buźka nic nie mam zdania obchodzi mnie
+0	😶	face without mouth	awkward blank expressionless mouthless mute quiet secret silence silent	twarz bez ust	buźka cisza nic nie mówię oczy
+0	🫥	dotted line face	depressed disappear hidden hide introvert invisible meh whatever wtv	twarz otoczona linią przerywaną	chowanie się introwertyk niechęć niewidzialna niewidzialność przygnębiona smutek ukryta
+0	😶‍🌫️	face in clouds	absentminded fog head	twarz w chmurach	bujać obłokach głowa zamyślenie
+0	😏	smirking face	boss dapper flirt homie kidding leer shade slick sly	twarz z uśmieszkiem	buźka cyniczny haha hehe półuśmieszek uśmieszek
+0	😒	unamused face	... bored fine jealous jel jelly pissed smh ugh	niezadowolona twarz	nah nie niezadowolenie buźka obrzydzenie smutek wtf
+0	🙄	face with rolling eyes	eyeroll shade ugh whatever	twarz przewracająca oczami	buźka irytacja obojętność oczy pff przewracam wszystko jedno zniecierpliwienie
+0	😬	grimacing face	awk awkward dentist grimace grinning smile smiling	twarz z grymasem	buźka grymas grymaśna wyszczerz zęby
+0	😮‍💨	face exhaling	blow blowing exhale exhausted gasp groan relief sigh smiley	twarz wypuszczająca powietrze	buźka dym gwizd ulga westchnienie wydech wydmuchiwać wykończony wypuszczać
+0	🤥	lying face	liar lie pinocchio	twarz kłamcy	buźka długi nos kłamać kłamca pinokio
+0	🫨	shaking face	crazy daze earthquake omg panic shock surprise vibrate whoa	wstrząśnięta twarz	drganie łał niespodzianka omg oszołomienie szaleństwo szok trzęsienie ziemi
+0	🙂‍↔️	head shaking horizontally	no shake	głowa kręcąca się poziomo	nie potrząśnięcie
+0	🙂‍↕️	head shaking vertically	nod yes	głowa kiwająca się pionowo	przytaknięcie tak
+0	😌	relieved face	calm peace relief zen	twarz z wyrazem ulgi	błogość buźka odprężenie odprężona uf ulga uśmiech
+0	😔	pensive face	awful bored dejected died disappointed losing lost sad sucks	zamyślona twarz	buźka smutek zamyślenie
+0	😪	sleepy face	crying good night sad sleep sleeping tired	senna twarz	buźka sen senność spać śpiąca
+0	🤤	drooling face		śliniąca się twarz	buźka cieknie mi ślinka głodny mniam ślina
+0	😴	sleeping face	bed bedtime good goodnight nap night sleep tired whatever	śpiąca twarz	buźka chrapanie dobranoc drzemka noc nuda sen spać spanie
+0	😷	face with medical mask	cold dentist dermatologist doctor dr germs medicine sick	twarz w masce medycznej	buźka choroba lekarz maska operacja pielęgniarka
+0	🤒	face with thermometer	ill sick	twarz z termometrem	buźka choroba gorączka smutek temperatura termometr
+0	🤕	face with head-bandage	head-bandage hurt injury ouch	twarz z bandażem	bandaż buźka czoło głowa rana skaleczenie smutny
+0	🤢	nauseated face	gross nasty sick vomit	twarz z mdłościami	buźka choroba chory mdłości obrzydliwe wymiotować zielony
+0	🤮	face vomiting	barf ew gross puke sick spew throw up vomit	wymiotująca twarz	ble buźka choroba chory fuj głowa obrzydliwe rzygać wymiotować
+0	🤧	sneezing face	fever flu gesundheit sick sneeze	kichająca twarz	buźka choroba chory katar kichać kicham na zdrowie smarkanie
+0	🥵	hot face	dying feverish heat panting red-faced stroke sweating tongue	rozgrzana twarz	choroba czerwona buźka duszno dyszeć gorąco gorączka pocenie pot
+0	🥶	cold face	blue blue-faced freezing frostbite icicles subzero teeth	zmarznięta twarz	blada buźka mróz mroźno niebieska odmrożenia odmrożenie poniżej zera
+0	🥴	woozy face	dizzy drunk eyes intoxicated mouth tipsy uneven wavy	zamroczona twarz	alkohol buźka faliste usta krzywe na gazie nierówne oczy
+0	😵	face with crossed-out eyes	crossed-out dead dizzy feels knocked sick tired	oszołomiona twarz	buźka chory knock out nokaut oszołomiony zawrót głowy
+0	😵‍💫	face with spiral eyes	confused dizzy hypnotized omg smiley trouble whoa woah woozy	twarz ze spiralnymi oczami	buźka konsternacja mętlik niedobrze mi spirale szok wow zahipnotyzowana
+0	🤯	exploding head	blown explode mind mindblown no shocked way	eksplodująca głowa	buźka eksplozja nie wiedzieć niemożliwe szok wybuch
+0	🤠	cowboy hat face	cowgirl	głowa w kapeluszu kowbojskim	buźka haha hehe kapelusz kowboj kowbojka wesoły
+0	🥳	partying face	bday birthday celebrate celebration excited happy hat hooray horn	świętująca twarz	buźka czapeczka ekscytacja hura impreza piszczałka przyjęcie święto świętować
+0	🥸	disguised face	disguise eyebrow glasses incognito moustache mustache nose person spy	buźka w przebraniu	anonimowy incognito nos okulary przebranie szpieg twarz wąsy
+0	😎	smiling face with sunglasses	awesome beach bright bro chilling cool rad relaxed shades	uśmiechnięta twarz w okularach przeciwsłonecznych	buźka cool haha hehe lato luzak na luzie okulary
+0	🤓	nerd face	brainy clever expert geek gifted glasses intelligent smart	kujon	buźka okularach bystry inteligent mózgowiec nerd okulary uśmiech utalentowany
+0	🧐	face with monocle	classy fancy rich stuffy wealthy	twarz z monoklem	buźka głowa haha hehe mądry staromodny wesoły wyniosły
+0	😕	confused face	befuddled confusing dunno frown hm meh not sad sorry	zdezorientowana twarz	buźka smutek zakłopotana zakłopotanie zastanowienie
+0	🫤	face with diagonal mouth	confused confusion disappointed doubt doubtful frustrated frustration meh skeptical	twarz z ukośnymi ustami	do kitu frustracja niepewna rozczarowana sceptyczna wątpienie zmieszanie
+0	😟	worried face	anxious butterflies nerves nervous sad stress stressed surprised worry	zmartwiona twarz	buźka martwić się ojej smutek zmartwienie
+0	🙁	slightly frowning face	frown sad	lekko zachmurzona twarz	buźka ech grymas meh niezadowolenie niezadowolony smutek smutny
+0	☹️	frowning face	frown sad	zachmurzona twarz	buźka grymas niezadowolenie smutek smutny
+0	😮	face with open mouth	believe forgot omg shocked surprised sympathy unbelievable unreal whoa	twarz z otwartymi ustami	buźka och szok zaskoczenie zaskoczona
+0	😯	hushed face	epic omg stunned surprised whoa woah	zdumiona twarz	buźka zaskoczenie zaskoczona zdumienie zdziwienie
+0	😲	astonished face	cost no omg shocked totally way	zadziwiona twarz	buźka och! zaskoczenie zaskoczona zdziwienie
+0	😳	flushed face	amazed awkward crazy dazed dead disbelief embarrassed geez heat	twarz z rumieńcami	buźka rumieńce wypiekami wow wstyd wypieki zaskoczenie zdziwienie
+0	🥺	pleading face	begging big eyes mercy not please pretty puppy sad	błagająca twarz	błagać błaganie buźka duże oczy ładnie prosić litość poprosić
+0	🥹	face holding back tears	admiration aww cry embarrassed feelings grateful gratitude joy please	twarz powstrzymująca łzy	duma szczęścia wzruszenia opór płacz podziw proszę smutek smutna
+0	😦	frowning face with open mouth	caught frown guard scared scary surprise what wow	zachmurzona twarz z otwartymi ustami	buźka co? nie wierzę opadła mi szczęka szczena rozzłoszczona
+0	😧	anguished face	forgot scared scary stressed surprise unhappy what wow	udręczona twarz	ból buźka niedowierzanie zawód zdziwienie złość
+0	😨	fearful face	afraid anxious blame fear scared worried	przestraszona twarz	buźka strach wystraszona
+0	😰	anxious face with sweat	blue cold eek mouth nervous open rushed scared yikes	zaniepokojona twarz oblana potem	buźka nerwy oj pot strach zmęczenie zziajana zziajanie
+0	😥	sad but relieved face	anxious call close complicated disappointed not sweat time whew	smutna twarz z wyrazem ulgi	buźka łza płacz smutek ulga
+0	😢	crying face	awful cry feels miss sad tear triste unhappy	płacząca twarz	buźka ze łzą oku łezka płacz przykro mi smutek
+0	😭	loudly crying face	bawling cry sad sob tear tears unhappy	głośno płacząca twarz	buźka głośny płacz łzy smutny zapłakana zapłakany
+0	😱	face screaming in fear	epic fearful munch scared scream screamer shocked surprised woah	twarz krzycząca ze strachu	buźka głowa krzyk och przestrach strach
+0	😖	confounded face	annoyed confused cringe distraught feels frustrated mad sad	zakłopotana twarz	buźka irytacja zirytowana złość zły
+0	😣	persevering face	concentrate concentration focus headache persevere	uparta twarz	ból buźka napięcie skupienie upór zacięta
+0	😞	disappointed face	awful blame dejected fail losing sad unhappy	rozczarowana twarz	buźka przykro mi rozczarowanie smutek
+0	😓	downcast face with sweat	close cold feels headache nervous sad scared yikes	twarz ze spuszczonymi oczami oblana potem	beznadziejny buźka kropla potu nerwy pot spocony zimny
+0	😩	weary face	crying fail feels hungry mad nooo sad sleepy tired	znużona twarz	buźka cierpienie rezygnacja zmęczenie zmęczona
+0	😫	tired face	cost feels nap sad sneeze	zmęczona twarz	buźka kichać nie płacz rozpacz smutek smutny ziewanie zmęczenie
+0	🥱	yawning face	bedtime bored goodnight nap night sleep sleepy tired whatever	ziewająca twarz	buźka dobranoc drzemka nuda obojętność sen senność spanie ziew
+0	😤	face with steam from nose	anger angry feels fume fuming furious fury mad triumph	prychająca twarz	buźka furia smutek smutny sukces triumf parą wylatującą nosa
+0	😡	enraged face	anger angry feels mad maddening pouting rage red shade	nadąsana twarz	buźka czerwony dąsy wściekłość złość
+0	😠	angry face	anger blame feels frustrated mad maddening rage shade unhappy	zagniewana twarz	buźka gniew rozgniewana złość
+0	🤬	face with symbols on mouth	censor cursing cussing mad pissed swearing	twarz z symbolami na ustach	bluzgać buźka głowa kląć przekleństwo przeklinać zły
+0	😈	smiling face with horns	demon devil evil fairy fairytale fantasy purple shade smile	uśmiechnięta twarz z rogami	buźka diabełek fantasy rogi różki wesoły złośliwy
+0	👿	angry face with horns	demon devil evil fairy fairytale fantasy imp mischievous purple	zagniewana twarz z rogami	buźka diabełek fantasy rogi różki smutny zły
+0	💀	skull	body dead death face fairy fairytale i’m lmao monster	czaszka	duch kościotrup potwór śmierć szkielet trupia
+0	☠️	skull and crossbones	bone dead death face monster	czaszka z piszczelami	duch kościotrup piraci piszczele potwór śmierć szkielet toksyczne trupia
+0	💩	pile of poo	bs comic doo dung face fml monster poop smelly	kupa	buźka gnój obornik odchody poo poop potwór smród twarz
+0	🤡	clown face		twarz klauna	buźka cyrk klown
+0	👹	ogre	creature devil face fairy fairytale fantasy mask monster scary	ogr	diabeł japonia maska potwór zły
+0	👺	goblin	angry creature face fairy fairytale fantasy mask mean monster	goblin	diabeł maska potwór stwór zły
+0	👻	ghost	boo creature excited face fairy fairytale fantasy halloween haunting	duch	biały buźka duszek halloween język potwór wesoły
+0	👽	alien	creature extraterrestrial face fairy fairytale fantasy monster space tale	ufoludek	bajka buźka fantasy kosmita kosmos obcy pozaziemski sci-fi szarak
+0	👾	alien monster	creature extraterrestrial face fairy fairytale fantasy game gamer games	kosmiczny potwór	fantasy kosmita kosmos obcy pozaziemski sci-fi szarak twarz ufo
+0	🤖	robot	face monster	głowa robota	monstrum potwór robot twarz
+0	😺	grinning cat	animal face mouth open smile smiling	uśmiechnięty kot	głowa haha hehe uśmiech otwartym pyszczkiem wesoły zęby zwierzę
+0	😸	grinning cat with smiling eyes	animal eye face grin smile	uśmiechnięty kot o wesołych oczach	głowa haha hehe oczy roześmiany uśmiech wesoły zadowolony zwierzę
+0	😹	cat with tears of joy	animal face laugh laughing lol tear	kot ze łzami radości	głowa haha hehe płaczę śmiechu płakać śmiech uśmiech zęby
+0	😻	smiling cat with heart-eyes	animal eye face heart-eyes love smile	uśmiechnięty kot z oczami w kształcie serca	buźka głowa kocham miłość oczy zakochany zwierzę
+0	😼	cat with wry smile	animal face ironic	kot z drwiącym uśmiechem	głowa ironia ironiczny kpiarski kpina zwierzę
+0	😽	kissing cat	animal closed eye eyes face kiss	kot przesyłający całusa	buzi buziak całuję całus całuski głowa rumieniec zwierzę
+0	🙀	weary cat	animal face oh surprised	przestraszony kot	głowa przestrach szoku zaskoczony zdumiony zszokowany zwierzę
+0	😿	crying cat	animal cry face sad tear	płaczący kot	buźka głowa łza płaczę smutek smutny zwierzę
+0	😾	pouting cat	animal face	nadąsany kot	głowa grymas obrażony zły zwierzę
+0	🙈	see-no-evil monkey	embarrassed face forbidden forgot gesture hide omg prohibited scared	małpa zasłaniająca oczy	gest małpka nie widzę widzieć niedobre zabronione zakrywam zwierzę
+0	🙉	hear-no-evil monkey	animal ears face forbidden gesture listen not prohibited secret	małpa zasłaniająca uszy	buźka gest głowa głuchy małpka nie słyszę słyszeć niedobre
+0	🙊	speak-no-evil monkey	animal face forbidden gesture not oops prohibited quiet secret	małpa zasłaniająca pyszczek	buźka co ja mówię gest głowa małpka nie mówić
+0	💌	love letter	heart mail romance valentine	list miłosny	kocham liścik miłość serce wiadomość
+0	💘	heart with arrow	143 adorbs cupid date emotion ily love romance valentine	serce przebite strzałą	kocham ze
+0	💝	heart with ribbon	143 anniversary emotion ily kisses valentine xoxo	serce ze wstążką	kocham różowe walentynki wstążka
+0	💖	sparkling heart	143 emotion excited good ily kisses morning night sparkle	migoczące serce	błyszczące kocham lśniące miłość
+0	💗	growing heart	143 emotion excited heartpulse ily kisses muah nervous pulse	rosnące serce	bicie serca kocham puls rośnie tętno zdenerwowany
+0	💓	beating heart	143 cardio emotion heartbeat ily love pulsating pulse	bijące serce	kocham cię miłość
+0	💞	revolving hearts	143 adorbs anniversary emotion heart	wirujące serca	kocham miłość para dwa tańczące
+0	💕	two hearts	143 anniversary date dating emotion heart ily kisses love	dwa serca	kocham miłość
+0	💟	heart decoration	143 emotion hearth purple white	dekoracja z sercem	kocham ozdoba serce
+0	❣️	heart exclamation	bang heavy mark punctuation	wykrzyknik w kształcie serca	czerwony kocham serce znak interpunkcyjny
+0	💔	broken heart	break crushed emotion heartbroken lonely sad	złamane serce	kocham pęknięte
+0	❤️‍🔥	heart on fire	burn love lust sacred	serce w płomieniach	miłość płomienie płonąć święte
+0	❤️‍🩹	mending heart	healthier improving recovering recuperating well	uleczone serce	dobrze lepiej lepsze samopoczucie zdrowsze
+0	❤️	red heart	emotion love	czerwone serce	kocham miłość
+0	🩷	pink heart	143 adorable cute emotion ily like love special sweet	różowe serce	143 emocje kocham cię lubić miłość słodkie sympatia urocze
+0	🧡	orange heart	143	pomarańczowe serce	kocham
+0	💛	yellow heart	143 cardiac emotion ily love	żółte serce	kocham miłość
+0	💚	green heart	143 emotion ily love romantic	zielone serce	kocham miłość
+0	💙	blue heart	143 emotion ily love romance	niebieskie serce	kocham miłość
+0	🩵	light blue heart	143 cute cyan emotion ily like love sky special	jasnoniebieskie serce	143 błękitne kocham cię lubić miłość sympatia turkusowe urocze
+0	💜	purple heart	143 bestest emotion ily love	purpurowe serce	fioletowe kocham miłość
+0	🤎	brown heart	143	brązowe serce	
+0	🖤	black heart	evil wicked	czarne serce	czarny kocham miłość zło
+0	🩶	grey heart	143 emotion gray ily love silver slate special	szare serce	143 ciemnoszare kocham cię miłość specjalne srebrne
+0	🤍	white heart	143	białe serce	
+0	💋	kiss mark	dating emotion heart kissing lips romance sexy	ślad po pocałunku	odcisk ust pocałunek usta
+0	💯	hundred points	100 a+ agree clearly definitely faithful fleek full keep	sto punktów	100 setka stówa stówka
+0	💢	anger symbol	angry comic mad upset	symbol gniewu	gniew komiks złość
+0	💥	collision	bomb boom collide comic explode	kolizja	komiks wybuch zderzenie
+0	💫	dizzy	comic shining shooting star stars	zawroty głowy	gwiazda gwiazdka kosmos noc orbita spadająca
+0	💦	sweat droplets	comic drip droplet drops splashing squirt water wet work	krople potu	deszcz pot wilgoć woda
+0	💨	dashing away	cloud comic dash fart fast go gone gotta running	szybkie poruszanie się	pęd pędzić podmuch wiatru pogoda szybkość wiatr wieje wietrznie
+0	🕳️	hole		otwór	dziura
+0	💬	speech balloon	bubble comic dialog message sms talk text typing	dymek	dialog rozmowa
+0	👁️‍🗨️	eye in speech bubble	balloon witness	oko w dymku	dymek patrzeć wzrok
+0	🗨️	left speech bubble	balloon dialog	lewostronny dymek	dialog rozmowa
+0	🗯️	right anger bubble	angry balloon mad	prawostronny dymek złości	krzyczeć zdenerwowany złość
+0	💭	thought balloon	bubble cartoon cloud comic daydream decisions dream idea invent	dymek myśli	chmurka myśl myśleć
+0	💤	ZZZ	comic good goodnight night sleep sleeping sleepy tired	chrapanie	dobranoc komiks nuda sen senny spanie śpiący zabawny żartobliwy
+1	👋	waving hand	bye cya g2g greetings gtg hello hey hi later	machająca dłoń	cześć halo hej machać pa papa powitanie pożegnanie ręka
+1	🤚	raised back of hand	backhand	wzniesiony grzbiet dłoni	cześć powitanie pozdrowienie pożegnanie stop uniesiona dłoń
+1	🖐️	hand with fingers splayed	finger raised stop	uniesiona otwarta dłoń	cześć hej machać wszystkie palce ręka rozpostarte
+1	✋	raised hand	five high stop	wzniesiona dłoń	ręka stop uwaga
+1	🖖	vulcan salute	finger hand hands	salut wolkański	dłoń palce pozdrowienie ręka wolkan wolkańskie żyj długo pomyślnie
+1	🫱	rightwards hand	handshake hold reach right rightward shake	dłoń skierowana w prawo	prawa uścisk dłoni wyciągnięta
+1	🫲	leftwards hand	handshake hold left leftward reach shake	dłoń skierowana w lewo	lewa uścisk dłoni wyciągnięta
+1	🫳	palm down hand	dismiss drop dropped pick shoo up	dłoń skierowana w dół	odrzucenie podnoszenie sio upuszczenie
+1	🫴	palm up hand	beckon catch come hold know lift me offer tell	dłoń skierowana w górę	łapanie nie wiem powiedz mi propozycja przywołanie skinienie wyciągnięta
+1	🫷	leftwards pushing hand	block five halt high hold leftward pause push refuse	dłoń pchająca w lewo	blokować czekać odmawiać pchać piątka stop wstrzymać
+1	🫸	rightwards pushing hand	block five halt high hold pause push refuse rightward	dłoń pchająca w prawo	blokować czekać odmawiać pchać piątka stop wstrzymać
+1	👌	OK hand	awesome bet dope fleek fosho got gotcha legit okay	dłoń z gestem OK	dobre idealnie okej potwierdzenie racja ręka super tak porządku
+1	🤌	pinched fingers	gesture hand hold huh interrogation patience relax sarcastic ugh	złączone palce	gest oczekiwanie poczekać przesłuchanie sarkazm szczypta włochy
+1	🤏	pinching hand	amount bit fingers little small sort	dłoń z gestem „trochę”	ciut mała ilość mało palce szczypta trochę
+1	✌️	victory hand	peace	gest V	pokój pokoju ręka victoria victorii znak zwycięstwa zwycięstwo
+1	🤞	crossed fingers	cross finger hand luck	skrzyżowane palce	kciuki powodzenia ręka trzymać trzymam
+1	🫰	hand with index finger and thumb crossed	<3 expensive heart love money snap	dłoń ze skrzyżowanym palcem wskazującym i kciukiem	drogie miłość pieniądze pstryknięcie palcami serce
+1	🤟	love-you gesture	fingers hand ily love-you three	gest Kocham cię	dłoń miłość miłości palce ręka rogi znak
+1	🤘	sign of the horns	finger hand rock-on	gest rogów	dłoń heavy metal mano cornuta ręka rock and roll
+1	🤙	call me hand	hang loose shaka	dłoń w geście „Zadzwoń do mnie”	zadzwoń mnie dzwonić essa luz ręka telefonować
+1	👈	backhand index pointing left	finger hand point	dłoń z palcem wskazującym w lewo	lewa strona palec ręka tam wskazujący
+1	👉	backhand index pointing right	finger hand point	dłoń z palcem wskazującym w prawo	palec prawa strona ręka tam wskazujący
+1	👆	backhand index pointing up	finger hand point	dłoń z palcem wskazującym w górę	do góry góra palec ręka wskazujący
+1	🖕	middle finger	hand	środkowy palec	gest ręka wulgarny
+1	👇	backhand index pointing down	finger hand point	dłoń z palcem wskazującym w dół	na palec ręka wskazujący
+1	☝️	index pointing up	finger hand point this	palec wskazujący w górę	do góry góra ręka
+1	🫵	index pointing at the viewer	finger hand poke you	palec wskazujący skierowany na patrzącego	ty wskazywanie
+1	👍	thumbs up	+1 good hand like thumb yes	kciuk w górę	brawo lubię to ok okej podoba mi się ręka
+1	👎	thumbs down	-1 bad dislike good hand no nope thumb	kciuk w dół	brzydkie nie lubię podoba mi się ręka
+1	✊	raised fist	clenched hand punch solidarity	wzniesiona pięść	ręka uniesiona zaciśnięta
+1	👊	oncoming fist	absolutely agree boom bro bruh bump clenched correct hand	pięść od przodu	cios pięścią dłoń prawy prosty ręka sierpowy zaciśnięta
+1	🤛	left-facing fist	left-facing leftwards	pięść skierowana w lewo	cios uderzenie prawej żółwik
+1	🤜	right-facing fist	right-facing rightwards	pięść skierowana w prawo	cios uderzenie lewej żółwik
+1	👏	clapping hands	applause approval awesome clap congrats congratulations excited good great	klaskanie	brawa brawo klaskać oklaski ręce ręka
+1	🙌	raising hands	celebration gesture hand hooray praise raised	wzniesione ręce	dłonie hura hurra super
+1	🫶	heart hands	<3 love you	dłonie tworzące serce	<3 miłość
+1	👐	open hands	hand hug jazz swerve	otwarte dłonie	puste ręce ręka złapać
+1	🤲	palms up together	cupped dua hands pray prayer wish	dłonie do góry razem	dawać modlić się modlitwa ręce ręka
+1	🤝	handshake	agreement deal hand meeting shake	uścisk dłoni	cześć dłonie powitanie ręce ręka spotkanie tak zgoda
+1	🙏	folded hands	appreciate ask beg blessed bow cmon five gesture hand	złożone ręce	dziękuję modlitwa prosić ręka
+1	✍️	writing hand	write	pisząca dłoń	długopis pisać odręcznie piszę ręka
+1	💅	nail polish	bored care cosmetics done makeup manicure whatever	lakier do paznokci	ciało kosmetyki lakierować paznokcie manicure pielęgnacja
+1	🤳	selfie	camera phone	selfie	aparat telefon zdjęcie
+1	💪	flexed biceps	arm beast bench bodybuilder bro curls flex gains gym	napięty biceps	ćwiczyć mięśnie muskularny muskuły ręka siła siłka silny siłownia
+1	🦾	mechanical arm	accessibility prosthetic	mechaniczne ramię	dostępność proteza
+1	🦿	mechanical leg	accessibility prosthetic	proteza nogi	dostępność
+1	🦵	leg	bent foot kick knee limb	noga	kolano kończyna kopnąć kopniak kopnięcie stopa zgięta
+1	🦶	foot	ankle feet kick stomp	stopa	kopnąć kopniak kostka nadepnąć stopy tupanie zdeptać
+1	👂	ear	body ears hear hearing listen listening sound	ucho	ciało słyszeć
+1	🦻	ear with hearing aid	accessibility hard	ucho z aparatem słuchowym	aparat słuchowy dostępność niedosłuch niedosłyszący
+1	👃	nose	body noses nosey odor smell smells	nos	ciało
+1	🧠	brain	intelligent smart	mózg	inteligentny myśleć
+1	🫀	anatomical heart	beat cardiology heartbeat organ pulse real red	serce	anatomia bicie serca kardiologia mięsień sercowy narząd organ puls
+1	🫁	lungs	breath breathe exhalation inhalation lung organ respiration	płuca	klatka piersiowa narząd oddech oddychanie organ układ oddechowy wdech
+1	🦷	tooth	dentist pearly teeth white	ząb	białe dentysta stomatolog zęby
+1	🦴	bone	bones dog skeleton wishbone	kość	kości pies szkielet
+1	👀	eyes	body eye face googly look looking omg peep see	oczy	obserwacja obserwowanie oko twarz wow
+1	👁️	eye	body one	oko	ciało
+1	👅	tongue	body lick slurp	język	ciało mniam
+1	👄	mouth	beauty body kiss kissing lips lipstick	usta	ciało wargi
+1	🫦	biting lip	anxious bite fear flirt flirting kiss lipstick nervous sexy	przygryzanie wargi	całus dyskomfort flirt nerwowość niepokój pomadka strach usta zmartwienie
+1	👶	baby	babies children goo infant newborn pregnant young	niemowlę	bobas dziecko głowa
+1	🧒	child	bright-eyed grandchild kid young younger	dziecko	głowa młoda młody osoba
+1	👦	boy	bright-eyed child grandson kid son young younger	chłopiec	dziecko głowa młody
+1	👧	girl	bright-eyed child daughter granddaughter kid virgo young younger zodiac	dziewczynka	dziecko głowa młoda panna znak zodiaku zodiak
+1	🧑	person	adult	dorosły	człowiek głowa osoba płeć neutralna twarz
+1	👱	person: blond hair	blond-haired human	osoba z włosami blond	blondyn blondynka włosy
+1	👨	man	adult bro	mężczyzna	głowa
+1	🧔	person: beard	bearded whiskers	osoba z brodą	broda
+1	🧔‍♂️	man: beard	bearded whiskers	mężczyzna z brodą	broda
+1	🧔‍♀️	woman: beard	bearded whiskers	kobieta z brodą	broda
+1	👨‍🦰	man: red hair		man: red hair	
+1	👨‍🦱	man: curly hair		man: curly hair	
+1	👨‍🦳	man: white hair		man: white hair	
+1	👨‍🦲	man: bald		man: bald	
+1	👩	woman	adult lady	kobieta	głowa
+1	👩‍🦰	woman: red hair		woman: red hair	
+1	🧑‍🦰	person: red hair		person: red hair	
+1	👩‍🦱	woman: curly hair		woman: curly hair	
+1	🧑‍🦱	person: curly hair		person: curly hair	
+1	👩‍🦳	woman: white hair		woman: white hair	
+1	🧑‍🦳	person: white hair		person: white hair	
+1	👩‍🦲	woman: bald		woman: bald	
+1	🧑‍🦲	person: bald		person: bald	
+1	👱‍♀️	woman: blond hair	blond-haired blonde	blondynka	blond kobieta włosy włosami
+1	👱‍♂️	man: blond hair	blond-haired	blondyn	blond mężczyzna włosy włosami
+1	🧓	older person	adult elderly grandparent old wise	starsza osoba	babcia dziadek siwa siwy stara staruszek staruszka stary starzec
+1	👴	old man	adult bald elderly gramps grandfather grandpa wise	starszy mężczyzna	dziadek siwy staruszek stary starzec
+1	👵	old woman	adult elderly grandma grandmother granny lady wise	starsza kobieta	babcia siwa stara staruszka
+1	🙍	person frowning	annoyed disappointed disgruntled disturbed frown frustrated gesture irritated upset	zachmurzona osoba	niepokój przygnębienie smutek smutna smutny urażona urażony zachmurzony zmartwienie
+1	🙍‍♂️	man frowning	annoyed disappointed disgruntled disturbed frown frustrated gesture irritated upset	zachmurzony mężczyzna	niepokój przygnębienie smutek smutny urażony zmartwienie zmartwiony
+1	🙍‍♀️	woman frowning	annoyed disappointed disgruntled disturbed frown frustrated gesture irritated upset	zachmurzona kobieta	niepokój przygnębienie smutek smutna urażona zmartwienie zmartwiona
+1	🙎	person pouting	disappointed downtrodden frown grimace scowl sulk upset whine	nadąsana osoba	buźka foch głowa gniewać się kapryśna kobieta mina naburmuszać
+1	🙎‍♂️	man pouting	disappointed downtrodden frown grimace scowl sulk upset whine	nadąsany mężczyzna	niezadowolony
+1	🙎‍♀️	woman pouting	disappointed downtrodden frown grimace scowl sulk upset whine	nadąsana kobieta	niezadowolona
+1	🙅	person gesturing NO	forbidden gesture hand not prohibit	osoba pokazująca gest NIE	kobieta nic tego ma mowy wolno skrzyżowane ręce sprzeciw
+1	🙅‍♂️	man gesturing NO	forbidden gesture hand not prohibit	mężczyzna pokazujący gest NIE	ma ręce ręka zakaz
+1	🙅‍♀️	woman gesturing NO	forbidden gesture hand not prohibit	kobieta pokazująca gest NIE	ręce zakaz
+1	🙆	person gesturing OK	exercise gesture hand omg	osoba pokazująca gest OK	entuzjazm kobieta ojej ojej! podskok do góry ręce górze
+1	🙆‍♂️	man gesturing OK	exercise gesture hand omg	mężczyzna pokazujący gest OK	entuzjazm ojej ojej! podskok do góry ręce górze zachwyt
+1	🙆‍♀️	woman gesturing OK	exercise gesture hand omg	kobieta pokazująca gest OK	entuzjazm ojej ojej! podskok do góry ręce górze zachwyt
+1	💁	person tipping hand	fetch flick flip gossip sarcasm sarcastic sassy seriously whatever	osoba z wystawioną dłonią	no cóż otwarta dłoń pomocna ręka sarkazm
+1	💁‍♂️	man tipping hand	fetch flick flip gossip sarcasm sarcastic sassy seriously whatever	mężczyzna z wystawioną dłonią	no cóż otwarta dłoń pomocna ręka sarkazm
+1	💁‍♀️	woman tipping hand	fetch flick flip gossip sarcasm sarcastic sassy seriously whatever	kobieta z wystawioną dłonią	no cóż otwarta dłoń pomocna ręka sarkazm
+1	🙋	person raising hand	gesture here know me pick question raise	osoba podnosząca rękę	gest halo hej powitanie pozdrowienie ręka do góry witaj
+1	🙋‍♂️	man raising hand	gesture here know me pick question raise	mężczyzna podnoszący rękę	gest halo hej powitanie pozdrowienie ręka do góry witaj
+1	🙋‍♀️	woman raising hand	gesture here know me pick question raise	kobieta podnosząca rękę	gest halo hej powitanie pozdrowienie ręka do góry witaj
+1	🧏	deaf person	accessibility ear gesture hear	osoba głucha	dostępność głuchota słuch ucho
+1	🧏‍♂️	deaf man	accessibility ear gesture hear	głuchy mężczyzna	głuchota
+1	🧏‍♀️	deaf woman	accessibility ear gesture hear	głucha kobieta	głuchota
+1	🙇	person bowing	apology ask beg bow favor forgive gesture meditate meditation	osoba w ukłonie	gest przepraszam skrucha ukłon wybacz żal
+1	🙇‍♂️	man bowing	apology ask beg bow favor forgive gesture meditate meditation	mężczyzna w ukłonie	gest przepraszam ukłon
+1	🙇‍♀️	woman bowing	apology ask beg bow favor forgive gesture meditate meditation	kobieta w ukłonie	gest przepraszam skrucha ukłon wybacz żal
+1	🤦	person facepalming	again bewilder disbelief exasperation facepalm no not oh omg	osoba trzymająca się za czoło	facepalm fejspalm niedowierzanie zakrywająca twarz dłonią tylko nie to
+1	🤦‍♂️	man facepalming	again bewilder disbelief exasperation facepalm no not oh omg	mężczyzna trzymający się za czoło	brak słów facepalm irytacja nie niedowierzanie osoba szok załamka
+1	🤦‍♀️	woman facepalming	again bewilder disbelief exasperation facepalm no not oh omg	kobieta trzymająca się za czoło	brak słów facepalm fejspalm irytacja nie niedowierzanie omg osoba
+1	🤷	person shrugging	doubt dunno guess idk ignorance indifference knows maybe shrug	osoba wzruszająca ramionami	bezradność nie wiem obojętność rozkładająca ręce wątpliwość wszystko jedno
+1	🤷‍♂️	man shrugging	doubt dunno guess idk ignorance indifference knows maybe shrug	mężczyzna wzruszający ramionami	bezradność rozkładający ręce nie wiem obojętność wątpliwość wszystko jedno
+1	🤷‍♀️	woman shrugging	doubt dunno guess idk ignorance indifference knows maybe shrug	kobieta wzruszająca ramionami	bezradność rozkładająca ręce nie wiem obojętność wątpliwość wszystko jedno
+1	🧑‍⚕️	health worker	doctor healthcare nurse therapist	pracownik służby zdrowia	lekarz opieka zdrowotna terapeuta
+1	👨‍⚕️	man health worker	doctor healthcare nurse therapist	lekarz	mężczyzna praca terapeuta zawód
+1	👩‍⚕️	woman health worker	doctor healthcare nurse therapist	lekarka	kobieta terapeutka zawód
+1	🧑‍🎓	student	graduate	student	absolwent
+1	👨‍🎓	man student	graduate	mężczyzna student	osoba szkoła
+1	👩‍🎓	woman student	graduate	studentka	kobieta osoba szkoła
+1	🧑‍🏫	teacher	instructor lecturer professor	nauczyciel	instruktor pedagog profesor
+1	👨‍🏫	man teacher	instructor lecturer professor	mężczyzna nauczyciel	osoba praca profesor wykładowca zawód
+1	👩‍🏫	woman teacher	instructor lecturer professor	nauczycielka	kobieta osoba praca profesor wykładowczyni zawód
+1	🧑‍⚖️	judge	justice law scales	sędzia	orzekać
+1	👨‍⚖️	man judge	justice law scales	mężczyzna sędzia	praca sąd sprawiedliwość
+1	👩‍⚖️	woman judge	justice law scales	kobieta sędzia	praca sąd sędzina sprawiedliwość zawód
+1	🧑‍🌾	farmer	gardener rancher	rolnik	farmer ogrodnik
+1	👨‍🌾	man farmer	gardener rancher	mężczyzna rolnik	farmer ogrodnik osoba praca zawód
+1	👩‍🌾	woman farmer	gardener rancher	rolniczka	farmer farmerka kobieta ogrodniczka ogrodnik osoba praca rolnik zawód
+1	🧑‍🍳	cook	chef	kucharz	szef kuchni
+1	👨‍🍳	man cook	chef	mężczyzna kucharz	głowa osoba praca szef kuchni zawód
+1	👩‍🍳	woman cook	chef	kucharka	kobieta osoba praca szef kuchni zawód
+1	🧑‍🔧	mechanic	electrician plumber tradesperson	mechanik	elektryk hydraulik
+1	👨‍🔧	man mechanic	electrician plumber tradesperson	mężczyzna elektryk	hydraulik mechanik osoba praca zawód
+1	👩‍🔧	woman mechanic	electrician plumber tradesperson	kobieta elektryk	hydraulik mechanik osoba zawód
+1	🧑‍🏭	factory worker	assembly industrial	pracownik fabryki	fabryka montażysta
+1	👨‍🏭	man factory worker	assembly industrial	mężczyzna pracownik fabryki	fabryka montażysta osoba praca spawacz zawód
+1	👩‍🏭	woman factory worker	assembly industrial	pracownica fabryki	fabryka kobieta montażystka osoba praca pracownik spawacz zawód
+1	🧑‍💼	office worker	architect business manager white-collar	pracownik biurowy	architekt biznesmen menedżer praca biurowa
+1	👨‍💼	man office worker	architect business manager white-collar	mężczyzna pracownik biurowy	architekt biuro biznesmen osoba praca zawód
+1	👩‍💼	woman office worker	architect business manager white-collar	pracownica biurowa	architekt biuro bizneswoman kobieta osoba praca zawód
+1	🧑‍🔬	scientist	biologist chemist engineer mathematician physicist	naukowiec	biolog chemik fizyk inżynier
+1	👨‍🔬	man scientist	biologist chemist engineer mathematician physicist	mężczyzna naukowiec	biolog chemik inżynier osoba praca zawód
+1	👩‍🔬	woman scientist	biologist chemist engineer mathematician physicist	kobieta naukowiec	biolog chemik inżynier osoba zawód
+1	🧑‍💻	technologist	coder computer developer inventor software	technolog	deweloper oprogramowanie programista wynalazca
+1	👨‍💻	man technologist	coder computer developer inventor software	mężczyzna technolog	inżynier komputer oprogramowanie osoba praca programista wynalazca zawód
+1	👩‍💻	woman technologist	coder computer developer inventor software	kobieta technolog	komputer oprogramowanie osoba praca programistka wynalazczyni zawód
+1	🧑‍🎤	singer	actor entertainer rock rockstar star	piosenkarz	aktor artysta gwiazda muzyka
+1	👨‍🎤	man singer	actor entertainer rock rockstar star	mężczyzna piosenkarz	aktor osoba praca rock rocker zawód
+1	👩‍🎤	woman singer	actor entertainer rock rockstar star	piosenkarka	aktorka kobieta osoba praca rock rockerka zawód
+1	🧑‍🎨	artist	palette	artysta	malarz paleta
+1	👨‍🎨	man artist	palette	mężczyzna artysta	malarz osoba paleta praca zawód
+1	👩‍🎨	woman artist	palette	artystka	artysta kobieta malarka malarz osoba paleta praca zawód
+1	🧑‍✈️	pilot	plane	pilot	pilotować samolot
+1	👨‍✈️	man pilot	plane	mężczyzna pilot	podróż praca samolot zawód
+1	👩‍✈️	woman pilot	plane	kobieta pilot	podróż praca samolot zawód
+1	🧑‍🚀	astronaut	rocket space	astronauta	rakieta statek kosmiczny
+1	👨‍🚀	man astronaut	rocket space	mężczyzna astronauta	człowiek głowa kosmos osoba praca rakieta zawód
+1	👩‍🚀	woman astronaut	rocket space	astronautka	kobieta kosmos osoba praca rakieta zawód
+1	🧑‍🚒	firefighter	fire firetruck	strażak	straż pożarna wóz strażacki
+1	👨‍🚒	man firefighter	fire firetruck	mężczyzna strażak	głowa osoba praca wóz strażacki zawód
+1	👩‍🚒	woman firefighter	fire firetruck	kobieta strażak	osoba praca strażaczka wóz strażacki zawód
+1	👮	police officer	apprehend arrest citation cop law over pulled undercover	policjant	areszt gliniarz mężczyzna oficer osoba policja praca zawód
+1	👮‍♂️	man police officer	apprehend arrest citation cop law over pulled undercover	mężczyzna policjant	glina oficer
+1	👮‍♀️	woman police officer	apprehend arrest citation cop law over pulled undercover	kobieta policjant	areszt glina gliniarz oficer policja policjantka praca stróż prawa
+1	🕵️	detective	sleuth spy	detektyw	mężczyzna praca śledczy szpieg zawód
+1	🕵️‍♂️	man detective	sleuth spy	mężczyzna detektyw	szpieg
+1	🕵️‍♀️	woman detective	sleuth spy	kobieta detektyw	osoba praca szpieg zawód
+1	💂	guard	buckingham helmet london palace	gwardzista	anglia londyn strażnik
+1	💂‍♂️	man guard	buckingham helmet london palace	mężczyzna gwardzista	strażnik
+1	💂‍♀️	woman guard	buckingham helmet london palace	kobieta gwardzista	gwardzistka osoba praca strażniczka zawód
+1	🥷	ninja	assassin fight fighter hidden person secret skills sly soldier	ninja	najemnik niewidoczny osoba skradać się tajny agent ukryty wojna
+1	👷	construction worker	build fix hardhat hat man person rebuild remodel repair	budowlaniec	kask osoba praca robotnik kasku zawód
+1	👷‍♂️	man construction worker	build fix hardhat hat rebuild remodel repair work	mężczyzna budowlaniec	kask praca robotnik kasku zawód
+1	👷‍♀️	woman construction worker	build fix hardhat hat man rebuild remodel repair work	kobieta budowlaniec	osoba praca robotnik zawód
+1	🫅	person with crown	monarch noble regal royal royalty	osoba w koronie	korona król królewski monarcha szlachta
+1	🤴	prince	crown fairy fairytale fantasy king royal royalty tale	książę	baśń głowa korona król mężczyzna monarcha koronie
+1	👸	princess	crown fairy fairytale fantasy queen royal royalty tale	księżniczka	bajka baśń głowa królewna królowa
+1	👳	person wearing turban		osoba w turbanie	głowa nakrycie głowy sikh turban
+1	👳‍♂️	man wearing turban		mężczyzna w turbanie	głowa nakrycie głowy sikh turban
+1	👳‍♀️	woman wearing turban		kobieta w turbanie	głowa nakrycie głowy sikh turban
+1	👲	person with skullcap	cap chinese gua guapi hat mao pi	osoba w chińskiej czapce	chińska czapka chiny głowa gua pi mao
+1	🧕	woman with headscarf	bandana head hijab kerchief mantilla tichel	kobieta w chuście	chusta głowa hidżab hijab islam muzułmanka osoba uśmiech wesoła
+1	🤵	person in tuxedo	formal wedding	osoba w smokingu	elegancja głowa ślub smoking wesele
+1	🤵‍♂️	man in tuxedo	formal groom wedding	mężczyzna w smokingu	elegancja głowa pan młody ślub smoking wesele
+1	🤵‍♀️	woman in tuxedo	formal wedding	kobieta w smokingu	elegancja głowa ślub smoking wesele
+1	👰	person with veil	wedding	osoba w welonie	ślub welon wesele
+1	👰‍♂️	man with veil	wedding	mężczyzna w welonie	ślub welon wesele
+1	👰‍♀️	woman with veil	bride wedding	kobieta w welonie	panna młoda ślub welon wesele
+1	🤰	pregnant woman		kobieta w ciąży	ciąża ciężarna
+1	🫃	pregnant man	belly bloated full overeat	mężczyzna w ciąży	brzuch ciąża najedzony pełny przejedzenie wzdęty
+1	🫄	pregnant person	belly bloated full overeat stuffed	osoba w ciąży	brzuch ciąża najedzona pełny przejedzenie wzdęty
+1	🤱	breast-feeding	baby breast-feeding mom mother nursing woman	karmienie piersią	dziecko karmić kobieta matka miłość niemowlę pierś praca
+1	👩‍🍼	woman feeding baby	feed mom mother nanny newborn nursing	kobieta karmiąca niemowlę	karmienie butlą piersią mama mleko modyfikowane
+1	👨‍🍼	man feeding baby	dad father feed nanny newborn nursing	mężczyzna karmiący niemowlę	karmienie butlą mleko modyfikowane
+1	🧑‍🍼	person feeding baby	feed nanny newborn nursing parent	osoba karmiąca niemowlę	karmienie butelką piersią mama mężczyzna rodzic tata
+1	👼	baby angel	church face fairy fairytale fantasy tale	aniołek	bajka buzia aniołka fantasy głowa
+1	🎅	Santa Claus	celebration christmas fairy fantasy father holiday merry tale xmas	Święty Mikołaj	boże narodzenie głowa gwiazdor legenda mężczyzna praca święta zawód
+1	🤶	Mrs. Claus	celebration christmas fairy fantasy holiday merry mother mrs santa	żona św. Mikołaja	głowa kobieta mikołaj mikołajowa pani święta
+1	🧑‍🎄	Mx Claus	celebration christmas fairy fantasy holiday merry santa tale xmas	Mikołajka	boże narodzenie dziadek mróz gwiazdor mikołaj mikołajki osoba prezenty
+1	🦸	superhero	good hero superpower	superbohater	bohater bohaterka dobro moc pozytywny siła superbohaterka superman supermoc
+1	🦸‍♂️	man superhero	good hero superpower	mężczyzna superbohater	bohater pozytywny supermoc
+1	🦸‍♀️	woman superhero	good hero heroine superpower	kobieta superbohater	bohaterka pozytywna supermoc
+1	🦹	supervillain	bad criminal evil superpower villain	superłotr	antagonista antybohater czarny charakter potwór przestępca supermoc supermoce zło
+1	🦹‍♂️	man supervillain	bad criminal evil superpower villain	mężczyzna superłotr	czarny charakter przestępca supermoc złoczyńca
+1	🦹‍♀️	woman supervillain	bad criminal evil superpower villain	kobieta superłotr	czarny charakter przestępca supermoc złoczyńca
+1	🧙	mage	fantasy magic play sorcerer sorceress sorcery spell summon witch	mag	czarnoksiężnik czarnownica czarodziej fantasy magia
+1	🧙‍♂️	man mage	fantasy magic play sorcerer sorceress sorcery spell summon witch	mężczyzna mag	czarnoksiężnik czarodziej
+1	🧙‍♀️	woman mage	fantasy magic play sorcerer sorceress sorcery spell summon witch	kobieta mag	czarownica wiedźma
+1	🧚	fairy	fairytale fantasy myth person pixie tale wings	wróżka	bajka baśń fantasy oberon puk tytania
+1	🧚‍♂️	man fairy	fairytale fantasy myth oberon person pixie puck tale wings	mężczyzna wróżka	oberon puk
+1	🧚‍♀️	woman fairy	fairytale fantasy myth person pixie tale titania wings	kobieta wróżka	tytania
+1	🧛	vampire	blood dracula fangs halloween scary supernatural teeth undead	wampir	drakula nieumarły
+1	🧛‍♂️	man vampire	blood fangs halloween scary supernatural teeth undead	mężczyzna wampir	drakula nieumarły
+1	🧛‍♀️	woman vampire	blood fangs halloween scary supernatural teeth undead	kobieta wampir	nieumarli
+1	🧜	merperson	creature fairytale folklore ocean sea siren trident	syrena	bajka baśń magia morze syrenka tryton warszawa
+1	🧜‍♂️	merman	creature fairytale folklore neptune ocean poseidon sea siren trident	mężczyzna syrena	tryton
+1	🧜‍♀️	mermaid	creature fairytale folklore merwoman ocean sea siren trident	kobieta syrena	
+1	🧝	elf	elves enchantment fantasy folklore magic magical myth	elf	bajka baśń fantasy magia
+1	🧝‍♂️	man elf	elves enchantment fantasy folklore magic magical myth	mężczyzna elf	magiczny
+1	🧝‍♀️	woman elf	elves enchantment fantasy folklore magic magical myth	kobieta elf	magiczny
+1	🧞	genie	djinn fantasy jinn lamp myth rub wishes	dżin	aladyn alladyn bajka baśń lampa życzenie
+1	🧞‍♂️	man genie	djinn fantasy jinn lamp myth rub wishes	mężczyzna dżin	
+1	🧞‍♀️	woman genie	djinn fantasy jinn lamp myth rub wishes	kobieta dżin	
+1	🧟	zombie	apocalypse dead halloween horror scary undead walking	zombie	chodzące trupy halloween horror nieumarli strach straszny
+1	🧟‍♂️	man zombie	apocalypse dead halloween horror scary undead walking	mężczyzna zombie	chodzące trupy halloween horror nieumarli strach straszny
+1	🧟‍♀️	woman zombie	apocalypse dead halloween horror scary undead walking	kobieta zombie	chodzące trupy halloween horror nieumarli strach straszny
+1	🧌	troll	fairy fantasy monster tale trolling	troll	bajka fantazja potwór
+1	💆	person getting massage	face headache relax relaxing salon soothe spa tension therapy	osoba podczas masażu	ból głowy masaż odprężenie relaks salon spa
+1	💆‍♂️	man getting massage	face headache relax relaxing salon soothe spa tension therapy	mężczyzna podczas masażu	ból głowy masaż odprężenie relaks salon spa
+1	💆‍♀️	woman getting massage	face headache relax relaxing salon soothe spa tension therapy	kobieta podczas masażu	ból głowy masaż odprężenie relaks salon spa
+1	💇	person getting haircut	barber beauty chop cosmetology cut groom hair parlor shears	osoba podczas strzyżenia	fryzjer fryzjerka fryzura praca ścinać strzyżenie włosów włosy
+1	💇‍♂️	man getting haircut	barber beauty chop cosmetology cut groom hair parlor person	mężczyzna podczas strzyżenia	fryzjer fryzura praca ścinać strzyżenie włosów włosy
+1	💇‍♀️	woman getting haircut	barber beauty chop cosmetology cut groom hair parlor person	kobieta podczas strzyżenia	fryzura strzyżenie
+1	🚶	person walking	amble gait hike man pace pedestrian stride stroll walk	idąca osoba	chodzenie iść na piechotę piechur pieszo spacer
+1	🚶‍♂️	man walking	amble gait hike pace pedestrian stride stroll walk	idący mężczyzna	chodzenie iść na piechotę piechur pieszo spacer
+1	🚶‍♀️	woman walking	amble gait hike man pace pedestrian stride stroll walk	idąca kobieta	chodzenie iść na piechotę piechur pieszo spacer
+1	🚶‍➡️	person walking facing right		person walking facing right	
+1	🚶‍♀️‍➡️	woman walking facing right		woman walking facing right	
+1	🚶‍♂️‍➡️	man walking facing right		man walking facing right	
+1	🧍	person standing	stand	stojąca osoba	stać stoi
+1	🧍‍♂️	man standing	stand	stojący mężczyzna	stać
+1	🧍‍♀️	woman standing	stand	stojąca kobieta	stać
+1	🧎	person kneeling	kneel knees	klęcząca osoba	klęczeć klęczki kolana na kolanach
+1	🧎‍♂️	man kneeling	kneel knees	klęczący mężczyzna	klęczeć
+1	🧎‍♀️	woman kneeling	kneel knees	klęcząca kobieta	klęczeć
+1	🧎‍➡️	person kneeling facing right		person kneeling facing right	
+1	🧎‍♀️‍➡️	woman kneeling facing right		woman kneeling facing right	
+1	🧎‍♂️‍➡️	man kneeling facing right		man kneeling facing right	
+1	🧑‍🦯	person with white cane	accessibility blind probing	osoba z białą laską	dostępność niewidoma niewidomy
+1	🧑‍🦯‍➡️	person with white cane facing right		person with white cane facing right	
+1	👨‍🦯	man with white cane	accessibility blind probing	mężczyzna z białą laską	dostępność niewidomy
+1	👨‍🦯‍➡️	man with white cane facing right		man with white cane facing right	
+1	👩‍🦯	woman with white cane	accessibility blind probing	kobieta z białą laską	dostępność niewidoma
+1	👩‍🦯‍➡️	woman with white cane facing right		woman with white cane facing right	
+1	🧑‍🦼	person in motorized wheelchair	accessibility	osoba na elektrycznym wózku inwalidzkim	dostępność wózek inwalidzki
+1	🧑‍🦼‍➡️	person in motorized wheelchair facing right		person in motorized wheelchair facing right	
+1	👨‍🦼	man in motorized wheelchair	accessibility	mężczyzna na elektrycznym wózku inwalidzkim	dostępność wózek inwalidzki
+1	👨‍🦼‍➡️	man in motorized wheelchair facing right		man in motorized wheelchair facing right	
+1	👩‍🦼	woman in motorized wheelchair	accessibility	kobieta na elektrycznym wózku inwalidzkim	dostępność wózek inwalidzki
+1	👩‍🦼‍➡️	woman in motorized wheelchair facing right		woman in motorized wheelchair facing right	
+1	🧑‍🦽	person in manual wheelchair	accessibility	osoba na wózku inwalidzkim	dostępność wózek inwalidzki
+1	🧑‍🦽‍➡️	person in manual wheelchair facing right		person in manual wheelchair facing right	
+1	👨‍🦽	man in manual wheelchair	accessibility	mężczyzna na wózku inwalidzkim	dostępność wózek inwalidzki
+1	👨‍🦽‍➡️	man in manual wheelchair facing right		man in manual wheelchair facing right	
+1	👩‍🦽	woman in manual wheelchair	accessibility	kobieta na wózku inwalidzkim	dostępność wózek inwalidzki
+1	👩‍🦽‍➡️	woman in manual wheelchair facing right		woman in manual wheelchair facing right	
+1	🏃	person running	fast hurry marathon move quick race racing run rush	biegnąca osoba	bieg biegacz biegaczka bieganie maraton pośpiech sport szybko ruchu
+1	🏃‍♂️	man running	fast hurry marathon move quick race racing run rush	biegnący mężczyzna	bieg biegacz maraton osoba pośpiech sport szybko ruchu
+1	🏃‍♀️	woman running	fast hurry marathon move quick race racing run rush	biegnąca kobieta	bieg biegaczka maraton osoba pośpiech sport szybko ruchu
+1	🏃‍➡️	person running facing right		person running facing right	
+1	🏃‍♀️‍➡️	woman running facing right		woman running facing right	
+1	🏃‍♂️‍➡️	man running facing right		man running facing right	
+1	💃	woman dancing	dance dancer elegant festive flair flamenco groove let’s salsa	tańcząca kobieta	impreza tancerka tańczyć taniec zabawa zawód
+1	🕺	man dancing	dance dancer elegant festive flair flamenco groove let’s salsa	tańczący mężczyzna	impreza tancerz tańczyć taniec zabawa zawód
+1	🕴️	person in suit levitating	business	lewitujący mężczyzna w garniturze	biznesmen garnitur lewitacja lewitować
+1	👯	people with bunny ears	bestie bff counterpart dancer double ear identical pair party	osoby z uszami królika na przyjęciu	bliźniaczki dziewczyny impreza kobiety króliczki przyjaciółki takie same tancerki
+1	👯‍♂️	men with bunny ears	bestie bff counterpart dancer double ear identical pair party	mężczyźni z uszami królika na przyjęciu	impreza królicze uszy króliczki tancerze
+1	👯‍♀️	women with bunny ears	bestie bff counterpart dancer double ear identical pair party	kobiety z uszami królika na przyjęciu	impreza królicze uszy tancerki
+1	🧖	person in steamy room	day luxurious pamper relax sauna spa steam steambath unwind	osoba w zaparowanym pomieszczeniu	pomieszczenie relaks sauna spa zaparowane
+1	🧖‍♂️	man in steamy room	day luxurious pamper relax sauna spa steam steambath unwind	mężczyzna w zaparowanym pomieszczeniu	sauna zaparowane pomieszczenie
+1	🧖‍♀️	woman in steamy room	day luxurious pamper relax sauna spa steam steambath unwind	kobieta w zaparowanym pomieszczeniu	sauna zaparowane pomieszczenie
+1	🧗	person climbing	climb climber mountain rock scale up	osoba wspinająca się	skałki sport wspinacz wspinaczka
+1	🧗‍♂️	man climbing	climb climber mountain rock scale up	mężczyzna wspinający się	skałki sport wspinacz
+1	🧗‍♀️	woman climbing	climb climber mountain rock scale up	kobieta wspinająca się	skałki sport wspinaczka
+1	🤺	person fencing	fencer sword	osoba uprawiająca szermierkę	sport szermierka szermierz szpada zawody
+1	🏇	horse racing	jockey racehorse riding sport	wyścigi konne	dżokej jeździec koń sport zawody
+1	⛷️	skier	ski snow	narciarz	narty śnieg sport stok zawody zima
+1	🏂	snowboarder	ski snow snowboard sport	snowboardzista	snowboard sport zima
+1	🏌️	person golfing	ball birdie caddy driving golf green pga putt range	osoba grająca w golfa	golf golfista golfistka
+1	🏌️‍♂️	man golfing	ball birdie caddy driving golf green pga putt range	mężczyzna grający w golfa	golf golfista
+1	🏌️‍♀️	woman golfing	ball birdie caddy driving golf green pga putt range	kobieta grająca w golfa	golf golfistka
+1	🏄	person surfing	beach ocean sport surf surfer swell waves	surfująca osoba	deska fala morze ocean sport surfer surferka surfing
+1	🏄‍♂️	man surfing	beach ocean sport surf surfer swell waves	surfujący mężczyzna	deska surfing
+1	🏄‍♀️	woman surfing	beach ocean person sport surf surfer swell waves	surfująca kobieta	deska fala morze ocean sport surferka surfing
+1	🚣	person rowing boat	canoe cruise fishing lake oar paddle raft river row	osoba wiosłująca w łodzi	łódka łódź wiosłowanie zawody
+1	🚣‍♂️	man rowing boat	canoe cruise fishing lake oar paddle raft river row	mężczyzna wiosłujący w łodzi	łódka wiosłowanie
+1	🚣‍♀️	woman rowing boat	canoe cruise fishing lake oar paddle raft river row	kobieta wiosłująca w łodzi	łódka łódź wiosłowanie zawody
+1	🏊	person swimming	freestyle sport swim swimmer triathlon	pływająca osoba	basen kraulem na basenie pływak pływanie sport triathlon woda
+1	🏊‍♂️	man swimming	freestyle sport swim swimmer triathlon	pływający mężczyzna	basen kraulem na basenie pływak pływanie sport triathlon woda
+1	🏊‍♀️	woman swimming	freestyle man sport swim swimmer triathlon	pływająca kobieta	basen kraulem na basenie pływaczka pływanie sport triathlon woda
+1	⛹️	person bouncing ball	athletic basketball championship dribble net player throw	osoba kozłująca piłkę	koszykarka koszykarz koszykówka kozłować mecz piłka sport
+1	⛹️‍♂️	man bouncing ball	athletic basketball championship dribble net player throw	mężczyzna kozłujący piłkę	koszykarz koszykówka kozłować mecz piłka sport
+1	⛹️‍♀️	woman bouncing ball	athletic basketball championship dribble net player throw	kobieta kozłująca piłkę	koszykarka koszykówka kozłować mecz piłka sport
+1	🏋️	person lifting weights	barbell bodybuilder deadlift lifter powerlifting weight weightlifter workout	osoba podnosząca ciężary	atleta atletka ciężarów ciężarowiec podnoszenie siłowy sport sztanga trening
+1	🏋️‍♂️	man lifting weights	barbell bodybuilder deadlift lifter powerlifting weight weightlifter workout	mężczyzna podnoszący ciężary	atleta ciężarów ciężarowiec podnoszenie siłowy sport sztanga trening zawody
+1	🏋️‍♀️	woman lifting weights	barbell bodybuilder deadlift lifter powerlifting weight weightlifter workout	kobieta podnosząca ciężary	atletka ciężarów ciężarowiec podnoszenie siłowy sport sztanga trening zawody
+1	🚴	person biking	bicycle bicyclist bike cycle cyclist riding sport	osoba na rowerze	kolarka kolarz rower rowerzysta rowerzystka sport wyścig
+1	🚴‍♂️	man biking	bicycle bicyclist bike cycle cyclist riding sport	mężczyzna na rowerze	jazda rower
+1	🚴‍♀️	woman biking	bicycle bicyclist bike cycle cyclist riding sport	kobieta na rowerze	kolarka rower rowerzystka sport wyścig
+1	🚵	person mountain biking	bicycle bicyclist bike cycle cyclist riding sport	osoba na rowerze górskim	górska górski kolarka kolarz rower rowerzysta rowerzystka sport wyścig
+1	🚵‍♂️	man mountain biking	bicycle bicyclist bike cycle cyclist riding sport	mężczyzna na rowerze górskim	jazda rower górski
+1	🚵‍♀️	woman mountain biking	bicycle bicyclist bike cycle cyclist riding sport	kobieta na rowerze górskim	górska kolarka rower rowerzystka sport wyścig
+1	🤸	person cartwheeling	active cartwheel excited flip gymnastics happy somersault	osoba robiąca gwiazdę	akrobatyka gimnastyczka gimnastyk gimnastyka gwiazda przerzut bokiem robić sport
+1	🤸‍♂️	man cartwheeling	active cartwheel excited flip gymnastics happy somersault	mężczyzna robiący gwiazdę	akrobatyka gimnastyk gimnastyka gwiazda przerzut bokiem robić sport
+1	🤸‍♀️	woman cartwheeling	active cartwheel excited flip gymnastics happy somersault	kobieta robiąca gwiazdę	akrobatyka gimnastyczka gimnastyka gwiazda przerzut bokiem robić sport
+1	🤼	people wrestling	combat duel grapple ring tournament wrestle	osoby uprawiające zapasy	na ringu sport walka wrestlerki wrestlerzy wrestling zapaśnicy zapaśniczka
+1	🤼‍♂️	men wrestling	combat duel grapple ring tournament wrestle	mężczyźni uprawiający zapasy	na ringu sport walka wrestlerzy wrestling zapaśnicy zapaśnik
+1	🤼‍♀️	women wrestling	combat duel grapple ring tournament wrestle	kobiety uprawiające zapasy	na ringu sport walka wrestlerki wrestling zapaśniczka zapaśniczki
+1	🤽	person playing water polo	sport swimming waterpolo	osoba grająca w piłkę wodną	piłka piłkarka piłkarz sport woda wodna wodny
+1	🤽‍♂️	man playing water polo	sport swimming waterpolo	mężczyzna grający w piłkę wodną	piłka piłkarz sport woda wodna wodny
+1	🤽‍♀️	woman playing water polo	sport swimming waterpolo	kobieta grająca w piłkę wodną	piłka piłkarka sport woda wodna wodny
+1	🤾	person playing handball	athletics ball catch chuck hurl lob pitch sport throw	osoba grająca w piłkę ręczną	piłka piłką piłkarka piłkarz ręczna ręczny rzut sport szczypiorniak
+1	🤾‍♂️	man playing handball	athletics ball catch chuck hurl lob pitch sport throw	mężczyzna grający w piłkę ręczną	piłka piłką piłkarz ręczna ręczny rzut sport szczypiorniak szczypiornista
+1	🤾‍♀️	woman playing handball	athletics ball catch chuck hurl lob pitch sport throw	kobieta grająca w piłkę ręczną	piłka piłką piłkarka ręczna ręczny rzut sport szczypiorniak szczypiornistka
+1	🤹	person juggling	act balance balancing handle juggle manage multitask skill	żonglująca osoba	cyrk spryt wielozadaniowość zarządzanie żongler żonglerka żonglowanie
+1	🤹‍♂️	man juggling	act balance balancing handle juggle manage multitask skill	żonglujący mężczyzna	cyrk spryt wielozadaniowość zarządzanie żongler żonglerka żonglowanie
+1	🤹‍♀️	woman juggling	act balance balancing handle juggle manage multitask skill	żonglująca kobieta	cyrk spryt wielozadaniowość zarządzanie żonglerka żonglowanie
+1	🧘	person in lotus position	cross legged legs meditation peace relax serenity yoga yogi	osoba w pozycji lotosu	joga medytacja relaks siedząca siedzący siedzieć spokój zen
+1	🧘‍♂️	man in lotus position	cross legged legs meditation peace relax serenity yoga yogi	mężczyzna w pozycji lotosu	joga medytacja relaks siedzący siedzieć spokój zen
+1	🧘‍♀️	woman in lotus position	cross legged legs meditation peace relax serenity yoga yogi	kobieta w pozycji lotosu	joga medytacja relaks siedząca siedzieć spokój zen
+1	🛀	person taking bath	bathtub tub	osoba biorąca kąpiel	wannie wanna
+1	🛌	person in bed	bedtime good goodnight hotel nap night sleep tired zzz	osoba w łóżku	dobranoc drzemka hotel łóżko nocleg nocowanie pensjonat posłanie sen
+1	🧑‍🤝‍🧑	people holding hands	bae bestie bff couple dating flirt friends hand hold	osoby trzymające się za ręce	ludzie para rękę
+1	👭	women holding hands	bae bestie bff couple dating flirt friends girls hand	kobiety trzymające się za ręce	kobieca para kobieta miłość przyjaciółka przyjaźń zakochane zakochani
+1	👫	woman and man holding hands	bae bestie bff couple dating flirt friends hand hold	mężczyzna i kobieta trzymający się za ręce	ludzie miłość para rodzeństwo zakochani
+1	👬	men holding hands	bae bestie bff boys brothers couple dating flirt friends	dwóch mężczyzn trzymających się za ręce	gej lgbt mężczyźni miłość para zakochani
+1	💏	kiss	anniversary babe bae couple date dating heart love mwah	pocałunek	buziaki całusy kocham miłość osoba osoby para zakochani związek
+1	👩‍❤️‍💋‍👨	kiss: woman, man		kiss: woman, man	
+1	👨‍❤️‍💋‍👨	kiss: man, man		kiss: man, man	
+1	👩‍❤️‍💋‍👩	kiss: woman, woman		kiss: woman, woman	
+1	💑	couple with heart	anniversary babe bae dating kiss love person relationship romance	para z sercem	kocham miłość osoba osoby pocałunek randka razem serce zakochani
+1	👩‍❤️‍👨	couple with heart: woman, man		couple with heart: woman, man	
+1	👨‍❤️‍👨	couple with heart: man, man		couple with heart: man, man	
+1	👩‍❤️‍👩	couple with heart: woman, woman		couple with heart: woman, woman	
+1	👨‍👩‍👦	family: man, woman, boy		family: man, woman, boy	
+1	👨‍👩‍👧	family: man, woman, girl		family: man, woman, girl	
+1	👨‍👩‍👧‍👦	family: man, woman, girl, boy		family: man, woman, girl, boy	
+1	👨‍👩‍👦‍👦	family: man, woman, boy, boy		family: man, woman, boy, boy	
+1	👨‍👩‍👧‍👧	family: man, woman, girl, girl		family: man, woman, girl, girl	
+1	👨‍👨‍👦	family: man, man, boy		family: man, man, boy	
+1	👨‍👨‍👧	family: man, man, girl		family: man, man, girl	
+1	👨‍👨‍👧‍👦	family: man, man, girl, boy		family: man, man, girl, boy	
+1	👨‍👨‍👦‍👦	family: man, man, boy, boy		family: man, man, boy, boy	
+1	👨‍👨‍👧‍👧	family: man, man, girl, girl		family: man, man, girl, girl	
+1	👩‍👩‍👦	family: woman, woman, boy		family: woman, woman, boy	
+1	👩‍👩‍👧	family: woman, woman, girl		family: woman, woman, girl	
+1	👩‍👩‍👧‍👦	family: woman, woman, girl, boy		family: woman, woman, girl, boy	
+1	👩‍👩‍👦‍👦	family: woman, woman, boy, boy		family: woman, woman, boy, boy	
+1	👩‍👩‍👧‍👧	family: woman, woman, girl, girl		family: woman, woman, girl, girl	
+1	👨‍👦	family: man, boy		family: man, boy	
+1	👨‍👦‍👦	family: man, boy, boy		family: man, boy, boy	
+1	👨‍👧	family: man, girl		family: man, girl	
+1	👨‍👧‍👦	family: man, girl, boy		family: man, girl, boy	
+1	👨‍👧‍👧	family: man, girl, girl		family: man, girl, girl	
+1	👩‍👦	family: woman, boy		family: woman, boy	
+1	👩‍👦‍👦	family: woman, boy, boy		family: woman, boy, boy	
+1	👩‍👧	family: woman, girl		family: woman, girl	
+1	👩‍👧‍👦	family: woman, girl, boy		family: woman, girl, boy	
+1	👩‍👧‍👧	family: woman, girl, girl		family: woman, girl, girl	
+1	🗣️	speaking head	face silhouette speak	mówiąca głowa	głos mówić powiedzieć profil sylwetka
+1	👤	bust in silhouette	mysterious shadow	sylwetka popiersia	osoba
+1	👥	busts in silhouette	bff bust everyone friend friends people	sylwetki popiersi	osoby
+1	🫂	people hugging	comfort embrace farewell friendship goodbye hello hug love thanks	obejmujące się osoby	cześć do widzenia dzięki objęcia pocieszenie przyjaźń przytulenie uścisk
+1	👪	family	child	rodzina	dziecko mama matka ojciec rodzice tata
+1	🧑‍🧑‍🧒	family: adult, adult, child		rodzina: dorosły, dorosły, dziecko	rodzina: dorosły,
+1	🧑‍🧑‍🧒‍🧒	family: adult, adult, child, child		rodzina: dorosły, dorosły, dziecko, dziecko	rodzina: dorosły, dziecko,
+1	🧑‍🧒	family: adult, child		rodzina: dorosły, dziecko	rodzina: dorosły,
+1	🧑‍🧒‍🧒	family: adult, child, child		rodzina: dorosły, dziecko, dziecko	rodzina: dorosły, dziecko,
+1	👣	footprints	barefoot clothing footprint omw print walk	ślady stóp	odciski stopy
+2	🐵	monkey face	animal banana	głowa małpy	buźka małpka zwierzę
+2	🐒	monkey	animal banana	małpa	małpka zwierzę
+2	🦍	gorilla	animal	goryl	zwierzę
+2	🦧	orangutan	animal ape monkey	orangutan	człekokształtna goryl małpa zwierzę
+2	🐶	dog face	adorbs animal pet puppies puppy	głowa psa	buźka pies piesek psiaczek pysk pyszczek szczeniaczek zwierzę
+2	🐕	dog	animal animals dogs pet	pies	piesek psiaczek psinka zwierzę
+2	🦮	guide dog	accessibility animal blind	pies przewodnik	dostępność niewidomi zwierzę
+2	🐕‍🦺	service dog	accessibility animal assistance	pies pomocnik	dostępność opiekun pomoc zwierzę
+2	🐩	poodle	animal dog fluffy	pudel	biały ostrzyżony pies piesek pudelek zwierzę
+2	🐺	wolf	animal face	głowa wilka	buźka dziki las pysk wilk zwierzę
+2	🦊	fox	animal face	głowa lisa	buźka chytrość chytry lis przebiegły rudy zwierzę
+2	🦝	raccoon	animal curious sly	szop	buźka ciekawość ciekawski pracz zwierzę
+2	🐱	cat face	animal kitten kitty pet	głowa kota	buźka kicia kot kotek pyszczek zwierzę
+2	🐈	cat	animal animals cats kitten pet	kot	kotek zwierzę
+2	🐈‍⬛	black cat	animal feline halloween meow unlucky	czarny kot	nieszczęście pech przesąd zabobon zwierzę
+2	🦁	lion	alpha animal face leo mane order rawr roar safari	głowa lwa	buźka dziki grzywa kot lew pysk zodiak zwierzę
+2	🐯	tiger face	animal big cat predator	głowa tygrysa	buźka kot paski pyszczek tygrys tygrysek zwierzę
+2	🐅	tiger	animal big cat predator zoo	tygrys	paski tygrysek zwierzę
+2	🐆	leopard	animal big cat predator zoo	lampart	cętki drapieżnik dziki kot zwierzę
+2	🐴	horse face	animal dressage equine farm horses	głowa konia	koń konik końska koński łeb zwierzę
+2	🫎	moose	alces animal antlers elk mammal	łoś	poroże ssak zwierzę
+2	🫏	donkey	animal ass burro hinny mammal mule stubborn	osioł	muł osiołek ssak uparty zwierzę
+2	🐎	horse	animal equestrian farm racehorse racing	koń	konne wierzchowiec wyścigi wyścigowy zwierzę
+2	🦄	unicorn	face	głowa jednorożca	jednorożec kucyk magia różowy zwierzę
+2	🦓	zebra	animal stripe	zebra	koń paski sawanna zwierzę
+2	🦌	deer	animal	jeleń	rogacz rogi zwierzę
+2	🦬	bison	animal buffalo herd wisent	żubr	bizon puszcza stado wół zwierzę
+2	🐮	cow face	animal farm milk moo	głowa krowy	buźka krowa krówka łaty mleko zwierzę
+2	🐂	ox	animal animals bull farm taurus zodiac	wół	byk krowa zodiak zwierzę
+2	🐃	water buffalo	animal zoo	wół domowy	bawół zwierzę
+2	🐄	cow	animal animals farm milk moo	krowa	krówka łaty mleko zwierzę
+2	🐷	pig face	animal bacon farm pork	głowa świni	buźka ryjek świnia świnka zwierzę
+2	🐖	pig	animal bacon farm pork sow	świnia	świnka zwierzę
+2	🐗	boar	animal pig	dzik	dzika głowa knur las świnia zwierzę
+2	🐽	pig nose	animal face farm smell snout	ryj świni	nosek ryjek świnka świński zwierzę
+2	🐏	ram	animal aries horns male sheep zodiac zoo	biały baran	baranek owca rogaty rogi zodiak zwierzę
+2	🐑	ewe	animal baa farm female fluffy lamb sheep wool	owca	baran baranek biały owieczka rogaty rogi wielkanoc zwierzę
+2	🐐	goat	animal capricorn farm milk zodiac	koza	koziorożec kózka rogi zodiak zwierzę
+2	🐪	camel	animal desert dromedary hump one	wielbłąd	dromader garb jednogarbny pustynia zwierzę
+2	🐫	two-hump camel	animal bactrian desert two-hump	wielbłąd dwugarbny	baktrian garb garby pustynia zwierzę
+2	🦙	llama	alpaca animal guanaco vicuña wool	lama	alpaka gwanako wełna wikunia zwierzę
+2	🦒	giraffe	animal spots	żyrafa	głowa sawanna zwierzę
+2	🐘	elephant	animal	słoń	trąba zwierzę
+2	🦣	mammoth	animal extinction large tusk wooly	mamut	epoka lodowcowa kieł ogromny prehistoria słoniowaty włochaty wymarły zwierzę
+2	🦏	rhinoceros	animal	nosorożec	róg zwierzę
+2	🦛	hippopotamus	animal hippo	hipopotam	hipcio zwierzę
+2	🐭	mouse face	animal	głowa myszy	buźka mysz myszka zwierzę
+2	🐁	mouse	animal animals	mysz	myszka zwierzę
+2	🐀	rat	animal	szczur	gryzoń mysz szczurek zwierzę
+2	🐹	hamster	animal face pet	głowa chomika	buźka chomik gryzoń mysz zwierzę
+2	🐰	rabbit face	animal bunny pet	głowa królika	buźka futrzak króliczek królik zając zająca zwierzę
+2	🐇	rabbit	animal bunny pet	królik	króliczek zając zwierzę
+2	🐿️	chipmunk	animal squirrel	pręgowiec	gryzoń orzeszki wiewiórka zwierzę
+2	🦫	beaver	animal dam teeth	bóbr	gryzoń tama zęby zwierzę
+2	🦔	hedgehog	animal spiny	jeż	jeżyk kolce zwierzę
+2	🦇	bat	animal vampire	nietoperz	wampir zwierzę
+2	🐻	bear	animal face grizzly growl honey	głowa niedźwiedzia	buźka miś niedźwiedź zwierzę
+2	🐻‍❄️	polar bear	animal arctic white	niedźwiedź polarny	arktyczny biały buźka miś
+2	🐨	koala	animal australia bear down face marsupial under	koala	australia buźka eukaliptus głowa miś zwierzę
+2	🐼	panda	animal bamboo face	głowa pandy	buźka miś panda zwierzę
+2	🦥	sloth	lazy slow	leniwiec	leniwy powolny
+2	🦦	otter	animal fishing playful	wydra	bystre łapanie ryb zabawne zwierzę
+2	🦨	skunk	animal stink	skunks	smród zwierzę
+2	🦘	kangaroo	animal joey jump marsupial	kangur	skakać skoczny skok torbacz zwierzę
+2	🦡	badger	animal honey pester	borsuk	ratel miodożerny zwierzę
+2	🐾	paw prints	feet paws print	ślady łap	łapki łapy odciski tropy
+2	🦃	turkey	bird gobble thanksgiving	indyk	ptak zwierzę
+2	🐔	chicken	animal bird ornithology	kura	głowa kogut kurczak ptak zwierzę
+2	🐓	rooster	animal bird ornithology	kogut	ornitologia ptak zwierzę
+2	🐣	hatching chick	animal baby bird egg	wykluwające się kurczątko	kura kurczaczek kurczak pisklak ptak wykluwać zwierzę
+2	🐤	baby chick	animal bird ornithology	kurczątko	kura kurczaczek kurczak pisklak ptak zwierzę
+2	🐥	front-facing baby chick	animal bird front-facing newborn ornithology	kurczątko od przodu	kura kurczaczek kurczak pisklak pisklę ptak zwierzę
+2	🐦	bird	animal ornithology	ptak	ornitologia zwierzę
+2	🐧	penguin	animal antarctica bird ornithology	pingwin	antarktyda ptak zwierzę
+2	🕊️	dove	bird fly ornithology peace	gołąb	biały gołąbek miłość pokój ptak skrzydła ślub zwierzę
+2	🦅	eagle	animal bird ornithology	orzeł	bielik ptak zwierzę
+2	🦆	duck	animal bird ornithology	kaczka	kaczor ptak woda zwierzę
+2	🦢	swan	animal bird cygnet duckling ornithology ugly	łabędź	biały brzydkie kaczątko łabędziątko ptak zwierzę
+2	🦉	owl	animal bird ornithology wise	sowa	mądrość mądry noc oczy ptak sówka zwierzę
+2	🦤	dodo	animal bird extinction large ornithology	dodo	duży mauritius ptak ptaszysko wymarły zwierzę
+2	🪶	feather	bird flight light plumage	pióro	fruwać latanie lekkość pierze pióra do pisania upierzenie
+2	🦩	flamingo	animal bird flamboyant ornithology tropical	flaming	ekstrawagancja tropikalny zwierzę
+2	🦚	peacock	animal bird colorful ornithology ostentatious peahen pretty proud	paw	dumna dumne dumny kolorowy ładny ptak ostentacyjna ostentacyjne ostentacyjny
+2	🦜	parrot	animal bird ornithology pirate talk	papuga	gadająca mowa mówić pirat ptak zwierzę
+2	🪽	wing	angelic ascend aviation bird fly flying heavenly mythology soar	skrzydło	anielskie latający latanie lotnictwo mitologia niebiańskie ptak wznosić się
+2	🐦‍⬛	black bird	animal beak caw corvid crow ornithology raven rook	czarny ptak	dziób gawron krakanie kruk krukowate wrona zwierzę
+2	🪿	goose	animal bird duck flock fowl gaggle gander geese honk	gęś	drób gąsior gęganie gęsi głuptas kaczka ptak stado zwierzę
+2	🐦‍🔥	phoenix	ascend ascension emerge fantasy firebird glory immortal rebirth reincarnation	feniks	mityczny nieśmiertelność odrodzenie ognisty powstać ptak reinkarnacja popiołów
+2	🐸	frog	animal face	głowa żaby	buźka płaz ropucha traszka żaba żabka zwierzę
+2	🐊	crocodile	animal zoo	krokodyl	aligator gad jaszczur zwierzę
+2	🐢	turtle	animal terrapin tortoise	żółw	powolny skorupa zwierzę
+2	🦎	lizard	animal reptile	jaszczurka	gad zwierzę
+2	🐍	snake	animal bearer ophiuchus serpent zodiac	wąż	dusiciel jadowity żmija zwierzę
+2	🐲	dragon face	animal fairy fairytale tale	głowa smoka	bajka baśń fantasy magia smok zwierzę
+2	🐉	dragon	animal fairy fairytale knights tale	smok	bajka baśń fantasy legenda zwierzę
+2	🦕	sauropod	brachiosaurus brontosaurus dinosaur diplodocus	zauropod	dinozaur głowa zwierzę
+2	🦖	T-Rex	dinosaur t-rex tyrannosaurus	t-rex	dinozaur głowa t-rex tyranozaur zwierzę
+2	🐳	spouting whale	animal beach face ocean	wieloryb tryskający wodą	fontanna morze ocean strumień woda wody zwierzę
+2	🐋	whale	animal beach ocean	wieloryb	morze ocean zwierzę
+2	🐬	dolphin	animal beach flipper ocean	delfin	morze ocean zwierzę
+2	🦭	seal	animal lion ocean sea	foka	foczka lew morski ssak zwierzę
+2	🐟	fish	animal dinner fishes fishing pisces zodiac	ryba	morze ocean rybka ryby woda zodiak zwierzę
+2	🐠	tropical fish	animal fishes	ryba tropikalna	morze rybka tropiki woda zwierzę
+2	🐡	blowfish	animal fish	ryba rozdymka	morze ocean zwierzę
+2	🦈	shark	animal fish	rekin	morze ocean ryba zwierzę
+2	🐙	octopus	animal creature ocean	ośmiornica	macki morze ocean osiem zwierzę
+2	🐚	spiral shell	animal beach conch sea	muszla spiralna	morze muszelka plaża spirala zwierzę
+2	🪸	coral	change climate ocean reef sea	koralowiec	koralowa ocean rafa
+2	🪼	jellyfish	animal aquarium burn invertebrate jelly life marine ocean ouch	meduza	akwarium bezkręgowiec galareta macki morski morskie morze ocean parzyć
+2	🐌	snail	animal escargot garden nature slug	ślimak	mięczak muszla powolny wolny zwierzę
+2	🦋	butterfly	insect pretty	motyl	kolorowy owad zwierzę
+2	🐛	bug	animal garden insect	gąsienica	owad robak zwierzę
+2	🐜	ant	animal garden insect	mrówka	owad zwierzę
+2	🐝	honeybee	animal bee bumblebee honey insect nature spring	pszczoła	owad pszczółka wiosna zwierzę
+2	🪲	beetle	animal bug insect	chrząszcz	chrabąszcz owad żuk zwierzę
+2	🐞	lady beetle	animal garden insect ladybird ladybug nature	biedronka	chrabąszcz chrząszcz kropki owad żuk zwierzę
+2	🦗	cricket	animal bug grasshopper insect orthoptera	świerszcz	konik owad polny zwierzę
+2	🪳	cockroach	animal insect pest roach	karaluch	karaczan owad prusak szkodnik zwierzę
+2	🕷️	spider	animal insect	pająk	czarna wdowa owad pajączek pajęczak zwierzę
+2	🕸️	spider web		pajęczyna	sieć pająka
+2	🦂	scorpion	scorpio scorpius zodiac	brązowy skorpion	pajęczak trucizna zodiak zwierzę
+2	🦟	mosquito	bite disease fever insect malaria pest virus	komar	choroba gorączka insekt malaria owad ugryzienie wirus zwierzę
+2	🪰	fly	animal disease insect maggot pest rotting	mucha	choroby giez gnicie insekt owad szkodnik tse-tse zwierzę
+2	🪱	worm	animal annelid earthworm parasite	robak	dżdżownica glista kompostowanie pasożyt pierścienice zwierzę
+2	🦠	microbe	amoeba bacteria science virus	zarazek	ameba ameby bakteria bakterie drobnoustrój mikrob mikroby nauka wirus
+2	💐	bouquet	anniversary birthday date flower love plant romance	bukiet kwiatów	kwiaty miłość roślina
+2	🌸	cherry blossom	flower plant spring springtime	kwiat wiśni	kwiatek kwitnąca wiśnia sakura
+2	💮	white flower		biały kwiat	kontury kwiatek pieczątka
+2	🪷	lotus	beauty buddhism calm flower hinduism peace purity serenity	lotos	buddyzm czystość hinduizm kwiat lotosu piękno spokój
+2	🏵️	rosette	plant	rozeta	kwiat roślina
+2	🌹	rose	beauty elegant flower love plant red valentine	róża	czerwony kwiat miłość roślina
+2	🥀	wilted flower	dying	zwiędły kwiat	płatki roślina róża smutek smutny więdnąć
+2	🌺	hibiscus	flower plant	kwiat hibiskusa	hibiskus roślina
+2	🌻	sunflower	flower outdoors plant sun	słonecznik	kwiat roślina słońce
+2	🌼	blossom	buttercup dandelion flower plant	kwiat	kwiatek kwitnie roślina
+2	🌷	tulip	blossom flower growth plant	tulipan	kwiat pąk roślina
+2	🪻	hyacinth	bloom bluebonnet flower indigo lavender lilac lupine plant purple	hiacynt	bławatek chaber fioletowy indygo krzew kwiat kwitnienie lawenda lilak
+2	🌱	seedling	plant sapling sprout young	sadzonka	kiełek młoda pęd roślina roślinka
+2	🪴	potted plant	decor grow house nurturing pot	roślina doniczkowa	doniczka doniczkowy kwiat
+2	🌲	evergreen tree	christmas forest pine	wiecznie zielone drzewo	choinka iglaste igły las roślina
+2	🌳	deciduous tree	forest green habitat shedding	drzewo liściaste	roślina
+2	🌴	palm tree	beach plant tropical	palma	drzewo roślina tropiki wyspa
+2	🌵	cactus	desert drought nature plant	kaktus	kłuje kolce pustynia roślina
+2	🌾	sheaf of rice	ear grain grains plant	pędy ryżu	roślina ryż ziarno żniwa
+2	🌿	herb	leaf plant	zioło	liście roślina zioła
+2	☘️	shamrock	irish plant	koniczyna	irlandia koniczynka roślina
+2	🍀	four leaf clover	four-leaf irish lucky plant	czterolistna koniczyna	koniczynka roślina szczęście
+2	🍁	maple leaf	falling	liść klonowy	jesień jesienny klon klonu
+2	🍂	fallen leaf	autumn fall falling	spadające liście	jesień jesienne roślina
+2	🍃	leaf fluttering in wind	blow flutter	liście na wietrze	podmuch roślina wiatr wicher
+2	🪹	empty nest	branch home nesting	puste gniazdo	gniazdowanie gnieżdżenie ptasie
+2	🪺	nest with eggs	bird branch egg nesting	gniazdo z jajkami	gniazdowanie gnieżdżenie jajka ptasie zniesione jaja
+2	🍄	mushroom	fungus toadstool	grzyb	muchomor muchomorek trujący
+3	🍇	grapes	dionysus fruit grape	winogrona	jedzenie owoce
+3	🍈	melon	cantaloupe fruit	melon	jedzenie owoc
+3	🍉	watermelon	fruit	arbuz	arbuza jedzenie kawałek lato owoc
+3	🍊	tangerine	citrus fruit nectarine orange vitamin	mandarynka	cytrus jedzenie owoc pomarańcza
+3	🍋	lemon	citrus fruit sour	cytryna	cytrus jedzenie kwaśny owoc żółty
+3	🍋‍🟩	lime	acidity citrus cocktail fruit garnish key margarita mojito refreshing	limonka	cytrus kwaśne limetka mojito owoc soczysty tequila tropikalny
+3	🍌	banana	fruit potassium	banan	egzotyczny jedzenie owoc
+3	🍍	pineapple	colada fruit pina tropical	ananas	egzotyczny jedzenie owoc
+3	🥭	mango	food fruit tropical	mango	jedzenie owoc shaker tropikalna tropikalne tropikalny
+3	🍎	red apple	diet food fruit health ripe	czerwone jabłko	jedzenie owoc słodkie
+3	🍏	green apple	fruit	zielone jabłko	jedzenie owoc jabłuszko
+3	🍐	pear	fruit	gruszka	jedzenie owoc
+3	🍑	peach	fruit	brzoskwinia	jedzenie owoc
+3	🍒	cherries	berries cherry fruit red	wiśnie	czereśnie jedzenie owoce
+3	🍓	strawberry	berry fruit	truskawka	jedzenie owoc
+3	🫐	blueberries	berries berry bilberry blue blueberry food fruit	borówka amerykańska	antyoksydanty jagoda jedzenie owoc owoce leśne rośliny
+3	🥝	kiwi fruit	food	owoc kiwi	jedzenie
+3	🍅	tomato	food fruit vegetable	pomidor	jedzenie szklarniowe warzywo
+3	🫒	olive	food	oliwka	drzewo oliwne gałązka oliwna jedzenie oliwki roślina
+3	🥥	coconut	colada palm piña	kokos	orzech tropiki
+3	🥑	avocado	food fruit	awokado	jedzenie owoc roślina
+3	🍆	eggplant	aubergine vegetable	bakłażan	jedzenie oberżyna warzywo
+3	🥔	potato	food vegetable	ziemniak	jedzenie kartofel pyra warzywo
+3	🥕	carrot	food vegetable	marchew	jedzenie marchewka warzywo
+3	🌽	ear of corn	crops farm maize maze	kolba kukurydzy	jedzenie kukurydza warzywo
+3	🌶️	hot pepper		ostra papryka	chili jedzenie ostry papryczka przyprawa roślina
+3	🫑	bell pepper	capsicum food vegetable	papryka	paprykowy roślina słodka warzywo witaminy zielona
+3	🥒	cucumber	food pickle vegetable	ogórek	jedzenie korniszon pikle warzywo
+3	🥬	leafy green	bok burgers cabbage choy kale lettuce salad	warzywo liściaste	bok choy burger jarmuż jedzenie kapusta chińska pekińska liść
+3	🥦	broccoli	cabbage wild	brokuł	jedzenie warzywo zielone
+3	🧄	garlic	flavoring	czosnek	aromatyczny jedzenie warzywo
+3	🧅	onion	flavoring	cebula	aromatyczna jedzenie warzywo
+3	🥜	peanuts	food nut peanut vegetable	orzeszki ziemne	fistaszki jedzenie orzech
+3	🫘	beans	food kidney legume small	fasola	fasolka jedzenie nerkowata strąk
+3	🌰	chestnut	almond plant	kasztan	jedzenie jadalny orzech orzeszek
+3	🫚	ginger root	beer health herb natural spice	korzeń imbiru	imbir naturalne przyprawa zdrowie zioła zioło
+3	🫛	pea pod	beans beanstalk edamame legume soybean vegetable veggie	strąk grochu	edamame fasola groch łuskać roślina soja sojowa strączek strączkowa
+3	🍄‍🟫	brown mushroom	food fungi fungus nature pizza portobello shiitake shroom spore	brązowy grzyb	borowik jedzenie natura shiitake warzywo
+3	🍞	bread	carbs food grain loaf restaurant toast wheat	chleb	bochenek chleba jedzenie kawałek pieczywo
+3	🥐	croissant	bread breakfast crescent food french roll	rogalik	croissant francuski jedzenie pieczywo rogal
+3	🥖	baguette bread	food french	bagietka	bułka chleb jedzenie pieczywo
+3	🫓	flatbread	arepa bread food gordita lavash naan pita	pita	arepa chlebek jedzenie lawasz naan placek podpłomyk
+3	🥨	pretzel	convoluted twisted	precel	ciastko jedzenie
+3	🥯	bagel	bakery bread breakfast schmear	bajgiel	chleb jedzenie pączek pieczywo piekarnia posmarować śniadanie
+3	🥞	pancakes	breakfast crêpe food hotcake pancake	naleśniki	jedzenie placki
+3	🧇	waffle	breakfast indecisive iron	gofr	gofrownica jedzenie śniadanie
+3	🧀	cheese wedge		kawałek sera	jedzenie ser szwajcarski dziurami żółty
+3	🍖	meat on bone		mięso z kością	jedzenie kość
+3	🍗	poultry leg	bone chicken drumstick hungry turkey	udko kurczaka	jedzenie kurczak mięso nóżka
+3	🥩	cut of meat	chop lambchop porkchop red steak	kawałek mięsa	jedzenie mięso schabowy stek wieprzowina wołowina
+3	🥓	bacon	breakfast food meat	boczek	bekon jedzenie mięso
+3	🍔	hamburger	burger eat fast food hungry	hamburger	bułka burger fast food jedzenie
+3	🍟	french fries	fast food	frytki	fast food jedzenie
+3	🍕	pizza	cheese food hungry pepperoni slice	pizza	fast food jedzenie kawałek pizzy
+3	🌭	hot dog	frankfurter hotdog sausage	hot dog	frankfurterka hotdog parówka
+3	🥪	sandwich	bread	kanapka	jedzenie śniadanie
+3	🌮	taco	mexican	taco	jedzenie meksykańskie
+3	🌯	burrito	mexican wrap	burrito	burito jedzenie meksykańskie wrap
+3	🫔	tamale	food mexican pamonha wrapped	tamales	danie jedzenie meksykańskie pamonha przekąska zawijane
+3	🥙	stuffed flatbread	falafel food gyro kebab	wrap	bułka falafel gyros jedzenie kebab tortilla
+3	🧆	falafel	chickpea meatball	falafel	ciecierzyca jedzenie kotlecik ciecierzycy
+3	🥚	egg	breakfast food	jajko	jajo jedzenie kura kurczak nabiał
+3	🍳	cooking	breakfast easy egg fry frying over pan restaurant side	gotowanie	jajko jedzenie patelnia smażyć
+3	🥘	shallow pan of food	casserole paella	danie z patelni	jedzenie paella patelnia rondel wok
+3	🍲	pot of food	soup stew	garnek z jedzeniem	danie jednogarnkowe jedzenie potrawka zupa
+3	🫕	fondue	cheese chocolate food melted pot ski	fondue	czekolada garnek jedzenie na ciepło roztopione ser szwajcarskie
+3	🥣	bowl with spoon	breakfast cereal congee oatmeal porridge	miska z łyżką	jedzenie zupa
+3	🥗	green salad	food	sałatka	jedzenie sałata surówka
+3	🍿	popcorn	corn movie pop	popcorn	jedzenie kino kukurydza
+3	🧈	butter	dairy	masło	jedzenie nabiał
+3	🧂	salt	condiment flavor mad salty shaker taste upset	sól	przyprawa słona słone słony smak solniczka
+3	🥫	canned food	can	jedzenie w puszce	puszka
+3	🍱	bento box	food	pudełko bento	jedzenie ryż
+3	🍘	rice cracker	food	krakers ryżowy	jedzenie ryż
+3	🍙	rice ball	food japanese	kulka ryżowa	jedzenie onigiri ryż
+3	🍚	cooked rice	food	gotowany ryż	jedzenie miseczka ryżem
+3	🍛	curry rice	food	ryż curry	jedzenie sos sosem
+3	🍜	steaming bowl	chopsticks food noodle pho ramen soup	miska parującego jedzenia	jedzenie kluski parująca parujące pho ramen zupa
+3	🍝	spaghetti	food meatballs pasta restaurant	spaghetti	jedzenie kluski makaron pasta spagetti
+3	🍠	roasted sweet potato	food	pieczony batat	jedzenie słodki ziemniak
+3	🍢	oden	food kebab restaurant seafood skewer stick	oden	jedzenie na patyku owoce morza szaszłyk
+3	🍣	sushi	food	sushi	jedzenie suszi
+3	🍤	fried shrimp	prawn tempura	smażona krewetka	jedzenie tempura
+3	🍥	fish cake with swirl	food pastry restaurant	ciastko rybne	jedzenie narutomaki ramen ryba spirala
+3	🥮	moon cake	autumn festival yuèbǐng	ciasteczko księżycowe	biszkopt ciasto jedzenie jesień placek święto yuèbǐng
+3	🍡	dango	dessert japanese skewer stick sweet	dango	deser jedzenie kulki mochi
+3	🥟	dumpling	empanada gyōza jiaozi pierogi potsticker	pieróg	gyoza jedzenie pierogi
+3	🥠	fortune cookie	prophecy	ciastko z wróżbą	ciasteczko przepowiednia szczęście wróżba
+3	🥡	takeout box	chopsticks delivery food oyster pail	pudełko na wynos	jedzenie pałeczki ryż
+3	🦀	crab	cancer zodiac	krab	morze ocean plaża rak zodiak zwierzę
+3	🦞	lobster	animal bisque claws seafood	homar	czerwony owoce morza rak szczypce zwierzę
+3	🦐	shrimp	food shellfish small	krewetka	jedzenie morze ocean owoce morza zwierzę
+3	🦑	squid	animal food mollusk	kałamarnica	atrament jedzenie mątwa mięczak morze ocean ośmiornica owoce morza
+3	🦪	oyster	diving pearl	ostryga	małże nurkowanie perła perły zwierzę
+3	🍦	soft ice cream	dessert food icecream restaurant serve sweet	lody włoskie	jedzenie śmietankowe świderek kubku
+3	🍧	shaved ice	dessert restaurant sweet	lody hawajskie	deser jedzenie
+3	🍨	ice cream	dessert food restaurant sweet	lody	deser jedzenie
+3	🍩	doughnut	breakfast dessert donut food sweet	pączek z dziurką	ciasto deser jedzenie słodki
+3	🍪	cookie	chip chocolate dessert sweet	ciastko	deser jedzenie słodki słodkie
+3	🎂	birthday cake	bday celebration dessert happy pastry sweet	tort urodzinowy	ciasto jedzenie przyjęcie słodki słodkie świeczki święto świętowanie urodziny
+3	🍰	shortcake	cake dessert pastry slice sweet	tort	ciasto deser jedzenie przyjęcie słodycze
+3	🧁	cupcake	bakery dessert sprinkles sugar sweet treat	babeczka	ciastko cukier cukiernia deser jedzenie piekarnia podjadać posypka słodycze
+3	🥧	pie	apple filling fruit meat pastry pumpkin slice	ciasto	jedzenie placek szarlotka
+3	🍫	chocolate bar	candy dessert halloween sweet tooth	tabliczka czekolady	czekolada deser jedzenie słodycze
+3	🍬	candy	cavities dessert halloween restaurant sweet tooth wrapper	cukierek	deser jedzenie słodki słodycze
+3	🍭	lollipop	candy dessert food restaurant sweet	lizak	deser jedzenie słodki słodycze
+3	🍮	custard	dessert pudding sweet	deser typu krem angielski	ciastko kremowe creme brulee custard jedzenie słodkie
+3	🍯	honey pot	barrel bear food honeypot jar sweet	garnek miodu	beczka jedzenie miód słoik miodem
+3	🍼	baby bottle	babies birth born drink infant milk newborn	butelka ze smoczkiem	bobas dzidziuś mleko napój niemowlęca smoczek
+3	🥛	glass of milk	drink	szklanka mleka	biały jedzenie mleko napój
+3	☕	hot beverage	cafe caffeine chai coffee drink morning steaming tea	gorący napój	filiżanka gorąca herbata kawa parująca picie
+3	🫖	teapot	brew drink food pot tea	czajniczek	czajnik dzbanek herbata imbryk na herbatę napój picie
+3	🍵	teacup without handle	beverage cup drink oolong tea	filiżanka bez uszka	herbata miseczka spodek
+3	🍶	sake	bar beverage bottle cup drink restaurant	sake	alkohol butelka kubek
+3	🍾	bottle with popping cork	bar drink	butelka z wystrzelającym korkiem	alkohol bar impreza korek nowy rok przyjecie strzelający sylwester
+3	🍷	wine glass	alcohol bar beverage booze club drink drinking drinks restaurant	kieliszek wina	alkohol restauracja wino
+3	🍸	cocktail glass	alcohol bar booze club drink drinking drinks mad martini	kieliszek z koktajlem	alkohol bar drink impreza koktajl
+3	🍹	tropical drink	alcohol bar booze club cocktail drinking drinks drunk mai	drink tropikalny	alkohol bar impreza palemka wakacje palemką
+3	🍺	beer mug	alcohol ale bar booze drink drinking drinks octoberfest oktoberfest	kufel piwa	alkohol bar impreza piwo pub piwem
+3	🍻	clinking beer mugs	alcohol bar booze bottoms cheers clink drinking drinks	stukające się kufle piwa	alkohol bar kufel na zdrowie piwiarnia piwo pub piwem
+3	🥂	clinking glasses	celebrate clink drink glass	stukające się kieliszki	alkohol impreza na zdrowie nowy rok przyjęcie świętowanie sylwester
+3	🥃	tumbler glass	liquor scotch shot whiskey whisky	szklanka z grubym dnem	alkohol drink grube dno impreza whiskey whisky
+3	🫗	pouring liquid	accident drink empty glass oops pour spill water	nalewanie płynu	napój pusty rozlanie szklanka wylewanie
+3	🥤	cup with straw	drink juice malt soda soft water	szklanka ze słomką	drink napój oranżada picie słomka soda
+3	🧋	bubble tea	boba food milk pearl	napój bubble tea	herbata bąbelkowa kuleczka kulki tapioki mleko na słodko tapioka
+3	🧃	beverage box	juice straw sweet	napój w kartoniku	kartonik słodki słomka sok
+3	🧉	mate	drink	yerba mate	napój
+3	🧊	ice	cold cube iceberg	kostka lodu	lód zimno zimny
+3	🥢	chopsticks	hashi jeotgarak kuaizi	pałeczki	
+3	🍽️	fork and knife with plate	cooking dinner eat	talerz z nożem i widelcem	gotowanie jedzenie kolacja naczynia nóż obiad sztućce widelec
+3	🍴	fork and knife	breakfast breaky cooking cutlery delicious dinner eat feed food	widelec i nóż	gotowanie jedzenie kolacja obiad posiłek restauracja śniadanie sztućce
+3	🥄	spoon	eat tableware	łyżka	łyżeczka sztućce
+3	🔪	kitchen knife	chef cooking hocho tool weapon	nóż kuchenny	broń gotowanie kuchnia narzędzie
+3	🫙	jar	condiment container empty nothing sauce store	słoik	pojemnik przechowywanie przyprawa pusty słój sos zapas
+3	🏺	amphora	aquarius cooking drink jug tool weapon zodiac	amfora	dzban puchar stągiew waza wodnik zodiak
+5	🌍	globe showing Europe-Africa	earth europe-africa world	kula ziemska przedstawiająca Europę i Afrykę	afryka europa planeta świat ziemia
+5	🌎	globe showing Americas	earth world	kula ziemska przedstawiająca Ameryki	ameryka północna południowa planeta świat ziemia
+5	🌏	globe showing Asia-Australia	asia-australia earth world	kula ziemska przedstawiająca Azję i Australię	australia azja planeta świat ziemia
+5	🌐	globe with meridians	earth internet web world worldwide	kula ziemska z południkami	glob globus meridianami południki równoleżniki ziemia
+5	🗺️	world map		mapa świata	świat
+5	🗾	map of Japan		mapa Japonii	japonia
+5	🧭	compass	direction magnetic navigation orienteering	kompas	kierunek magnetyczny magnetyzm nawigacja orientacja terenie strony świata
+5	🏔️	snow-capped mountain	cold snow-capped	góra z czapą lodową	góry śnieg wycieczka zima
+5	⛰️	mountain		góra	góry wycieczka
+5	🌋	volcano	eruption mountain nature	wulkan	erupcja góra lawa
+5	🗻	mount fuji	mountain nature	góra Fudżi	natura
+5	🏕️	camping		kemping	kamping namiot obóz wakacje
+5	🏖️	beach with umbrella		parasol na plaży	lato morze piasek plaża wakacje
+5	🏜️	desert		pustynia	
+5	🏝️	desert island		bezludna wyspa	palma pusta pustynia samotna tropiki
+5	🏞️	national park		park narodowy	natura przyroda
+5	🏟️	stadium		stadion	boisko mecz
+5	🏛️	classical building		klasyczna budowla	budynek klasyczny klasyka świątynia
+5	🏗️	building construction	crane	dźwig budowlany	budowa roboty budowlane
+5	🧱	brick	bricks clay mortar wall	cegła	beton cegły cement glina mur murek płot ściana zaprawa
+5	🪨	rock	boulder heavy solid stone tough	skała	blok skalny bryła ciężki głaz kamień minerał odłamek opoka
+5	🪵	wood	log lumber timber	drewno	kłoda pień polano tarcica
+5	🛖	hut	home house roundhouse shelter yurt	chata	chatka dom domek jurta okrągły przytulny schronienie strzecha
+5	🏘️	houses	house	domki	domy osiedle
+5	🏚️	derelict house	home	stary dom	budynek podupadły ruina zniszczony zrujnowany
+5	🏠	house	building country heart home ranch settle simple suburban suburbia	dom	budynek mieszkalny
+5	🏡	house with garden	building country heart home ranch settle simple suburban suburbia	dom z ogrodem	budynek drzewo ogród
+5	🏢	office building	city cubical job	biurowiec	blok budynek
+5	🏣	Japanese post office	building	japońska poczta	budynek
+5	🏤	post office	building european	urząd pocztowy	budynek poczta
+5	🏥	hospital	building doctor medicine	szpital	budynek lecznica lekarz medycyna
+5	🏦	bank	building	bank	budynek
+5	🏨	hotel	building	hotel	budynek
+5	🏩	love hotel	building	hotel miłości	budynek japoński miłość serce
+5	🏪	convenience store	24 building hours	sklep całodobowy	budynek
+5	🏫	school	building	szkoła	budynek zegar
+5	🏬	department store	building	dom towarowy	budynek sklep supermarket
+5	🏭	factory	building	fabryka	budynek produkcyjny zakład pracy
+5	🏯	Japanese castle	building	japoński zamek	budynek
+5	🏰	castle	building european	zamek	budynek europejski średniowiecze
+5	💒	wedding	chapel hitched nuptials romance	ślub	kaplica kościół miłość serce uroczystość
+5	🗼	Tokyo tower		Tokyo Tower	tokio wieża
+5	🗽	Statue of Liberty	new ny nyc york	Statua Wolności	stany zjednoczone usa
+5	⛪	church	bless chapel christian cross religion	kościół	chrześcijański krzyż religia świątynia
+5	🕌	mosque	islam masjid muslim religion	meczet	islam muzułmanin religia świątynia
+5	🛕	hindu temple		świątynia hinduistyczna	hinduizm
+5	🕍	synagogue	jew jewish judaism religion temple	synagoga	religia świątynia żyd żydowski
+5	⛩️	shinto shrine	religion	świątynia shinto	japońska religia
+5	🕋	kaaba	hajj islam muslim religion umrah	kaaba	islam muzułmanin religia
+5	⛲	fountain		fontanna	
+5	⛺	tent	camping	namiot	kemping obóz pole namiotowe
+5	🌁	foggy	fog	zamglenie	mgła mglisto most podróż pogoda zamglone
+5	🌃	night with stars	star	noc z gwiazdami	gwiazdy miasto rozgwieżdżone niebo
+5	🏙️	cityscape	city	drapacze chmur	miasto wieżowce
+5	🌄	sunrise over mountains	morning sun	wschód słońca zza gór	góry ranek słońce świt
+5	🌅	sunrise	morning nature sun	wschód słońca	brzask słońce
+5	🌆	cityscape at dusk	building city evening landscape sun sunset	miasto o zmierzchu	budynki wieżowce zachód słońca zmierzch
+5	🌇	sunset	building dusk sun	zachód słońca	budynki miasto zmierzch
+5	🌉	bridge at night		most nocą	nocy
+5	♨️	hot springs	hotsprings steaming	gorące źródła	para woda źródło
+5	🎠	carousel horse	entertainment	koń z karuzeli	karuzela konik
+5	🛝	playground slide	amusement park play playing sliding theme	zjeżdżalnia	park rozrywki plac zabaw ślizgawka wesołe miasteczko zabawa
+5	🎡	ferris wheel	amusement park theme	diabelski młyn	karuzela park rozrywki wesołe miasteczko
+5	🎢	roller coaster	amusement park theme	kolejka górska	park rozrywki rollercoaster wesołe miasteczko
+5	💈	barber pole	cut fresh haircut shave	słup fryzjerski	fryzjer
+5	🎪	circus tent		namiot cyrkowy	cyrk
+5	🚂	locomotive	caboose engine railway steam train trains travel	lokomotywa	ciuchcia kolej pociąg podróż pojazd stara
+5	🚃	railway car	electric train tram travel trolleybus	wagon kolejowy	elektryczny pociąg pojazd szynowy tramwaj
+5	🚄	high-speed train	high-speed railway shinkansen	szybki pociąg	kolej pendolino pojazd shinkansen szynowy
+5	🚅	bullet train	high-speed nose railway shinkansen speed travel	szybki pociąg z zaokrąglonym przodem	kolej pendolino pojazd shinkansen szynowy
+5	🚆	train	arrived choo railway	pociąg	kolej podróż pojazd
+5	🚇	metro	subway travel	metro	kolejka pociąg pojazd tunel
+5	🚈	light rail	arrived monorail railway	kolej miejska	kolejka metro pociąg podmiejska podmiejski pojazd
+5	🚉	station	railway train	stacja	dworzec kolej kolejowa pociąg podróż pojazd
+5	🚊	tram	trolleybus	tramwaj	pociąg pojazd szynowy trolejbus
+5	🚝	monorail	vehicle	kolej jednoszynowa	pojazd szynowy
+5	🚞	mountain railway	car trip	kolej górska	górski góry kolejka pojazd wagon
+5	🚋	tram car	bus trolley trolleybus	wagon tramwajowy	pojazd szynowy tramwaj trolejbus
+5	🚌	bus	school vehicle	autobus	autokar pojazd
+5	🚍	oncoming bus	cars	nadjeżdżający autobus	nadjeżdżać pojazd przód samochód
+5	🚎	trolleybus	bus tram trolley	trolejbus	autobus elektryczny pojazd
+5	🚐	minibus	bus drive van vehicle	minibus	auto bus busik pojazd samochód
+5	🚑	ambulance	emergency vehicle	karetka pogotowia	ambulans auto erka pogotowie pojazd samochód
+5	🚒	fire engine	truck	samochód strażacki	auto pojazd pożar straż pożarna wóz
+5	🚓	police car	5–0 cops patrol	samochód policyjny	auto patrol pojazd policja radiowóz
+5	🚔	oncoming police car		nadjeżdżający radiowóz	auto patrol pojazd policja samochód policyjny
+5	🚕	taxi	cab cabbie car drive vehicle yellow	taksówka	auto pojazd samochód taryfa taxi żółta żółty
+5	🚖	oncoming taxi	cab cabbie cars drove hail yellow	nadjeżdżająca taksówka	auto nadjeżdżać pojazd samochód taryfa taxi żółta żółty
+5	🚗	automobile	car driving vehicle	samochód	auto pojazd
+5	🚘	oncoming automobile	car cars drove vehicle	nadjeżdżający samochód	auto nadjeżdżające pojazd
+5	🚙	sport utility vehicle	car drive recreational sportutility	samochód SUV	auto pojazd sport wypoczynkowy
+5	🛻	pickup truck	automobile car flatbed pick-up transportation	pick-up	auto furgonetka pick-up pikap półciężarówka półtonówka przewozić samochód
+5	🚚	delivery truck	car drive vehicle	samochód dostawczy	auto ciężarówka dostawa pojazd
+5	🚛	articulated lorry	car drive move semi truck vehicle	samochód ciężarowy	auto ciężarówka dostawczy pojazd tir
+5	🚜	tractor	vehicle	ciągnik	pojazd rolniczy rolnik traktor
+5	🏎️	racing car	zoom	samochód wyścigowy	auto formuła pojazd wyścigi
+5	🏍️	motorcycle	racing	motocykl	motor wyścigi
+5	🛵	motor scooter		skuter	motor pojazd
+5	🦽	manual wheelchair	accessibility	wózek inwalidzki ręczny	dostępność
+5	🦼	motorized wheelchair	accessibility	wózek inwalidzki elektryczny	dostępność
+5	🛺	auto rickshaw	tuk	autoriksza	tuk-tuk
+5	🚲	bicycle	bike class cycle cycling cyclist gang ride spin spinning	rower	pojazd rowerek
+5	🛴	kick scooter		hulajnoga	pojazd
+5	🛹	skateboard	board skate skater wheels	deskorolka	deska kółka skate skateboard skater
+5	🛼	roller skate	blades skates sport	wrotka	jazda na rolkach łyżworolki rolki sport wrotkarstwo wrotki
+5	🚏	bus stop	busstop	przystanek autobusowy	
+5	🛣️	motorway	highway road	autostrada	droga szybkiego ruchu
+5	🛤️	railway track	train	tor kolejowy	kolej pociąg szyny tory
+5	🛢️	oil drum		beczka oleju	olej
+5	⛽	fuel pump	diesel fuelpump gas gasoline station	dystrybutor paliwa	benzyna stacja benzynowa paliw tankować
+5	🛞	wheel	car circle tire turn vehicle	koło pojazdu	kręcić opona samochód
+5	🚨	police car light	alarm alert beacon emergency revolving siren	kogut policyjny	lampa obrotowa policja sygnalizator świetlny
+5	🚥	horizontal traffic light	intersection signal stop stoplight	pozioma sygnalizacja uliczna	drogowe światła świetlna
+5	🚦	vertical traffic light	drove intersection signal stop stoplight	pionowa sygnalizacja uliczna	drogowe światła świetlna
+5	🛑	stop sign	octagonal	znak stopu	stop drogowy
+5	🚧	construction	barrier	prace drogowe	bariera znak drogowy
+5	⚓	anchor	ship tool	kotwica	morze ocean okręt przyrząd statek
+5	🛟	ring buoy	float life lifesaver preserver rescue safety save saver swim	koło ratunkowe	bezpieczeństwo pływak pływanie ratunek
+5	⛵	sailboat	boat resort sailing sea yacht	żaglówka	jacht łódka łódź morze statek wakacje
+5	🛶	canoe	boat	kajak	biwak jezioro łódka łódź wakacje
+5	🚤	speedboat	billionaire boat lake luxury millionaire summer travel	ścigacz wodny	łódka łódź motorówka
+5	🛳️	passenger ship		statek pasażerski	łódka łódź
+5	⛴️	ferry	boat passenger	prom	łódka łódź pasażerski statek
+5	🛥️	motor boat	motorboat	motorówka	łódka łódź motorowa statek
+5	🚢	ship	boat passenger travel	statek	łódka łódź pasażerski
+5	✈️	airplane	aeroplane fly flying jet plane travel	samolot	podróż pojazd
+5	🛩️	small airplane	aeroplane plane	mały samolot	awionetka
+5	🛫	airplane departure	aeroplane check-in departures plane	odlot samolotu	odprawa podróż pojazd samolot start wylot
+5	🛬	airplane arrival	aeroplane arrivals arriving landing plane	przylot samolotu	lądowanie podróż pojazd samolot
+5	🪂	parachute	hang-glide parasail skydive	spadochron	lotnia lotniarstwo motorową paralotnia parasailing skydiving spadochroniarstwo sport za
+5	💺	seat	chair	fotel	krzesło samolot siedzenie
+5	🚁	helicopter	copter roflcopter travel vehicle	helikopter	pojazd śmigłowiec
+5	🚟	suspension railway		kolej podwieszana	pociąg pojazd
+5	🚠	mountain cableway	cable gondola lift ski	górska kolej linowa	gondola gondolowa góry kolejka podwieszana wagonik wyciąg
+5	🚡	aerial tramway	cable car gondola ropeway	kolej linowa	gondola gondolowa kolejka podwieszana wagonik
+5	🛰️	satellite	space	satelita	kosmos statek kosmiczny
+5	🚀	rocket	launch rockets space travel	rakieta	kosmiczny kosmos pojazd statek
+5	🛸	flying saucer	aliens extra terrestrial ufo	latający talerz	fantastyka kosmici kosmita sci-fi sf spodek ufo
+5	🛎️	bellhop bell	hotel	dzwonek w recepcji	hotel przywołać recepcja
+5	🧳	luggage	bag packing roller suitcase travel	bagaż	na kółkach pakować się pakowanie podróż wakacje walizka
+5	⌛	hourglass done	sand time timer	klepsydra	czas odmierzać piasek
+5	⏳	hourglass not done	flowing hours sand timer waiting yolo	klepsydra z przesypującym się piaskiem	czas odmierzać piasek
+5	⌚	watch	clock time	zegarek	godzina
+5	⏰	alarm clock	hours hrs late time waiting	budzik	zegar
+5	⏱️	stopwatch	clock time	stoper	czasomierz
+5	⏲️	timer clock		minutnik	czasomierz zegar
+5	🕰️	mantelpiece clock	time	zegar kominkowy	czas czasomierz
+5	🕛	twelve o’clock	12 12:00 clock time	godzina 12:00	12:00 dwunasta północ południe zegar zero
+5	🕧	twelve-thirty	12 12:30 30 clock time twelve-thirty	godzina 12:30	12:30 czas dwunasta trzydzieści zegar zero
+5	🕐	one o’clock	1:00 clock time	godzina 1:00	1:00 czas pierwsza trzynasta zegar
+5	🕜	one-thirty	1:30 30 clock one-thirty time	godzina 1:30	1:30 czas pierwsza trzydzieści trzynasta zegar
+5	🕑	two o’clock	2:00 clock time	godzina 2:00	2:00 czas czternasta druga zegar
+5	🕝	two-thirty	2:30 30 clock time two-thirty	godzina 2:30	2:30 czas czternasta trzydzieści druga zegar
+5	🕒	three o’clock	3:00 clock time	godzina 3:00	3:00 czas piętnasta trzecia zegar
+5	🕞	three-thirty	3:30 30 clock three-thirty time	godzina 3:30	3:30 czas piętnasta trzydzieści trzecia zegar
+5	🕓	four o’clock	4:00 clock time	godzina 4:00	4:00 czas czwarta szesnasta zegar
+5	🕟	four-thirty	30 4:30 clock four-thirty time	godzina 4:30	4:30 czas czwarta trzydzieści szesnasta zegar
+5	🕔	five o’clock	5:00 clock time	godzina 5:00	5:00 czas piąta siedemnasta zegar
+5	🕠	five-thirty	30 5:30 clock five-thirty time	godzina 5:30	5:30 czas piąta trzydzieści siedemnasta zegar
+5	🕕	six o’clock	6:00 clock time	godzina 6:00	6:00 czas osiemnasta szósta zegar
+5	🕡	six-thirty	30 6:30 clock six-thirty	godzina 6:30	6:30 czas osiemnasta trzydzieści szósta zegar
+5	🕖	seven o’clock	7:00 clock	godzina 7:00	7:00 czas dziewiętnasta siódma zegar
+5	🕢	seven-thirty	30 7:30 clock seven-thirty	godzina 7:30	7:30 czas dziewiętnasta trzydzieści siódma zegar
+5	🕗	eight o’clock	8:00 clock time	godzina 8:00	8:00 czas dwudziesta ósma zegar
+5	🕣	eight-thirty	30 8:30 clock eight-thirty time	godzina 8:30	8:30 czas dwudziesta trzydzieści ósma zegar
+5	🕘	nine o’clock	9:00 clock time	godzina 9:00	9:00 dwudziesta pierwsza dziewiąta zegar
+5	🕤	nine-thirty	30 9:30 clock nine-thirty time	godzina 9:30	9:30 czas dwudziesta pierwsza trzydzieści dziewiąta zegar
+5	🕙	ten o’clock	10 10:00 clock	godzina 10:00	10:00 czas dwudziesta druga dziesiąta zegar
+5	🕥	ten-thirty	10 10:30 30 clock ten-thirty time	godzina 10:30	10:30 czas dwudziesta druga trzydzieści dziesiąta zegar
+5	🕚	eleven o’clock	11 11:00 clock time	godzina 11:00	11:00 czas dwudziesta trzecia jedenasta zegar
+5	🕦	eleven-thirty	11 11:30 30 clock eleven-thirty time	godzina 11:30	11:30 czas dwudziesta trzecia trzydzieści jedenasta zegar
+5	🌑	new moon	dark space	nów	ciemny księżyc noc
+5	🌒	waxing crescent moon	dreams space	narastający półksiężyc	cieniutki księżyc noc sierp
+5	🌓	first quarter moon	space	pierwsza kwadra księżyca	księżyc noc
+5	🌔	waxing gibbous moon	space	narastający księżyc między pierwszą kwadrą a pełnią	brzuszkiem noc tłusty
+5	🌕	full moon	space	pełnia	jasny księżyc noc pełny
+5	🌖	waning gibbous moon	space	zanikający księżyc między pełnią a ostatnią kwadrą	chudnący brzuszkiem noc tłusty
+5	🌗	last quarter moon	space	ostatnia kwadra księżyca	księżyc noc
+5	🌘	waning crescent moon	space	zanikający półksiężyc	cieniutki księżyc noc sierp
+5	🌙	crescent moon	ramadan space	półksiężyc	księżyc noc sierp księżyca
+5	🌚	new moon face	space	nów z twarzą	bajka baśń księżyc nowiu noc
+5	🌛	first quarter moon face	space	pierwsza kwadra księżyca z twarzą	bajka księżyc noc
+5	🌜	last quarter moon face	dreams	ostatnia kwadra księżyca z twarzą	bajka baśń księżyc noc
+5	🌡️	thermometer	weather	termometr	pogoda temperatura
+5	☀️	sun	bright rays space sunny weather	słońce	jasne kosmos pogoda promienie słonecznie
+5	🌝	full moon face	bright	pełnia z twarzą	bajka baśń księżyc pełni
+5	🌞	sun with face	beach bright day heat shine sunny sunshine weather	słońce z twarzą	bajka baśń ciepło głowa magia promienny twarz uśmiech
+5	🪐	ringed planet	saturn saturnine	planeta z pierścieniami	pierścienie saturn saturnowy
+5	⭐	star	astronomy medium stars white	gwiazda	gwiazdka noc
+5	🌟	glowing star	glittery glow night shining sparkle win	błyszcząca gwiazda	gwiazdka lśniąca świecąca
+5	🌠	shooting star	falling night space	spadająca gwiazda	kometa noc życzenie
+5	🌌	milky way	space	Droga Mleczna	gwiazdy niebo noc
+5	☁️	cloud	weather	chmura	pogoda zachmurzenie
+5	⛅	sun behind cloud	cloudy weather	słońce zza chmury	chmura pogoda
+5	⛈️	cloud with lightning and rain	thunder thunderstorm	chmura z piorunem i deszczem	błyskawica burza deszcz piorun pogoda
+5	🌤️	sun behind small cloud	weather	słońce za chmurką	chmura pogoda
+5	🌥️	sun behind large cloud	weather	słońce za chmurą	chmura pogoda
+5	🌦️	sun behind rain cloud	weather	słońce za chmurą i deszcz	chmura pogoda przejaśnienie
+5	🌧️	cloud with rain	weather	chmura i deszcz	pogoda
+5	🌨️	cloud with snow	cold weather	chmura i śnieg	pogoda zima zimno
+5	🌩️	cloud with lightning	weather	chmura i piorun	błyskawica burza pogoda
+5	🌪️	tornado	cloud weather whirlwind	tornado	chmura lej pogoda wir powietrzny
+5	🌫️	fog	cloud weather	mgła	chmury pogoda
+5	🌬️	wind face	blow cloud	dmuchająca twarz wiatru	bajka baśń chmura pogoda wiać wiatr
+5	🌀	cyclone	dizzy hurricane twister typhoon weather	cyklon	pogoda spirala tajfun
+5	🌈	rainbow	gay genderqueer glbt glbtq lesbian lgbt lgbtq lgbtqia nature	tęcza	deszcz gej geje kolory les lesbijki lgbt lgbtq lgbtqia
+5	🌂	closed umbrella	clothing rain	złożony parasol	deszcz parasolka pogoda złożona
+5	☂️	umbrella	clothing rain	parasol	deszcz opady pada pogoda
+5	☔	umbrella with rain drops	clothing drop weather	parasol z kroplami deszczu	deszcz opady pada parasolka pogoda
+5	⛱️	umbrella on ground	rain sun	parasol plażowy wbity w ziemię	deszcz plaża pogoda słońce wakacje
+5	⚡	high voltage	danger electric electricity lightning nature thunder thunderbolt zap	wysokie napięcie	błysk błyskawica elektryczność niebezpieczeństwo piorun prąd
+5	❄️	snowflake	cold snow weather	płatek śniegu	pogoda śnieg śnieżynka zima zimno
+5	☃️	snowman	cold man snow	bałwanek i płatki śniegu	bałwan pogoda śnieg zabawa na zima zimno
+5	⛄	snowman without snow	cold man	bałwanek bez śniegu	bałwan pogoda śnieg zabawa na zimno
+5	☄️	comet	space	kometa	kosmos meteoryt ogon
+5	🔥	fire	af burn flame hot lit litaf tool	ogień	płomień pożar
+5	💧	droplet	cold comic drop nature sad sweat tear water weather	kropla	kropelka łza pot woda
+5	🌊	water wave	nature ocean surf surfer surfing	fala	fale hokusai kanagawa morze obraz ocean tsunami wielka
+4	🎃	jack-o-lantern	celebration halloween jack-o-lantern pumpkin	dynia na halloween	
+4	🎄	Christmas tree	celebration	choinka bożonarodzeniowa	bombki boże narodzenie drzewko święta
+4	🎆	fireworks	boom celebration entertainment yolo	fajerwerki	nowy rok obchody ognie petardy święta sylwester sztuczne zimne
+4	🎇	sparkler	boom celebration fireworks sparkle	zimne ognie	fajerwerki nowy rok obchody petardy święta sylwester sztuczne
+4	🧨	firecracker	dynamite explosive fire fireworks light pop popping spark	petarda	dynamit fajerwerki iskra materiał materiały ogień petardy trotyl wybuch
+4	✨	sparkles	magic sparkle star	gwiazdki	błysk gwiazda gwiazdy iskry noc świecący świeci
+4	🎈	balloon	birthday celebrate celebration	balon	balonik impreza uroczystość urodziny
+4	🎉	party popper	awesome birthday celebrate celebration excited hooray tada woohoo	tuba z konfetti	bal impreza uroczystość
+4	🎊	confetti ball	celebrate celebration party woohoo	kula z konfetti	bal impreza uroczystość
+4	🎋	tanabata tree	banner celebration japanese	drzewko na Tanabata	bambus drzewo życzeń japońskie życzenia
+4	🎍	pine decoration	bamboo celebration japanese plant	japońska dekoracja kadomatsu	bambus roślina sosna
+4	🎎	Japanese dolls	celebration doll festival	japońskie lalki	japonia
+4	🎏	carp streamer	celebration	flaga w kształcie karpia	ryby
+4	🎐	wind chime	bell celebration	dzwonek wietrzny	dzwonki
+4	🎑	moon viewing ceremony	celebration	ceremonia oglądania księżyca	jugoya księżyc podziwiać święto podziwiania świętować tsukimi
+4	🧧	red envelope	gift good hóngbāo lai luck money see	czerwona koperta	chiny hong bao hóngbāo lai see na szczęście pieniądze
+4	🎀	ribbon	celebration	wstążka	kokarda kokardka ozdoba podarunek prezent
+4	🎁	wrapped gift	birthday bow box celebration christmas present surprise	zapakowany prezent	kokarda kokardka paczka podarunek
+4	🎗️	reminder ribbon	celebration	wstążka pamięci	upamiętnić uroczystość
+4	🎟️	admission tickets	ticket	bilety wstępu	bilet wstęp
+4	🎫	ticket	admission stub	bilet	wstęp
+4	🎖️	military medal	award celebration	order wojskowy	medal uroczystość wojsko
+4	🏆	trophy	champion champs prize slay sport victory win winning	puchar	nagroda sport trofeum zwycięstwo
+4	🏅	sports medal	award gold winner	medal sportowy	nagroda sport zawody
+4	🥇	1st place medal	first gold	medal za 1. miejsce	pierwsze sport zawody złoto złoty zwycięstwo
+4	🥈	2nd place medal	second silver	medal za 2. miejsce	drugie sport srebrny srebro zawody
+4	🥉	3rd place medal	bronze third	medal za 3. miejsce	brąz brązowy sport trzecie zawody
+4	⚽	soccer ball	football futbol sport	piłka nożna	futbolówka mecz sport
+4	⚾	baseball	ball sport	baseball	mecz piłka sport
+4	🥎	softball	ball glove sports underarm	softball	piłka sport tenis
+4	🏀	basketball	ball hoop sport	koszykówka	do kosza koszykówki kosz koszykowa piłka sport
+4	🏐	volleyball	ball game	siatkówka	do siatki siatkówki piłka siatka siatkowa sport
+4	🏈	american football	ball bowl sport super	futbol amerykański	do futbolu amerykańskiego piłka sport
+4	🏉	rugby football	ball sport	piłka do rugby	sport
+4	🎾	tennis	ball racquet sport	tenis	do tenisa piłka rakieta sport tenisowa
+4	🥏	flying disc	ultimate	frisbee	dysk frizbi sport
+4	🎳	bowling	ball game sport strike	kręgle	bowling kula sport
+4	🏏	cricket game	ball bat	krykiet	do krykieta kij piłka sport
+4	🏑	field hockey	ball game stick	hokej na trawie	boisko kijek mecz piłka sport
+4	🏒	ice hockey	game puck stick	hokej na lodzie	kijek krążek lód sport zima
+4	🥍	lacrosse	ball goal sports stick	lacrosse	bramka kij piłka sport
+4	🏓	ping pong	ball bat game paddle pingpong table tennis	tenis stołowy	paletka piłeczka ping pingpong pong rakietka sport
+4	🏸	badminton	birdie game racquet shuttlecock	badminton	gra lotka paletki rakieta sport zabawa
+4	🥊	boxing glove		rękawica bokserska	boks sport zawody
+4	🥋	martial arts uniform	judo karate taekwondo	strój do sztuk walki	judo karate martial arts sport sztuki taekwondo zawody
+4	🥅	goal net		bramka	gol mecz sport zawody
+4	⛳	flag in hole	golf sport	flaga w dołku	golf otwór pole golfowe sport
+4	⛸️	ice skate	skating	but z łyżwą	figurówki lód lodowisko łyżwa łyżwiarstwo sport zawody
+4	🎣	fishing pole	entertainment fish sport	wędka	łowienie ryb rybą złowić
+4	🤿	diving mask	scuba snorkeling	maska do nurkowania	akwalung nurkowanie snorkeling snurkowanie sport rurką
+4	🎽	running shirt	athletics sash	koszulka do biegania	bieganie sport szarfa t-shirt
+4	🎿	skis	ski snow sport	narty	śnieg sport stok zima
+4	🛷	sled	luge sledge sleigh snow toboggan	sanie	sanki śnieg sport zabawa zima
+4	🥌	curling stone	game rock	kamień do curlingu	curling gra sport
+4	🎯	bullseye	bull dart direct entertainment game hit target	strzał w 10	cel dziesiątka gra lotki trafienie dziesiątkę zabawa
+4	🪀	yo-yo	fluctuate toy yo-yo	jojo	zabawka
+4	🪁	kite	fly soar	latawiec	latanie na wietrze wiatr
+4	🔫	water pistol	gun handgun revolver tool weapon	pistolet na wodę	broń palna rewolwer
+4	🎱	pool 8 ball	8ball billiard eight game	bila 8	bilard gra kula bilardowa
+4	🔮	crystal ball	fairy fairytale fantasy fortune future magic tale tool	kryształowa kula	fortuna przepowiadać wróżka wróżyć
+4	🪄	magic wand	magician witch wizard	czarodziejska różdżka	abrakadabra czarodziej czarodziejka czary czary-mary hokus-pokus magia magik zaklęcie
+4	🎮	video game	controller entertainment	gra wideo	do gier gamepad konsola kontroler pad
+4	🕹️	joystick	game video videogame	dżojstik	gra komputerowa wideo joystick
+4	🎰	slot machine	casino gamble gambling game slots	automat do gier	gry gra hazard jednoręki bandyta kasyno
+4	🎲	game die	dice entertainment	kostka do gry	gra hazard kości
+4	🧩	puzzle piece	clue interlocking jigsaw	element układanki	łączenie łamigłówka puzzle rebus układanka
+4	🧸	teddy bear	plaything plush stuffed toy	miś pluszowy	niedźwiadek niedźwiedź plusz pluszak pluszowa przytulanka wypchana wypchany zabawka
+4	🪅	piñata	candy celebrate celebration cinco de festive mayo party pinada	piniata	cinco de mayo cukierki meksyk pinata święto tradycja zabawa
+4	🪩	mirror ball	dance disco glitter party	kula dyskotekowa	dyskoteka migotanie przyjęcie taniec
+4	🪆	nesting dolls	babooshka baboushka babushka doll matryoshka russia	matrioszki	drewniana kolekcja laleczka lalka matrioszka rękodzieło rosyjska lalce zabawka
+4	♠️	spade suit	card game	pik	gra karta talia
+4	♥️	heart suit	card emotion game hearts	kier	gra karta kocham talia
+4	♦️	diamond suit	card game	karo	gra karta talia
+4	♣️	club suit	card clubs game	trefl	gra karta talia
+4	♟️	chess pawn	dupe expendable	pionek	szachy
+4	🃏	joker	card game wildcard	dżoker	gra joker karta
+4	🀄	mahjong red dragon	game	madżong: czerwony smok	gra kafelek mahjong
+4	🎴	flower playing cards	card game japanese	gra karciana hanafuda	japońska karta kwiat
+4	🎭	performing arts	actor actress art entertainment mask theater theatre thespian	maski teatralne	teatr występ występować
+4	🖼️	framed picture	art frame museum painting	obrazek w ramce	malarstwo muzeum obraz ramka sztuka
+4	🎨	artist palette	art artsy arty colorful creative entertainment museum painter painting	paleta malarska	farby kolory malarz muzeum sztuka
+4	🧵	thread	needle sewing spool string	nić	dratwa igła nawlekać nitka szpulka szyć szycie
+4	🪡	sewing needle	embroidery sew stitches sutures tailoring thread	igła krawiecka	cerówka haft krawiectwo szwy szycie nitką zszywać
+4	🧶	yarn	ball crochet knit	włóczka	dziergać dzierganie kłębek na drutach przędza robótki szydełkować szydełkowanie
+4	🪢	knot	cord rope tangled tie twine twist	węzeł	łączyć lina makrama połączenie splot supeł sznur sznurek wiązać
+6	👓	glasses	clothing eye eyeglasses eyewear	okulary	oczy szkła
+6	🕶️	sunglasses	dark eye eyewear glasses	okulary słoneczne	ciemne oczy przeciwsłoneczne
+6	🥽	goggles	dive eye protection scuba swimming welding	okulary ochronne	gogle narciarstwo narty nurkowanie pływanie snorkeling snorkling snowboard spawanie
+6	🥼	lab coat	clothes doctor dr experiment jacket scientist white	biały fartuch	płaszcz doktor dr eksperyment kitel laboratorium lekarz naukowiec laboratoryjny
+6	🦺	safety vest	emergency	kamizelka ratunkowa	bezpieczeństwo ratowanie sytuacja awaryjna
+6	👔	necktie	clothing employed serious shirt tie	krawat	koszula męski ozdoba praca
+6	👕	t-shirt	blue casual clothes clothing collar dressed shopping t-shirt tshirt	koszulka	krótkie rękawy męska t-shirt krótkimi rękawami
+6	👖	jeans	blue casual clothes clothing denim dressed pants shopping trousers	dżinsy	jeansy spodnie ubiór ubranie
+6	🧣	scarf	bundle cold neck up	szalik	szyja ubranie zima zimno
+6	🧤	gloves	hand	rękawiczki	ręka rękawiczka
+6	🧥	coat	brr bundle cold jacket up	płaszcz	kurtka zima zimno
+6	🧦	socks	stocking	skarpetki	skarpety stopy ubranie
+6	👗	dress	clothes clothing dressed fancy shopping	sukienka	lato suknia ubiór ubranie
+6	👘	kimono	clothing comfortable	kimono	ubiór ubranie
+6	🥻	sari	clothing dress	sari	odzież sukienka suknia ubranie
+6	🩱	one-piece swimsuit	bathing one-piece suit	strój kąpielowy jednoczęściowy	kostium do kąpieli
+6	🩲	briefs	bathing one-piece suit swimsuit underwear	kąpielówki	bielizna majtki do kąpieli slipy strój
+6	🩳	shorts	bathing pants suit swimsuit underwear	szorty	bermudy bielizna spodenki strój do kąpieli
+6	👙	bikini	bathing beach clothing pool suit swim	bikini	do pływania strój kąpielowy ubiór ubranie
+6	👚	woman’s clothes	blouse clothing collar dress dressed lady shirt shopping woman	ubranie damskie	bluzka damska ubiór
+6	🪭	folding hand fan	clack clap cool cooling dance flirt flutter hot shy	wachlarz	flirt gorąco nieśmiałość ochłoda taniec wachlować wachlowanie
+6	👛	purse	clothes clothing coin dress fancy handbag shopping	portmonetka	monety na pieniądze różowa torebka
+6	👜	handbag	bag clothes clothing dress lady purse shopping	torebka	bagaż damska torba
+6	👝	clutch bag	clothes clothing dress handbag pouch purse	saszetka	damska portmonetka torba torebka
+6	🛍️	shopping bags	bag hotel	torby na zakupy	torebki
+6	🎒	backpack	backpacking bag bookbag education rucksack satchel school	tornister	edukacja plecak szkoła
+6	🩴	thong sandal	beach flip flop sandals shoe thongs zōri	japonka	buty japonki klapek klapki na basen lato plażę obuwie
+6	👞	man’s shoe	brown clothes clothing feet foot kick man shoes shopping	but męski	
+6	👟	running shoe	athletic clothes clothing fast kick shoes shopping sneaker tennis	but do biegania	bieganie sport trampek
+6	🥾	hiking boot	backpacking brown camping outdoors shoe	but turystyczny	biwak brązowe brązowy buty dzicz kemping obuwie spacer szlak
+6	🥿	flat shoe	ballet comfy flats slip-on slipper	baleriny	baletki but wsuwany buty obuwie pantofelek płaskie wygodne
+6	👠	high-heeled shoe	clothes clothing dress fashion heel heels high-heeled shoes shopping	but na wysokim obcasie	buty szpilkach obcas obcasy obuwie odzież szpilka wysoki wysokie
+6	👡	woman’s sandal	clothing shoe woman	sandał damski	but buty obuwie odzież
+6	🩰	ballet shoes	dance	baletki	balet taniec
+6	👢	woman’s boot	clothes clothing dress shoe shoes shopping woman	kozak damski	but buty kozaczek obuwie odzież ubranie
+6	🪮	hair pick	afro comb groom	grzebień fryzjerski	afro czesanie rozczesywanie włosy
+6	👑	crown	clothing family king medieval queen royal royalty win	korona	król królowa
+6	👒	woman’s hat	clothes clothing garden hats party woman	kapelusz damski	nakrycie głowy ze wstążką
+6	🎩	top hat	clothes clothing fancy formal magic tophat	cylinder	kapelusz męskie nakrycie głowy
+6	🎓	graduation cap	celebration clothing education hat scholar	biret	absolwenta czapka edukacja nakrycie głowy studia ubiór uczony uniwersytet
+6	🧢	billed cap	baseball bent dad hat	bejsbolówka	czapeczka czapka daszkiem
+6	🪖	military helmet	army soldier war warrior	hełm wojskowy	armia kask militaria ochrona głowy wojownik wojsko żołnierz
+6	⛑️	rescue worker’s helmet	aid cross face hat	kask z krzyżykiem	hełm krzyż krzyżyk medyk pomoc praca ratownik
+6	📿	prayer beads	clothing necklace religion	sznur modlitewny	korale koraliki modlitwa naszyjnik religia różaniec
+6	💄	lipstick	cosmetics date makeup	szminka	kosmetyki makijaż malować usta pomadka
+6	💍	ring	diamond engaged engagement married romance shiny sparkling wedding	pierścionek	diament miłość zaręczyny
+6	💎	gem stone	diamond engagement jewel money romance wedding	kamień szlachetny	diament klejnot miłość
+6	🔇	muted speaker	mute quiet silent sound	wyciszony głośnik	cicho cisza głośność wyciszyć
+6	🔈	speaker low volume	soft sound	niska głośność głośnika	dźwięk głośnik
+6	🔉	speaker medium volume	sound	średnia głośność głośnika	dźwięk głośnik mała
+6	🔊	speaker high volume	loud music sound	wysoka głośność głośnika	duża dźwięk głośnik
+6	📢	loudspeaker	address communication loud public sound	głośnik	głośno komunikat komunikaty publiczne tuba głośnikowa
+6	📣	megaphone	cheering sound	megafon	kibicować
+6	📯	postal horn	post	trąbka pocztowa	poczta pocztyliona róg
+6	🔔	bell	break church sound	dzwonek	dzwon
+6	🔕	bell with slash	forbidden mute no not prohibited quiet silent sound	przekreślony dzwonek	cicho cisza nie wolno zabroniony zakazany
+6	🎼	musical score	music note	partytura	klucz muzyka nuty pięciolinia wiolinowy
+6	🎵	musical note	music sound	nuta	muzyka
+6	🎶	musical notes	music note sound	nuty	muzyka nuta
+6	🎙️	studio microphone	mic music	mikrofon studyjny	muzyka nagrywać studio
+6	🎚️	level slider	music	suwak miksera dźwięku	dźwięk mikser muzyka poziom
+6	🎛️	control knobs	music	pokrętła	gałki muzyka
+6	🎤	microphone	karaoke mic music sing sound	mikrofon	karaoke muzyka śpiewać
+6	🎧	headphone	earbud sound	słuchawki	muzyka słuchawka
+6	📻	radio	entertainment tbt video	radio	odbiornik radioodbiornik radiowy
+6	🎷	saxophone	instrument music sax	saksofon	instrument muzyka orkiestra
+6	🪗	accordion	box concertina instrument music squeeze squeezebox	akordeon	bajan harmonia instrument klawisze koncertyna muzyka
+6	🎸	guitar	instrument music strat	gitara	instrument muzyka
+6	🎹	musical keyboard	instrument music piano	klawisze	fortepian instrument keyboard klawiatura muzyka pianino
+6	🎺	trumpet	instrument music	trąbka	grać instrument muzyka orkiestra
+6	🎻	violin	instrument music	skrzypce	altówka grać instrument muzyczny muzyk muzyka orkiestra smyczek strunowy
+6	🪕	banjo	music stringed	banjo	instrument muzyka strunowy
+6	🥁	drum	drumsticks music	bęben	bębenek grać muzyka
+6	🪘	long drum	beat conga instrument rhythm	konga	bęben bębenek bębnić instrument muzyka rytm tamburyn
+6	🪇	maracas	cha dance instrument music party percussion rattle shake shaker	marakasy	cza grzechotać grzechotki impreza instrument muzyka perkusja perkusyjny potrząsać
+6	🪈	flute	band fife flautist instrument marching music orchestra piccolo pipe	flet	dęty drewniany fujarka grać gwizdać instrument muzyka na flecie
+6	📱	mobile phone	cell communication telephone	telefon komórkowy	komóra komórka smartfon
+6	📲	mobile phone with arrow	build call cell communication receive telephone	telefon komórkowy ze strzałką	dzwonić komórka odebrać połączenie smartfon strzałka
+6	☎️	telephone	phone	telefon	aparat telefoniczny
+6	📞	telephone receiver	communication phone voip	słuchawka telefoniczna	rozmawiać telefon
+6	📟	pager	communication	pager	
+6	📠	fax machine	communication	faks	biuro
+6	🔋	battery		bateria	akumulator akumulatorek energia
+6	🪫	low battery	drained electronic energy power	słaba bateria	elektronika niski poziom energii
+6	🔌	electric plug	electricity	wtyczka elektryczna	podłączyć prąd
+6	💻	laptop	computer office pc personal	laptop	komputer notebook osobisty wyświetlacz
+6	🖥️	desktop computer	monitor	komputer	biurkowy ekran monitor stacjonarny wyświetlacz
+6	🖨️	printer	computer	drukarka	komputer
+6	⌨️	keyboard	computer	klawiatura	komputer pisać
+6	🖱️	computer mouse		mysz komputerowa	komputer myszka trójprzyciskowa trzyprzyciskowa
+6	🖲️	trackball	computer	trackball	komputer
+6	💽	computer disk	minidisk optical	dysk komputerowy	md optyczny komputer minidysk płyta
+6	💾	floppy disk	computer	dyskietka	dysk komputer
+6	💿	optical disk	blu-ray cd computer dvd	dysk optyczny	blu-ray cd dvd komputer płyta
+6	📀	dvd	blu-ray cd computer disk optical	DVD	blu-ray cd dysk optyczny komputer płyta
+6	🧮	abacus	calculation calculator	liczydło	abakus kalkulator liczyć obliczać obliczanie obliczenia
+6	🎥	movie camera	bollywood cinema film hollywood record	kamera filmowa	film kinematografia kino
+6	🎞️	film frames	cinema movie	taśma filmowa	film kino klatki
+6	📽️	film projector	cinema movie video	projektor filmowy	film kino projekcja
+6	🎬	clapper board	action movie	klaps	film kino
+6	📺	television	tv video	telewizja	kineskop kineskopowy odbiornik stary telewizor anteną
+6	📷	camera	photo selfie snap tbt trip video	aparat fotograficzny	fotografia robić zdjęcie wideo
+6	📸	camera with flash	video	aparat fotograficzny z lampą błyskową	błyskowa flesz lampa zdjęcie
+6	📹	video camera	camcorder tbt	kamera wideo	nagrywać
+6	📼	videocassette	old school tape vcr vhs video	kaseta wideo	taśma vhs
+6	🔍	magnifying glass tilted left	lab left-pointing science search tool	lupa pochylona w lewo	detektyw skierowana szukaj
+6	🔎	magnifying glass tilted right	contact lab right-pointing science search tool	lupa pochylona w prawo	detektyw skierowana szukaj
+6	🕯️	candle	light	świeca	płomień światło świeczka
+6	💡	light bulb	comic electric idea	żarówka	idea pomysł prąd światło
+6	🔦	flashlight	electric light tool torch	latarka	elektryczna lampka światło
+6	🏮	red paper lantern	bar light restaurant	czerwony lampion	bar izakaya japonia lampa
+6	🪔	diya lamp	light oil	dipa	lampka oliwna
+6	📔	notebook with decorative cover	book decorated education school writing	notes z dekoracyjną okładką	książka notatnik okładka ozdobna
+6	📕	closed book	education	zamknięta książka	
+6	📖	open book	education fantasy knowledge library novels reading	otwarta książka	czytać nauka uczyć się
+6	📗	green book	education fantasy library reading	zielona książka	biblioteka czytać
+6	📘	blue book	education fantasy library reading	niebieska książka	biblioteka czytać
+6	📙	orange book	education fantasy library reading	pomarańczowa książka	biblioteka czytać
+6	📚	books	book education fantasy knowledge library novels reading school study	książki	biblioteka czytać książka nauka
+6	📓	notebook		notes	notatnik szary zeszyt
+6	📒	ledger	notebook	skoroszyt	notatki notatnik zeszyt żółty
+6	📃	page with curl	document paper	zawinięta strona	dokument kartka maszynopis
+6	📜	scroll	paper	zwój	edykt papier pergamin pismo
+6	📄	page facing up	document paper	strona	dokument kartka maszynopis pismo
+6	📰	newspaper	communication news paper	gazeta	wiadomości
+6	🗞️	rolled-up newspaper	news paper rolled-up	zwinięta gazeta	papier rulon zrolowana zwitek
+6	📑	bookmark tabs	mark marker	karty zakładek	dokument indeksujące karta przekładka przekładki zakładka zakładki
+6	🔖	bookmark	mark	zakładka	zaznaczenie
+6	🏷️	label	tag	przywieszka do kluczy	breloczek etykieta plakietka
+6	💰	money bag	bank bet billion cash cost dollar gold million moneybag	worek z pieniędzmi	bogaty dolary kasa pieniądze pieniędzy
+6	🪙	coin	dollar euro gold metal money rich silver treasure	moneta	bogactwo dolar euro metalowa pieniądze skarb srebrna złota
+6	💴	yen banknote	bank bill currency money note	banknot jena	bank jeny pieniądze płacić rachunek waluta
+6	💵	dollar banknote	bank bill currency money note	banknot dolara	bank dolary pieniądze płacić rachunek waluta
+6	💶	euro banknote	100 bank bill currency money note rich	banknot euro	bank pieniądze płacić rachunek waluta
+6	💷	pound banknote	bank bill billion cash currency money note pounds	banknot funta	bank funty pieniądze płacić rachunek waluta
+6	💸	money with wings	bank banknote bill billion cash dollar fly million note	uskrzydlone pieniądze	bank banknot dolary gotówka rachunek skrzydła waluta ze skrzydłami
+6	💳	credit card	bank cash charge money pay	karta kredytowa	bank kredyt pieniądze
+6	🧾	receipt	accounting bookkeeping evidence invoice proof	paragon	dowód faktura księgowość kwitek pokwitowanie rachunek rachunkowość
+6	💹	chart increasing with yen	bank currency graph growth market money rise trend upward	wykres wzrostu z symbolem jena	bank jen pieniądze rynek trend wzrostowy waluta wzrost
+6	✉️	envelope	e-mail email letter	koperta	e-mail email list mail wiadomość
+6	📧	e-mail	e-mail email letter	e-mail	e-mail email list poczta elektroniczna
+6	📨	incoming envelope	delivering e-mail email letter mail receive sent	koperta przychodząca	e-mail email list mail poczta wiadomość
+6	📩	envelope with arrow	communication down e-mail email letter mail outgoing send sent	koperta ze strzałką	e-mail email list mail odebrać poczta przychodząca wiadomość
+6	📤	outbox tray	box email letter mail sent	skrzynka nadawcza	e-mail email list mail na listy nadawać pocztowa wysyłać
+6	📥	inbox tray	box email letter mail receive zero	skrzynka odbiorcza	e-mail email list mail na listy odbierać otrzymywać pocztowa
+6	📦	package	box communication delivery parcel shipping	paczka	pakunek przesyłka pudełko
+6	📫	closed mailbox with raised flag	communication mail postbox	zamknięta skrzynka pocztowa z podniesioną flagą	listy poczta
+6	📪	closed mailbox with lowered flag	mail postbox	zamknięta skrzynka pocztowa z opuszczoną flagą	listy poczta
+6	📬	open mailbox with raised flag	mail postbox	otwarta skrzynka pocztowa z podniesioną flagą	listy poczta
+6	📭	open mailbox with lowered flag	mail postbox	otwarta skrzynka pocztowa z opuszczoną flagą	listy poczta
+6	📮	postbox	mail mailbox	skrzynka na listy	pocztowa
+6	🗳️	ballot box with ballot		urna wyborcza z głosem	głos głosować wybory
+6	✏️	pencil		ołówek	pisak rysować
+6	✒️	black nib	pen	pióro z czarną stalówką	pisać stalówka ze
+6	🖋️	fountain pen		wieczne pióro	pisać stalówka
+6	🖊️	pen	ballpoint	długopis	pióro
+6	🖌️	paintbrush	painting	pędzel	malarstwo malować
+6	🖍️	crayon		kredka	rysować
+6	📝	memo	communication media notes pencil	notatka	kartka notatki ołówek papier pisać zapiski
+6	💼	briefcase	office	teczka	aktówka biuro neseser
+6	📁	file folder		folder	dokumenty katalog teczka
+6	📂	open file folder		otwarty folder	dokumenty katalog teczka
+6	🗂️	card index dividers		rozdzielacze kartoteki	dokumenty kartoteka karty podział teczki
+6	📅	calendar	date	kalendarz	data
+6	📆	tear-off calendar	tear-off	kalendarz z wyrywanymi kartkami	data spirala zdzierany
+6	🗒️	spiral notepad	note pad	kołonotatnik	na spirali notatki notatnik notes spirala
+6	🗓️	spiral calendar	pad	kalendarz na spirali	notatnik notes spirala
+6	📇	card index	old rolodex school	wizytownik	wizytówka wizytówki
+6	📈	chart increasing	data graph growth right trend up upward	wykres wzrostu	akcje hossa rosnący rynek byka tendencja trend wzrost wzrostowa
+6	📉	chart decreasing	data down downward graph negative trend	wykres spadku	akcje bessa malejący rynek niedźwiedzia spadek spadkowa strata tendencja
+6	📊	bar chart	data graph	wykres słupkowy	diagram słupek
+6	📋	clipboard	do list notes	podkładka do pisania	kartka notes pisać pisanie referat
+6	📌	pushpin	collage pin	pinezka	przypiąć
+6	📍	round pushpin	location map pin	okrągła pinezka	miejsce przypiąć szpilka główką
+6	📎	paperclip		spinacz	biuro do papieru druciany spinać
+6	🖇️	linked paperclips	link paperclip	złączone spinacze	biuro do papieru druciane papier spinać spinacz
+6	📏	straight ruler	angle edge math straightedge	linijka	krawędź linia prosta
+6	📐	triangular ruler	angle math rule set slide triangle	ekierka	linia linijka prosta trójkąt
+6	✂️	scissors	cut cutting paper tool	nożyczki	ciąć narzędzie ostre przeciąć
+6	🗃️	card file box		pudełko-kartoteka	dokumenty indeks karty pudełko-kartoteka
+6	🗄️	file cabinet	filing paper	szafka-kartoteka	dokumenty indeks karty szafka-kartoteka szuflady
+6	🗑️	wastebasket	can garbage trash waste	kosz na śmieci	odpadki śmietnik
+6	🔒	locked	closed lock private	zamknięta kłódka	zablokowane zamknięte
+6	🔓	unlocked	cracked lock open unlock	otwarta kłódka	odblokować
+6	🔏	locked with pen	ink lock nib privacy	zamknięta kłódka z piórem	atrament niejawne pióro podpis prywatność
+6	🔐	locked with key	bike closed lock secure	zamknięta kłódka z kluczem	blokada kluczyk zamknięcie
+6	🔑	key	keys lock major password unlock	klucz	hasło zamek zamknąć
+6	🗝️	old key	clue lock	staroświecki klucz	kłódka stary zamek zamknąć
+6	🔨	hammer	home improvement repairs tool	młotek	młot naprawa narzędzia narzędzie
+6	🪓	axe	ax chop hatchet split wood	siekiera	drewno rąbać rozłupywać topór
+6	⛏️	pick	hammer mining tool	kilof	górnicze górnik narzędzia narzędzie
+6	⚒️	hammer and pick	tool	młoty	kilof młot narzędzia
+6	🛠️	hammer and wrench	spanner tool	młot i klucz	młotek narzędzia warsztat warsztatowy
+6	🗡️	dagger	knife weapon	sztylet	broń nóż
+6	⚔️	crossed swords	weapon	skrzyżowane miecze	broń biała miecz
+6	💣	bomb	boom comic dangerous explosion hot	bomba	bum eksplozja komiks niebezpieczeństwo wybuch
+6	🪃	boomerang	rebound repercussion weapon	bumerang	broń pocisk wracający
+6	🏹	bow and arrow	archer archery sagittarius tool weapon zodiac	łuk i strzała	broń łucznik narzędzie strzelec zodiak
+6	🛡️	shield	weapon	tarcza	ochrona osłona
+6	🪚	carpentry saw	carpenter cut lumber tool trim	piła do drewna	majsterkowanie narzędzie przecinarka przycinać stolarz tarcica zębate ostrze
+6	🔧	wrench	home improvement spanner tool	klucz warsztatowy	mechanik narzędzia narzędzie warsztat
+6	🪛	screwdriver	flathead handy screw tool	śrubokręt	narzędzie śruba wkręt wkrętak
+6	🔩	nut and bolt	home improvement tool	śruba i nakrętka	gwint mocowanie narzędzia
+6	⚙️	gear	cog cogwheel tool	koło zębate	kółko skrzynia biegów zębatka
+6	🗜️	clamp	compress tool vice	ścisk	kompresja nacisk narzędzia prasa prasowanie presja ściskanie
+6	⚖️	balance scale	justice libra scales tool weight zodiac	waga szalkowa	ciężar narzędzie równowaga sprawiedliwość szalki ważyć zodiak
+6	🦯	white cane	accessibility blind probing	biała laska	dostępność niewidomy
+6	🔗	link	links	ogniwa	hiperłącze link ogniwo połączenie
+6	⛓️‍💥	broken chain	break breaking cuffs freedom	zerwany łańcuch	kajdany wolność zerwać zerwanie
+6	⛓️	chains	chain	łańcuchy	łańcuch ogniwa
+6	🪝	hook	catch crook curve ensnare point selling	hak	haczyk połknąć zaczep zahaczyć zakrzywiony zawiesić złapać złowić
+6	🧰	toolbox	box chest mechanic red tool	skrzynka na narzędzia	czerwona klucze kombinerki mechanik narzędzie narzędziami
+6	🧲	magnet	attraction horseshoe magnetic negative positive shape	magnes	kształt magnetyczny magnetyzm odpychanie podkowa przyciąganie
+6	🪜	ladder	climb rung step	drabina	do góry hierarchia ranking stopnie szczebel wspinać się
+6	⚗️	alembic	chemistry tool	alembik	chemia kolba menzurka naczynie probówka szklane
+6	🧪	test tube	chemist chemistry experiment lab science	probówka	chemia chemik eksperyment laboratorium nauka
+6	🧫	petri dish	bacteria biologist biology culture lab	płytka Petriego	badania bakteria bakterie biolog biologia kultura laboratorium szalka
+6	🧬	dna	biologist evolution gene genetics life	dna	biolog ewolucja gen genetyka geny życie
+6	🔬	microscope	experiment lab science tool	mikroskop	laboratorium nauka obserwacja powiększenie
+6	🔭	telescope	contact extraterrestrial science tool	teleskop	luneta obserwacja powiększenie
+6	📡	satellite antenna	aliens contact dish science	antena satelitarna	czasza kosmici nauka obcy satelita talerz
+6	💉	syringe	doctor flu medicine needle shot sick tool vaccination	strzykawka	chory doktor lekarstwo lekarz pielęgniarka szczepienie szczepionka zastrzyk
+6	🩸	drop of blood	bleed donation injury medicine menstruation	kropla krwi	krew krwawienie krwiodawstwo medycyna menstruacja oddawanie rana
+6	💊	pill	doctor drugs medicated medicine pills sick vitamin	kapsułka	lek lekarstwo pigułka tabletka
+6	🩹	adhesive bandage		plaster	opatrunek
+6	🩼	crutch	aid cane disability help hurt injured mobility stick	kula	ból kij laska niepełnosprawność pomoc chodzeniu
+6	🩺	stethoscope	doctor heart medicine	stetoskop	lekarz medycyna praca serce
+6	🩻	x-ray	bones doctor medical skeleton skull x-ray xray	zdjęcie rentgenowskie	klatka piersiowa kości lekarz medycyna prześwietlenie rentgen szkielet
+6	🚪	door	back closet front	drzwi	
+6	🛗	elevator	accessibility hoist lift	winda	dostępność dźwig osobowy podnośnik wyciąg pionowy
+6	🪞	mirror	makeup reflection reflector speculum	lustro	akcesoria do domu makijaż odbicie przeglądać się rama lustra
+6	🪟	window	air frame fresh opening transparent view	okno	framuga powietrze przezroczyste świeże szyba widok witryna
+6	🛏️	bed	hotel sleep	łóżko	hotel nocleg sen spać
+6	🛋️	couch and lamp	hotel	kanapa i lampa	hotel wypoczynek
+6	🪑	chair	seat sit	krzesło	siadać siedzenie
+6	🚽	toilet	bathroom	muszla klozetowa	dolnopłuk sedes toaleta ubikacja
+6	🪠	plunger	cup force plumber poop suction toilet	przepychacz	hydrauliczne hydraulik narzędzie odetkać przepychać do toalety przyssawka toaleta
+6	🚿	shower	water	prysznic	łazienka woda
+6	🛁	bathtub	bath	wanna	kąpiel
+6	🪤	mouse trap	bait cheese lure mousetrap snare	pułapka na myszy	łapka gryzonie szczury szkodniki potrzask przynęta ser sidła zasadzka
+6	🪒	razor	sharp shave	brzytwa	golarka ręczna golenie ostre narzędzie żyletka
+6	🧴	lotion bottle	moisturizer shampoo sunscreen	butelka z płynem	balsam krem do opalania mleczko szampon
+6	🧷	safety pin	diaper punk rock	agrafka	pielucha punk rock
+6	🧹	broom	cleaning sweeping witch	miotła	czarownica sprzątać sprzątanie wiedźma zamiatać zamiatanie
+6	🧺	basket	farming laundry picnic	kosz	grzybobranie grzyby koszyk ogród piknik pranie rolnictwo wiklina
+6	🧻	roll of paper	toilet towels	rolka papieru	papier toaletowy ręczniki papierowe toaleta ubikacja
+6	🪣	bucket	cask pail vat	wiadro	ceber czerpak kubeł nabierać wodę naczynie na ciecz pojemnik
+6	🧼	soap	bar bathing clean cleaning lather soapdish	mydło	kąpać się kąpiel kostka mydła myć mycie mydelniczka piana
+6	🫧	bubbles	bubble burp clean floating pearl soap underwater	bąbelki	mycie mydło piana plusk pod wodą
+6	🪥	toothbrush	bathroom brush clean dental hygiene teeth toiletry	szczoteczka do zębów	czyszczenie higiena jama ustna łazienka myć zęby mycie szczotka
+6	🧽	sponge	absorbing cleaning porous soak	gąbka	myć się mycie porowata porowaty sprzątać sprzątanie wchłanianie wsiąka
+6	🧯	fire extinguisher	extinguish quench	gaśnica	gasić ogień pożar ugasić zgasić
+6	🛒	shopping cart	trolley	wózek sklepowy	koszyk sklep zakupy
+6	🚬	cigarette	smoking	papieros	dla palących dym dymek palacz palić
+6	⚰️	coffin	dead death vampire	trumna	pogrzeb śmierć
+6	🪦	headstone	cemetery dead grave graveyard memorial rip tomb tombstone	nagrobek	cmentarz epitafium grób kamień nagrobny miejsce pamięci mogiła płyta
+6	⚱️	funeral urn	ashes death	urna na prochy	pogrzeb śmierć
+6	🧿	nazar amulet	bead blue charm evil-eye talisman	amulet nazar	błękitne charms fatimy koralik niebieski oko paciorek proroka talizman
+6	🪬	hamsa	amulet fatima fortune guide hand mary miriam palm protect	chamsa	amulet dłoń fatimy okiem fatima miriam ochrona ręka
+6	🗿	moai	face moyai statue stoneface travel	moai	głowa posąg twarz wyspa wielkanocna
+6	🪧	placard	card demonstration notice picket plaque protest sign	tabliczka	demonstracja manifa manifestacja pikieta protest sprzeciw transparent wiec znak
+6	🪪	identification card	credentials document id license security	dowód tożsamości	bezpieczeństwo dane osobowe dokument osobisty identyfikator prawo jazdy
+7	🏧	ATM sign	automated bank cash money teller	znak bankomatu	atm bankomat pieniądze
+7	🚮	litter in bin sign	litterbin	znak kosza na śmieci	kosz nie śmiecić
+7	🚰	potable water	drinking	woda pitna	kran pić szklanka
+7	♿	wheelchair symbol	access handicap	symbol wózka inwalidzkiego	dostępność inwalida inwalidzki na wózku niepełnosprawność niepełnosprawny wózek znak
+7	🚹	men’s room	bathroom lavatory man restroom toilet wc	toaleta męska	dla mężczyzn męski szalet ubikacja ustęp wc
+7	🚺	women’s room	bathroom lavatory restroom toilet wc woman	toaleta damska	damski dla kobiet szalet ubikacja ustęp wc
+7	🚻	restroom	bathroom lavatory toilet wc	toalety	łazienka szalet toaleta ubikacja wc
+7	🚼	baby symbol	changing	symbol niemowlęcia	dziecko niemowlę przewijak znak
+7	🚾	water closet	bathroom lavatory restroom toilet wc	WC	szalet toaleta ubikacja ustęp
+7	🛂	passport control		kontrola paszportowa	granica graniczna paszport
+7	🛃	customs	packing	kontrola celna	komora lotnisko
+7	🛄	baggage claim	arrived bags case checked journey packing plane ready travel	odbiór bagażu	bagaż lotnisko
+7	🛅	left luggage	baggage case locker	przechowalnia bagażu	bagaż kluczyk pozostawiony skrytka walizka zamknięcie
+7	⚠️	warning	caution	ostrzeżenie	uwaga wykrzyknik znak ostrzegawczy
+7	🚸	children crossing	child pedestrian traffic	dzieci przechodzące przez jezdnię	dla pieszych dziecko przejście uwaga
+7	⛔	no entry	do fail forbidden not pass prohibited traffic	zakaz wjazdu	wejście wstęp zabroniony
+7	🚫	prohibited	entry forbidden no not smoke	zakaz	brak przejścia wejście zabronione znak
+7	🚳	no bicycles	bicycle bike forbidden not prohibited	zakaz wjazdu rowerów	nie wolno pojazd rower zabroniony
+7	🚭	no smoking	forbidden not prohibited smoke	zakaz palenia	nie wolno palenie wzbronione papieros zabronione
+7	🚯	no littering	forbidden litter not prohibited	zakaz śmiecenia	nie śmiecić wolno wyrzucać śmieci zabronione
+7	🚱	non-potable water	dry non-drinking non-potable prohibited	woda niezdatna do picia	nie pić wolno zabronione zakaz
+7	🚷	no pedestrians	forbidden not pedestrian prohibited	zakaz ruchu pieszych	nie wolno pieszy przejście wzbronione zabronione dla
+7	📵	no mobile phones	cell forbidden not phone prohibited telephone	zakaz korzystania z telefonów komórkowych	komórka nie wnosić wolno telefon komórkowy zabroniony
+7	🔞	no one under eighteen	18 age forbidden not prohibited restriction underage	zakaz poniżej osiemnastego roku życia	18 niedozwolone niepełnoletni od lat ograniczenie osiemnastu wiekowe zabronione
+7	☢️	radioactive	sign	promieniowanie radioaktywne	ostrzeżenie radiacja
+7	☣️	biohazard	sign	zagrożenie ze strony organizmów żywych	biozagrożenie niebezpieczeństwo organizm żywy
+7	⬆️	up arrow	cardinal direction north	strzałka w górę	kierunek północ do góry
+7	↗️	up-right arrow	direction intercardinal northeast up-right	strzałka w górę w prawo	kierunek północny wschód do góry
+7	➡️	right arrow	cardinal direction east	strzałka w prawo	kierunek wschód
+7	↘️	down-right arrow	direction down-right intercardinal southeast	strzałka w dół w prawo	kierunek południowy wschód
+7	⬇️	down arrow	cardinal direction south	strzałka w dół	kierunek południe na
+7	↙️	down-left arrow	direction down-left intercardinal southwest	strzałka w dół w lewo	kierunek południowy zachód na
+7	⬅️	left arrow	cardinal direction west	strzałka w lewo	kierunek zachód
+7	↖️	up-left arrow	direction intercardinal northwest up-left	strzałka w górę w lewo	kierunek północny zachód do góry
+7	↕️	up-down arrow	up-down	strzałka w górę i w dół	dwukierunkowa góra-dół
+7	↔️	left-right arrow	left-right	strzałka w lewo i w prawo	dwukierunkowa lewo-prawo na boki
+7	↩️	right arrow curving left		strzałka zakręcona w lewo	zakręt zawróć
+7	↪️	left arrow curving right		strzałka zakręcona w prawo	zakręt zawróć
+7	⤴️	right arrow curving up		strzałka w prawo skręcająca w górę	zakręt
+7	⤵️	right arrow curving down		strzałka w prawo skręcająca w dół	zakręt
+7	🔃	clockwise vertical arrows	arrow refresh reload	pionowe strzałki zgodne z ruchem wskazówek zegara	odśwież okrężny zgodnie strzałka
+7	🔄	counterclockwise arrows button	again anticlockwise arrow deja refresh rewindershins vu	przycisk ze strzałkami przeciwnie do ruchu wskazówek zegara	dookoła okrężny kierunku przeciwnym strzałka
+7	🔙	BACK arrow		strzałka z napisem BACK	wstecz
+7	🔚	END arrow		strzałka z napisem END	koniec
+7	🔛	ON! arrow	mark	strzałka z napisem ON!	obie strony włączone
+7	🔜	SOON arrow	brb omw	strzałka z napisem SOON	wkrótce
+7	🔝	TOP arrow	homie up	strzałka z napisem TOP	góra górę
+7	🛐	place of worship	pray religion	miejsce kultu	kaplica kościół kult modlitwa religia świątynia
+7	⚛️	atom symbol	atheist	symbol atomu	atom
+7	🕉️	om	hindu religion	om	hinduizm religia
+7	✡️	star of David	jew jewish judaism religion	gwiazda Dawida	dawid dawidowa judaizm religia żyd żydowska
+7	☸️	wheel of dharma	buddhist religion	koło dharmy	buddysta buddyzm dharma religia
+7	☯️	yin yang	difficult lives religion tao taoist total yinyang	yin-yang	religia tao taoizm yin-yang
+7	✝️	latin cross	christ christian religion	krzyż łaciński	chrześcijaństwo krzyżyk religia
+7	☦️	orthodox cross	christian religion	krzyż prawosławny	chrześcijaństwo krzyżyk ortodoksyjny religia
+7	☪️	star and crescent	islam muslim ramadan religion	gwiazda i półksiężyc	islam muzułmanin religia
+7	☮️	peace symbol	healing peaceful	symbol pokoju	pacyfa pacyfizm pacyfka pokój znak
+7	🕎	menorah	candelabrum candlestick hanukkah jewish judaism religion	menora	chanuka chanukija judaizm kandelabr religia świecznik żydowska
+7	🔯	dotted six-pointed star	fortune jewish judaism six-pointed	gwiazda sześcioramienna z kropką	szczęście żydowska
+7	🪯	khanda	deg fateh khalsa religion sikh sikhism tegh	khanda	deg fateh khalsa religia sikh sikhizm tegh wiara
+7	♈	Aries	horoscope ram zodiac	Baran	znak zodiaku zodiak
+7	♉	Taurus	bull horoscope ox zodiac	Byk	znak zodiaku zodiak
+7	♊	Gemini	horoscope twins zodiac	Bliźnięta	znak zodiaku zodiak
+7	♋	Cancer	crab horoscope zodiac	Rak	znak zodiaku zodiak
+7	♌	Leo	horoscope lion zodiac	Lew	znak zodiaku zodiak
+7	♍	Virgo	horoscope zodiac	Panna	znak zodiaku zodiak
+7	♎	Libra	balance horoscope justice scales zodiac	Waga	znak zodiaku zodiak
+7	♏	Scorpio	horoscope scorpion scorpius zodiac	Skorpion	znak zodiaku zodiak
+7	♐	Sagittarius	archer horoscope zodiac	Strzelec	znak zodiaku zodiak
+7	♑	Capricorn	goat horoscope zodiac	Koziorożec	znak zodiaku zodiak
+7	♒	Aquarius	bearer horoscope water zodiac	Wodnik	znak zodiaku zodiak
+7	♓	Pisces	fish horoscope zodiac	Ryby	znak zodiaku zodiak
+7	⛎	Ophiuchus	bearer serpent snake zodiac	Wężownik	znak zodiaku zodiak
+7	🔀	shuffle tracks button	arrow crossed	przycisk losowego odtwarzania utworów	krzyżujące się losowe losowo mieszanie odtwarzanie przecinające skrzyżowane strzałki
+7	🔁	repeat button	arrow clockwise	przycisk powtarzania	dookoła okrężny ponów powtórz strzałki prawo
+7	🔂	repeat single button	arrow clockwise once	przycisk powtarzania jednokrotnego	dookoła okrężny ponów raz powtarzanie powtórz strzałki prawo
+7	▶️	play button	arrow right triangle	odtwórz	odtwarzaj odtwarzanie przycisk strzałka trójkąt prawo
+7	⏩	fast-forward button	arrow double fast-forward	przycisk szybkiego przewijania do przodu	podwójna przewiń strzałka szybkie przewijanie trójkąt
+7	⏭️	next track button	arrow scene triangle	następny utwór	strzałka trójkąt
+7	⏯️	play or pause button	arrow right triangle	odtwórz lub wstrzymaj	odtwarzaj odtwarzanie pauza przycisk strzałka trójkąt prawo wstrzymanie
+7	◀️	reverse button	arrow left triangle	wstecz	strzałka trójkąt lewo
+7	⏪	fast reverse button	arrow double rewind	przycisk szybkiego przewijania do tyłu	podwójna przewiń strzałka szybkie przewijanie trójkąt lewo wstecz
+7	⏮️	last track button	arrow previous scene triangle	poprzedni utwór	strzałka trójkąt
+7	🔼	upwards button	arrow red up	przycisk „w górę”	do góry strzałka trójkąt górę
+7	⏫	fast up button	arrow double	przycisk „szybko w górę”	do góry podwójna strzałka górę
+7	🔽	downwards button	arrow down red	przycisk „w dół”	na dół strzałka trójkąt
+7	⏬	fast down button	arrow double	przycisk „szybko w dół”	na dół podwójna strzałka
+7	⏸️	pause button	bar double vertical	pauza	dwie pionowe kreski przycisk wstrzymaj
+7	⏹️	stop button	square	zatrzymaj	kwadrat przycisk stop
+7	⏺️	record button	circle	nagraj	kółko nagrywanie przycisk
+7	⏏️	eject button		wysuń	kreska trójkąt
+7	🎦	cinema	camera film movie	kino	film kamera kręcić
+7	🔅	dim button	brightness low	przycisk małej jasności	jasność mała niska przyciemnić słońce
+7	🔆	bright button	brightness light	przycisk dużej jasności	duża jasność rozjaśnić słońce wysoka
+7	📶	antenna bars	bar cell communication mobile phone signal telephone	siła sygnału	sieć komórkowa zasięg
+7	🛜	wireless	broadband computer connectivity hotspot internet network router smartphone wi-fi	bezprzewodowy	bezprzewodowe hotspot internet komputer łączność router sieć szerokopasmowe wi-fi
+7	📳	vibration mode	cell communication mobile phone telephone	tryb wibracji	komórka telefon komórkowy wibracje znak
+7	📴	mobile phone off	cell telephone	wyłączony telefon komórkowy	komórka wyłącz
+7	♀️	female sign	woman	znak kobiety	kobieta żeński
+7	♂️	male sign	man	znak mężczyzny	męski mężczyzna
+7	⚧️	transgender symbol		symbol transpłciowości	transpłciowość
+7	✖️	multiply	cancel multiplication sign	znak mnożenia	anuluj iks matematyka mnożenie
+7	➕	plus		znak plus	dodać dodawać dodawanie matematyka
+7	➖	minus	heavy math sign	znak minus	matematyka odejmowanie odjąć
+7	➗	divide	division heavy math sign	znak dzielenia	dzielenie matematyka
+7	🟰	heavy equals sign	answer equal equality math	gruby znak równości	matematyka równa się równość
+7	♾️	infinity	forever unbounded universal	nieskończoność	bezgraniczność wieczność
+7	‼️	double exclamation mark	!! bangbang punctuation	podwójny wykrzyknik	!! krzyk okrzyk wykrzykniki
+7	⁉️	exclamation question mark	!? interrobang punctuation	wykrzyknik ze znakiem zapytania	!? nie rozumiem pytajnik pytanie zaskoczenie znak
+7	❓	red question mark	punctuation	czerwony znak zapytania	co? co chodzi chodzi? pytajnik pytanie
+7	❔	white question mark	outlined punctuation	biały znak zapytania	co? co chodzi? pytajnik pytanie
+7	❕	white exclamation mark	bang outlined punctuation	biały wykrzyknik	krzyk okrzyk
+7	❗	red exclamation mark	bang punctuation	czerwony wykrzyknik	krzyk okrzyk
+7	〰️	wavy dash	punctuation	falista kreska	fala linia pofalowana znak
+7	💱	currency exchange	bank money	wymiana walut	kantor waluta waluty
+7	💲	heavy dollar sign	billion cash charge currency million money pay	gruby symbol dolara	dolar dolary pieniądze usd waluta
+7	⚕️	medical symbol	aesculapius medicine staff	symbol medycyny	eskulap laska medycyna
+7	♻️	recycling symbol	recycle	recykling	odpady surowce wtórne
+7	⚜️	fleur-de-lis	fleur-de-lis knights	lilijka	fleur-de-lis harcerze rycerz
+7	🔱	trident emblem	anchor poseidon ship tool	emblemat z trójzębem	kotwica okręt posejdon statek trójząb tryton
+7	📛	name badge		plakietka	imieniem
+7	🔰	Japanese symbol for beginner	chevron green leaf tool yellow	japoński symbol początkującego kierowcy	niebieski początkujący szewron dół zielony żółty
+7	⭕	hollow red circle	heavy large	gruby czerwony okrąg	czerwone kółko koło
+7	✅	check mark button	checked checkmark complete completed done fixed tick	przycisk ze znacznikiem wyboru	parafka ptaszek tak zaznaczenie znacznik
+7	☑️	check box with check	ballot checked done off tick	pole ze znacznikiem wyboru	parafka przycisk ptaszek tak zaznaczenie
+7	✔️	check mark	checked checkmark done heavy tick	znacznik wyboru	gruby haczyk parafka ptaszek tak zaznaczenie
+7	❌	cross mark	cancel multiplication multiply	znak krzyżyka	anuluj czerwony krzyżyk mnożenie mnożenia
+7	❎	cross mark button	multiplication multiply square	przycisk z krzyżykiem	anuluj iks kwadracie krzyżyk mnożenie
+7	➰	curly loop	curl	pętla	zawijas znak
+7	➿	double curly loop	curl	podwójna pętla	zawijas
+7	〽️	part alternation mark		początek partii wokalnej	znak zygzak
+7	✳️	eight-spoked asterisk	eight-spoked	gwiazdka ośmioramienna	
+7	✴️	eight-pointed star	eight-pointed	gwiazda ośmioramienna	gwiazdka
+7	❇️	sparkle		iskra	
+7	©️	copyright		znak praw autorskich	copyright prawa autorskie
+7	®️	registered		zarejestrowany znak towarowy	
+7	™️	trade mark	tm trademark	znak towarowy	tm zastrzeżony
+7	#️⃣	keycap: #		keycap: #	
+7	*️⃣	keycap: *		keycap: *	
+7	0️⃣	keycap: 0	zero	klawisz: 0	zero
+7	1️⃣	keycap: 1	one	klawisz: 1	jeden
+7	2️⃣	keycap: 2	two	klawisz: 2	dwa
+7	3️⃣	keycap: 3	three	klawisz: 3	trzy
+7	4️⃣	keycap: 4	four	klawisz: 4	cztery
+7	5️⃣	keycap: 5	five	klawisz: 5	pięć
+7	6️⃣	keycap: 6	six	klawisz: 6	sześć
+7	7️⃣	keycap: 7	seven	klawisz: 7	siedem
+7	8️⃣	keycap: 8	eight	klawisz: 8	osiem
+7	9️⃣	keycap: 9	nine	klawisz: 9	dziewięć
+7	🔟	keycap: 10		keycap: 10	
+7	🔠	input latin uppercase	abcd letters	wielkie litery (alfabet łaciński)	abcd duże kapitaliki łacińskie pisać wielkimi literami wprowadzać
+7	🔡	input latin lowercase	abcd letters	małe litery (alfabet łaciński)	abcd łacińskie małymi literami pisać wprowadzać
+7	🔢	input numbers	1234	cyfry	1234 kalkulator liczby wprowadzać
+7	🔣	input symbols		symbole	pisać wprowadzać znaki
+7	🔤	input latin letters	abc alphabet	litery (alfabet łaciński)	abc abecadło małe pierwsze wprowadzać
+7	🅰️	A button (blood type)		grupa krwi A	krew
+7	🆎	AB button (blood type)		grupa krwi AB	krew
+7	🅱️	B button (blood type)		grupa krwi B	krew
+7	🆑	CL button		przycisk CL	znak
+7	🆒	COOL button		przycisk COOL	aprobata świetnie zachwyt znak
+7	🆓	FREE button		przycisk FREE	za darmo znak braku opłaty
+7	ℹ️	information		informacja	informacje punkt informacyjny źródło informacji
+7	🆔	ID button	identity	przycisk ID	identyfikator znak
+7	Ⓜ️	circled M	circle	koło z literą M	kółko metro znak
+7	🆕	NEW button		przycisk NEW	nowość nowy
+7	🆖	NG button		przycisk NG	niedobrze źle znak
+7	🅾️	O button (blood type)		grupa krwi 0	krew
+7	🆗	OK button	okay	przycisk OK	dobrze tak porządku zgoda
+7	🅿️	P button	parking	parking	postój znak
+7	🆘	SOS button	help	przycisk SOS	na pomoc ratunek ratunku
+7	🆙	UP! button	mark up	przycisk UP!	do góry znak
+7	🆚	VS button	versus	przycisk VS	kontra versus
+7	🈁	Japanese “here” button	here katakana	japoński przycisk „tutaj”	ideogram koko tutaj znak
+7	🈂️	Japanese “service charge” button	charge katakana service	japoński przycisk „usługa”	ideogram napiwek opłata sa katakanie serwisowa usługa za usługę
+7	🈷️	Japanese “monthly amount” button	amount ideograph monthly	ideogram księżyca	japoński księżyc kwota miesięczna
+7	🈶	Japanese “not free of charge” button	charge ideograph not	japoński przycisk „płatne”	ideogram istnienie płatne za opłatą
+7	🈯	Japanese “reserved” button	ideograph reserved	japoński przycisk „zarezerwowane”	ideogram palec zarezerwowane zarezerwowany
+7	🉐	Japanese “bargain” button	bargain ideograph	japoński przycisk „okazja”	ideogram korzyść okazja promocja przewaga
+7	🈹	Japanese “discount” button	discount ideograph	japoński przycisk „rabat”	ideogram podział przecena rabat
+7	🈚	Japanese “free of charge” button	charge free ideograph	japoński przycisk „bezpłatne”	bezpłatne darmowe ideogram negacja za darmo
+7	🈲	Japanese “prohibited” button	ideograph prohibited	japoński przycisk „zabronione”	ideogram zabronione zakaz
+7	🉑	Japanese “acceptable” button	acceptable ideograph	japoński przycisk „dozwolone”	akceptacja dozwolone ideogram
+7	🈸	Japanese “application” button	application ideograph	japoński przycisk „wniosek”	aplikacja ideogram wniosek zastosowanie
+7	🈴	Japanese “passing grade” button	grade ideograph passing	japoński przycisk „ocena pozytywna”	ideogram ocena pozytywna razem zaliczenie
+7	🈳	Japanese “vacancy” button	ideograph vacancy	japoński przycisk „wolne miejsce”	ideogram miejsce puste pusty wolne wolny
+7	㊗️	Japanese “congratulations” button	congratulations ideograph	japoński przycisk „gratulacje”	gratulacje ideogram
+7	㊙️	Japanese “secret” button	ideograph secret	japoński przycisk „tajemnica”	ideogram sekret tajemnica
+7	🈺	Japanese “open for business” button	business ideograph open	japoński przycisk „czynne”	czynne działa ideogram otwarte
+7	🈵	Japanese “no vacancy” button	ideograph no vacancy	japoński przycisk „brak wolnych miejsc”	brak ideogram miejsc pełno pełny wypełnienie
+7	🔴	red circle	geometric	czerwone koło	figura geometryczna kółko
+7	🟠	orange circle		pomarańczowe koło	kółko
+7	🟡	yellow circle		żółte koło	kółko
+7	🟢	green circle		zielone koło	kółko
+7	🔵	blue circle	geometric	niebieskie koło	figura geometryczna kółko
+7	🟣	purple circle		fioletowe koło	kółko
+7	🟤	brown circle		brązowe koło	kółko
+7	⚫	black circle	geometric	czarne koło	figura geometryczna kółko
+7	⚪	white circle	geometric	białe koło	figura geometryczna kółko
+7	🟥	red square	card penalty	czerwony kwadrat	kwadratowy
+7	🟧	orange square		pomarańczowy kwadrat	kwadratowy
+7	🟨	yellow square	card penalty	żółty kwadrat	kwadratowy
+7	🟩	green square		zielony kwadrat	kwadratowy
+7	🟦	blue square		niebieski kwadrat	kwadratowy
+7	🟪	purple square		fioletowy kwadrat	kwadratowy
+7	🟫	brown square		brązowy kwadrat	kwadratowy
+7	⬛	black large square	geometric	duży czarny kwadrat	figura geometryczna średni
+7	⬜	white large square	geometric	duży biały kwadrat	figura geometryczna
+7	◼️	black medium square	geometric	średni czarny kwadrat	duży figura geometryczna
+7	◻️	white medium square	geometric	średni biały kwadrat	duży figura geometryczna
+7	◾	black medium-small square	geometric medium-small	mały/średni czarny kwadrat	figura geometryczna mały
+7	◽	white medium-small square	geometric medium-small	mały/średni biały kwadrat	figura geometryczna kwadracik
+7	▪️	black small square	geometric	mały czarny kwadrat	figura geometryczna kwadracik
+7	▫️	white small square	geometric	mały biały kwadrat	figura geometryczna kwadracik
+7	🔶	large orange diamond	geometric	duży pomarańczowy romb	figura geometryczna kształt
+7	🔷	large blue diamond	geometric	duży niebieski romb	figura geometryczna kształt
+7	🔸	small orange diamond	geometric	mały pomarańczowy romb	figura geometryczna kształt
+7	🔹	small blue diamond	geometric	mały niebieski romb	figura geometryczna kształt
+7	🔺	red triangle pointed up	geometric	czerwony trójkąt skierowany w górę	do góry figura geometryczna wierzchołkiem
+7	🔻	red triangle pointed down	geometric	czerwony trójkąt skierowany w dół	figura geometryczna na wierzchołkiem
+7	💠	diamond with a dot	comic geometric	romb z kropką	diament klejnot kryształ
+7	🔘	radio button	geometric	przycisk radiowy	figura geometryczna kółko wyboru opcji
+7	🔳	white square button	geometric outlined	biały kwadratowy przycisk	czarny figura geometryczna kwadrat obramowanie
+7	🔲	black square button	geometric	czarny kwadratowy przycisk	biały figura geometryczna kwadrat obramowanie
+7	🏁	chequered flag	checkered finish flags game race racing sport win	flaga w szachownicę	kratkę sport wyścigi
+7	🚩	triangular flag	construction golf post	flaga trójkątna	chorągiewka czerwona słupek
+7	🎌	crossed flags	celebration cross japanese	skrzyżowane flagi	japońskie uroczystość
+7	🏴	black flag	waving	czarna flaga	na wietrze żałoba
+7	🏳️	white flag	waving	biała flaga	biały kapitulacja na wietrze poddaję się powiewająca
+7	🏳️‍🌈	rainbow flag	bisexual gay genderqueer glbt glbtq lesbian lgbt lgbtq lgbtqia	tęczowa flaga	biseksualny gej gender glbt les lesbijka lgbt lgbtq lgbtqia
+7	🏳️‍⚧️	transgender flag	blue light pink white	flaga osób transpłciowych	transpłciowość
+7	🏴‍☠️	pirate flag	jolly plunder roger treasure	piracka flaga	czaszka kości jolly roger piraci pirat skarb
+8	→	right arrow		strzałka w prawo	
+8	←	left arrow		strzałka w lewo	
+8	↑	up arrow		strzałka w górę	
+8	↓	down arrow		strzałka w dół	
+8	↔	arrow both ways		strzałka w obie strony	
+8	⇒	double arrow implies		podwójna strzałka wynika	
+8	↵	return arrow enter		strzałka enter powrót	
+8	•	bullet dot		punkt kropka lista	
+8	·	middle dot		kropka środkowa	
+8	…	ellipsis dots		wielokropek	
+8	–	en dash		półpauza myślnik	
+8	—	em dash		pauza myślnik	
+8	„	low quote		cudzysłów otwierający dolny	
+8	”	right quote		cudzysłów zamykający	
+8	“	left quote		cudzysłów angielski otwierający	
+8	«	left guillemet quote		cudzysłów ostrokątny lewy	
+8	»	right guillemet quote		cudzysłów ostrokątny prawy	
+8	’	apostrophe		apostrof	
+8	§	section		paragraf	
+8	¶	paragraph pilcrow		akapit	
+8	©	copyright		prawa autorskie	
+8	®	registered		znak zastrzeżony	
+8	™	trademark		znak towarowy	
+8	°	degree		stopień	
+8	№	number numero		numer	
+8	€	euro currency		euro waluta	
+8	£	pound currency		funt waluta	
+8	¥	yen yuan currency		jen juan waluta	
+8	¢	cent currency		cent waluta	
+8	₿	bitcoin currency		bitcoin waluta	
+8	±	plus minus		plus minus	
+8	×	multiplication times		mnożenie razy	
+8	÷	division		dzielenie	
+8	≈	approximately equal		w przybliżeniu równe	
+8	≠	not equal		nierówne różne	
+8	≤	less or equal		mniejsze lub równe	
+8	≥	greater or equal		większe lub równe	
+8	∞	infinity		nieskończoność	
+8	√	square root		pierwiastek	
+8	∑	sum sigma		suma sigma	
+8	∏	product		iloczyn	
+8	∫	integral		całka	
+8	∂	partial derivative		pochodna cząstkowa	
+8	∆	delta difference		delta różnica	
+8	π	pi		pi	
+8	µ	micro mu		mikro	
+8	Ω	omega ohm		omega om	
+8	α	alpha		alfa	
+8	β	beta		beta	
+8	λ	lambda		lambda	
+8	‰	per mille		promil	
+8	½	one half fraction		jedna druga ułamek	
+8	¼	one quarter fraction		jedna czwarta ułamek	
+8	¾	three quarters fraction		trzy czwarte ułamek	
+8	¹	superscript one		indeks górny jeden	
+8	²	superscript two squared		indeks górny dwa kwadrat	
+8	³	superscript three cubed		indeks górny trzy sześcian	
+8	₂	subscript two		indeks dolny dwa	
+8	✓	check mark		ptaszek	
+8	✗	cross mark ballot		krzyżyk	
+8	★	star filled		gwiazdka pełna	
+8	☆	star outline		gwiazdka pusta	
+8	■	square filled		kwadrat pełny	
+8	□	square outline		kwadrat pusty	
+8	●	circle filled		koło pełne	
+8	○	circle outline		koło puste	
+8	▲	triangle up		trójkąt w górę	
+8	▼	triangle down		trójkąt w dół	
+8	◆	diamond		romb	
+8	♪	note music		nuta muzyka	
+8	†	dagger		krzyż sztylet	
+8	¿	inverted question mark		odwrócony znak zapytania	
+8	¡	inverted exclamation mark		odwrócony wykrzyknik	
+8	ß	sharp s eszett		eszett	
+8	æ	ae ligature		ligatura ae	
+8	ø	o slash		o przekreślone	
+8	⌘	command		command	
+8	⌥	option		option	
+8	⇧	shift		shift	
+8	⌫	backspace delete		backspace usuń	

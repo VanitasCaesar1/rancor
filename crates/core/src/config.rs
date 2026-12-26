@@ -176,6 +176,7 @@ pub struct Config {
     pub alerts: Alerts,
     pub games: Games,
     pub tiles: Tiles,
+    pub input: Input,
     pub feeds: Feeds,
     pub ai: Ai,
 }
@@ -356,6 +357,36 @@ pub struct Alerts {
     /// Say how full the battery of headphones is when they connect.
     pub headphones: bool,
     pub muted: Vec<String>,
+}
+
+/// What fingers, the wheel and keys do everywhere.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Input {
+    /// Three fingers on the touchpad.
+    pub gestures: bool,
+    /// To the sides: from desktop to desktop, or from app to app.
+    pub sides: Sides,
+    /// The wheel of a mouse moves things evenly instead of in steps.
+    pub smooth: bool,
+    /// Alt does what the command key does on a Mac.
+    pub mac_keys: bool,
+    /// Win+. opens our emoji.
+    pub emoji: bool,
+    /// Short words and what they turn into.
+    pub shorts: Vec<(String, String)>,
+}
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Sides {
+    #[default]
+    Desktops,
+    Apps,
+}
+impl Default for Input {
+    fn default() -> Self {
+        Self { gestures: true, sides: Sides::Desktops, smooth: false, mac_keys: false, emoji: true, shorts: vec![] }
+    }
 }
 
 /// The windows of other programs: where they go, and what is around them.
@@ -566,6 +597,7 @@ impl Config {
             alerts: section(&t, "alerts"),
             games: section(&t, "games"),
             tiles: section(&t, "tiles"),
+            input: section(&t, "input"),
             feeds: section(&t, "feeds"),
             ai: section(&t, "ai"),
         };

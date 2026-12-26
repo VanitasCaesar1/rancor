@@ -229,6 +229,8 @@ impl App {
                 self.dirty |= topic::VIEW;
             }
             Act::Paste(id) => self.paste(id),
+            Act::Emoji(i) => self.put_emoji(i),
+            Act::EmojiGroup(g) => self.emoji_group(g),
             Act::StashCopy(id) => self.copy_item(id),
             Act::Sort(s) => self.sort_clips(s),
             Act::Edit(p) => self.draw_on(p),
@@ -662,7 +664,7 @@ impl App {
     fn target(&self, id: &str) -> String {
         self.st.app(id).map(|a| a.target.clone()).filter(|t| !t.is_empty()).unwrap_or(id.into())
     }
-    fn windows_of(&self, id: &str) -> Vec<isize> {
+    pub fn windows_of(&self, id: &str) -> Vec<isize> {
         self.st.tasks.iter().find(|t| t.id == id).map(|t| t.windows.clone()).unwrap_or_default()
     }
     /// A click on an app: start it, bring it forward, put it away, or go to its next window.
@@ -758,7 +760,18 @@ impl App {
             a.dirty |= topic::EDIT;
         };
         match f {
-            Field::Search | Field::Filter | Field::Clips | Field::Settings => {}
+            Field::Search | Field::Filter | Field::Clips | Field::Emoji | Field::Settings => {}
+            Field::Short => match rancor_core::typing::parse(&text) {
+                Some((a, b)) => {
+                    clear(self);
+                    self.set_field(None);
+                    self.set(|c| {
+                        c.input.shorts.retain(|s| s.0 != a);
+                        c.input.shorts.push((a.clone(), b.clone()));
+                    });
+                }
+                None => self.say(tr("Write a short word, an equals sign and the long text"), ""),
+            },
             Field::Todo | Field::Agenda => {
                 let today = self.st.today();
                 let Some(e) = quickadd::parse(&text, today) else { return };

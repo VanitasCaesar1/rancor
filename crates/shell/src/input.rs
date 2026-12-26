@@ -173,6 +173,7 @@ impl App {
             Grab::None => {
                 self.point(n, Some((x, y)));
                 self.point_clip();
+                self.point_emoji();
             }
             Grab::Press { slot, place, x: px, y: py, take: Some(id), button: Button::Left, .. } => {
                 if (x - px).hypot(y - py) > TAKE_DRAG {
@@ -1028,6 +1029,7 @@ impl App {
         self.hover = None;
         self.point(n, Some((x, y)));
         self.point_clip();
+        self.point_emoji();
     }
     /// Louder or quieter, and show how much.
     pub fn volume(&mut self, steps: i32) {
@@ -1050,6 +1052,7 @@ impl App {
         match self.panel()? {
             What::Start => Some(Field::Search),
             What::Clips => Some(Field::Clips),
+            What::Emoji => Some(Field::Emoji),
             What::Settings(_) => Some(Field::Settings),
             _ => None,
         }
@@ -1133,6 +1136,7 @@ impl App {
             Field::Town => self.later(Tick::Towns, 350),
             Field::Filter => self.filter_switcher(),
             Field::Clips => self.first_clip(),
+            Field::Emoji => self.list_emoji(),
             _ => {}
         }
     }
@@ -1155,7 +1159,7 @@ impl App {
             VK_LEFT | VK_RIGHT if menu => return self.menu_aside(k == VK_RIGHT),
             VK_ESCAPE => {
                 match self.st.field {
-                    Some(f) if !self.st.draft(f).is_empty() && matches!(f, Field::Search | Field::Filter | Field::Clips) => {
+                    Some(f) if !self.st.draft(f).is_empty() && matches!(f, Field::Search | Field::Filter | Field::Clips | Field::Emoji) => {
                         self.st.drafts.insert(f, TextBox::default());
                         self.dirty |= topic::EDIT;
                         self.edited(f);
@@ -1170,7 +1174,7 @@ impl App {
                 }
                 return;
             }
-            _ if self.clips_key(k, ctrl) => return,
+            _ if self.clips_key(k, ctrl) || self.emoji_key(k, ctrl) => return,
             VK_TAB => return self.step(if shift { -1 } else { 1 }),
             VK_UP | VK_DOWN if menu => return self.step(if k == VK_UP { -1 } else { 1 }),
             VK_UP | VK_DOWN if searching && self.focus.is_none() => {
@@ -1479,6 +1483,30 @@ impl App {
             }
             Key::Search => toggle(self, What::Start),
             Key::Clips => toggle(self, What::Clips),
+            Key::Emoji => toggle(self, What::Emoji),
+            Key::Quit | Key::Away | Key::Sibling if self.run.hands_off => {}
+            Key::Quit => {
+                // All windows of it, as on a Mac.
+                let id = self.st.owner.get(&wins::root_owner(wins::foreground())).cloned();
+                if let Some(id) = id {
+                    self.windows_of(&id).into_iter().for_each(wins::close);
+                }
+            }
+            Key::Away => {
+                let h = wins::root_owner(wins::foreground());
+                if self.st.owner.contains_key(&h) {
+                    wins::minimize(h);
+                }
+            }
+            Key::Sibling => {
+                // Its last one comes to the front, so that they all have their turn.
+                let h = wins::root_owner(wins::foreground());
+                let id = self.st.owner.get(&h).cloned();
+                let next = self.st.wins.iter().filter(|w| !w.minimized && w.hwnd != h && self.st.owner.get(&w.hwnd) == id.as_ref()).next_back();
+                if let Some(w) = next {
+                    wins::activate(w.hwnd);
+                }
+            }
             Key::Quick => toggle(self, What::Quick(Quick::Main)),
             Key::Dock => self.dock_focus(),
             Key::Notes => {

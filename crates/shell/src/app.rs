@@ -12,8 +12,9 @@ use crate::win::{self, Call, Ev};
 use rancor_compose::{Bitmap, Gfx};
 use rancor_core::agents::{Agent, Phase};
 use rancor_core::color::{Color, Palette};
-use rancor_core::config::{Agents, Config, Corners, Edge, Glass, Hide, Island, Lang, MotionSpeed, MotionStyle, Seat, Theme};
+use rancor_core::config::{Agents, Config, Corners, Edge, Glass, Hide, Island, Lang, MotionSpeed, MotionStyle, Seat, Sides, Theme};
 use rancor_core::edit::TextBox;
+use rancor_core::gesture::Sign;
 use rancor_core::i18n::tr;
 use rancor_core::release::{Memory, News, Version};
 use rancor_core::stash::StashKind;
@@ -23,7 +24,7 @@ use rancor_core::usage::{self, Turn};
 use rancor_core::{rect, Rect};
 use rancor_motion::{Motion, Speed, Style};
 use rancor_platform as os;
-use rancor_platform::{arrange, audio, frames, keys, media, net, notify, power, taskbar, tray, util, wins};
+use rancor_platform::{arrange, audio, frames, keys, media, net, notify, pad, power, taskbar, tray, util, wheel, wins};
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::rc::Rc;
@@ -138,6 +139,7 @@ pub struct Unsaved {
     pub screen: bool,
     pub dock: bool,
     pub layouts: bool,
+    pub emoji: bool,
 }
 
 /// Something is being started. Until its window comes, the keyboard stays where it was, and that may be
@@ -303,6 +305,7 @@ impl App {
         st.screen = store::load(&file("screen.json"));
         st.lately = store::load(&file("dock.json"));
         st.layouts = store::load(&file("layouts.json"));
+        st.emoji.recent = store::load(&file("emoji.json"));
         st.battery = power::battery();
         st.claude_ready = crate::install::claude_ready();
         st.autostart = crate::install::autostart();
@@ -1180,6 +1183,7 @@ impl App {
                 }
             }
             Msg::Aim(a) => self.aim_at(a),
+            Msg::Sign(s) => self.sign(s),
             Msg::Windows(wins::Change::Taskbar) => {
                 if !self.run.trial {
                     taskbar::cover();
@@ -1425,7 +1429,7 @@ impl App {
                 Corners::Small => frames::Corners::Small,
                 Corners::Square => frames::Corners::Square,
             },
-            title: t.titles.then(|| if pal.dark { (0x1e1e20, 0xf5f5f7) } else { (0xf2f2f4, 0x1d1d1f) }),
+            title: t.titles.then_some(if pal.dark { (0x1e1e20, 0xf5f5f7) } else { (0xf2f2f4, 0x1d1d1f) }),
         });
     }
     /// Without transparency in Windows there is nothing to blur.
@@ -1556,6 +1560,21 @@ impl App {
         keys::VOLUME.store(on && g.media_keys, Relaxed);
         let t = &self.st.cfg.tiles;
         keys::TILES.store(on && t.keys, Relaxed);
+        let i = &self.st.cfg.input;
+        keys::EMOJI.store(on && i.emoji, Relaxed);
+        keys::MAC.store(on && i.mac_keys, Relaxed);
+        keys::set_shorts(if on { i.shorts.clone() } else { vec![] });
+        let i = i.clone();
+        if on && !self.game && i.gestures {
+            pad::start(self.link.post(Msg::Sign));
+        } else {
+            pad::stop();
+        }
+        if on && !self.game && i.smooth {
+            wheel::start();
+        } else {
+            wheel::stop();
+        }
         arrange::GAP.store(t.gap as u32, Relaxed);
         if on && !self.game && t.edges {
             arrange::start(self.link.post(Msg::Aim));
@@ -1565,7 +1584,7 @@ impl App {
         // The list of Windows does the job when ours has nothing to show.
         let clips = g.clips_key && self.st.cfg.feeds.clipboard;
         keys::CLIPS.store(on && clips, Relaxed);
-        if on && !self.game && (g.win_key || g.alt_tab || g.overview || g.media_keys || g.shots || clips || t.keys) {
+        if on && !self.game && (g.win_key || g.alt_tab || g.overview || g.media_keys || g.shots || clips || t.keys || i.emoji || i.mac_keys || !i.shorts.is_empty()) {
             keys::start(self.link.post(Msg::Key));
         } else {
             keys::stop();
@@ -1672,6 +1691,42 @@ impl App {
         }
     }
 
+    /// Several fingers on the touchpad.
+    fn sign(&mut self, s: Sign) {
+        use windows::Win32::UI::Input::KeyboardAndMouse::*;
+        if self.game || self.run.hands_off {
+            return;
+        }
+        match s {
+            Sign::Up if !self.overview() => self.toggle_mission(None),
+            Sign::Down if self.overview() => self.toggle_mission(None),
+            Sign::Up => {}
+            Sign::Down => {
+                // All windows of the app in front.
+                if let Some(id) = self.st.owner.get(&self.st.active).cloned() {
+                    self.toggle_mission(Some(id));
+                }
+            }
+            // The picture goes with the fingers.
+            Sign::Left | Sign::Right if self.st.cfg.input.sides == Sides::Desktops => keys::send(&[VK_LWIN, VK_CONTROL], if s == Sign::Left { VK_RIGHT } else { VK_LEFT }),
+            Sign::Left | Sign::Right => {
+                // The one used before, and back.
+                let front = self.st.owner.get(&self.st.active).cloned();
+                let mut apps: Vec<(String, isize)> = vec![];
+                for w in self.st.wins.iter().filter(|w| !w.minimized) {
+                    if let Some(o) = self.st.owner.get(&w.hwnd).filter(|o| !apps.iter().any(|a| a.0 == **o)) {
+                        apps.push((o.clone(), w.hwnd));
+                    }
+                }
+                apps.retain(|a| Some(&a.0) != front.as_ref());
+                if let Some(a) = if s == Sign::Left { apps.first() } else { apps.last() } {
+                    wins::activate(a.1);
+                }
+            }
+            Sign::Pinch => self.open(What::Start, Some(self.here()), None),
+            Sign::Spread => keys::send(&[VK_LWIN], VK_D),
+        }
+    }
     /// A window is on the pointer, and this is where it would go.
     fn aim_at(&mut self, a: Option<arrange::Aim>) {
         self.shown.aim = a;
@@ -2090,6 +2145,7 @@ impl App {
                 }
             }
             What::Clips => self.open_clips(),
+            What::Emoji => self.open_emoji(),
             What::Centre => {
                 self.st.day = self.st.today();
                 self.st.now = util::local_now();
@@ -2483,7 +2539,17 @@ impl App {
         }
         let g = |c: &Config| {
             let g = &c.general;
-            (c.tiles.edges, c.tiles.keys, c.tiles.gap, g.replace_taskbar, g.win_key, (g.alt_tab, g.overview), g.media_keys, g.clips_key && c.feeds.clipboard, c.bar.reserve_space, c.bar.hide)
+            (
+                c.input.clone(),
+                (c.tiles.edges, c.tiles.keys, c.tiles.gap),
+                g.replace_taskbar,
+                g.win_key,
+                (g.alt_tab, g.overview),
+                g.media_keys,
+                g.clips_key && c.feeds.clipboard,
+                c.bar.reserve_space,
+                c.bar.hide,
+            )
         };
         if g(&was) != g(&now) {
             self.take_over();
@@ -2561,6 +2627,9 @@ impl App {
         if u.dock {
             ok &= store::save(&file("dock.json"), &st.lately).is_ok();
         }
+        if u.emoji {
+            ok &= store::save(&file("emoji.json"), &st.emoji.recent).is_ok();
+        }
         if u.layouts {
             ok &= store::save(&file("layouts.json"), &st.layouts).is_ok();
         }
@@ -2584,6 +2653,8 @@ impl App {
         self.screens.clear();
         if !self.run.trial {
             arrange::stop();
+            pad::stop();
+            wheel::stop();
             rancor_platform::restore();
         }
     }

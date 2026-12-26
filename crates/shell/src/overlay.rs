@@ -50,7 +50,7 @@ pub struct Cargo {
 pub fn grows_from(st: &State, w: &What) -> Option<Island> {
     match w {
         _ if st.mac() => None,
-        What::Home | What::Start | What::Code | What::Clips | What::Shot | What::Update => Some(Island::Pill),
+        What::Home | What::Start | What::Code | What::Clips | What::Emoji | What::Shot | What::Update => Some(Island::Pill),
         What::Quick(_) => Some(Island::Status),
         _ => None,
     }
@@ -490,7 +490,7 @@ impl Overlay {
                 What::Menu(_) => layout::at(st, cx.ctx, p.from.x, p.from.y, s),
                 What::Centre => layout::corner(cx.ctx, s),
                 What::Home | What::Quick(_) if st.mac() => layout::corner(cx.ctx, s),
-                What::Start | What::Clips if st.mac() => layout::spotlight(cx.ctx, s),
+                What::Start | What::Clips | What::Emoji if st.mac() => layout::spotlight(cx.ctx, s),
                 What::Label(_) if layout::on_dock(st, cx.ctx, p.from.cx(), p.from.cy()) => name_place(st, cx.ctx, &dock, island, p.from, lens_x, s),
                 What::Stack(key, dir) => {
                     let mid = dock.along(p.from.cx(), p.from.cy());

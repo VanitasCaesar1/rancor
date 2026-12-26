@@ -19,6 +19,7 @@ pub mod media;
 pub mod menus;
 pub mod net;
 pub mod notify;
+pub mod pad;
 pub mod pdf;
 pub mod power;
 pub mod privacy;
@@ -32,6 +33,7 @@ pub mod tray;
 pub mod util;
 pub mod wallpaper;
 pub mod web;
+pub mod wheel;
 pub mod wins;
 pub mod zone;
 
@@ -47,4 +49,5 @@ pub fn restore() {
     taskbar::restore();
     arrange::restore();
     frames::restore();
+    pad::restore();
 }
