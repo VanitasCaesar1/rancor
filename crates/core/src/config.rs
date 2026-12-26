@@ -178,6 +178,8 @@ pub struct Config {
     pub weather: WeatherCfg,
     pub search: SearchCfg,
     pub alerts: Alerts,
+    pub phone: Mobile,
+    pub share: Share,
     pub games: Games,
     pub tiles: Tiles,
     pub desktop: Desktop,
@@ -419,6 +421,36 @@ pub struct Alerts {
     /// Say how full the battery of headphones is when they connect.
     pub headphones: bool,
     pub muted: Vec<String>,
+}
+
+/// An iPhone next to the computer.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Mobile {
+    pub on: bool,
+    /// Which one, by its Bluetooth address; empty: the one that is paired.
+    pub address: String,
+    pub notes: bool,
+    pub calls: bool,
+    pub music: bool,
+    pub battery: bool,
+    pub messages: bool,
+    /// Pictures of apps and songs from Apple's directory, which learns their names.
+    pub pictures: bool,
+}
+impl Default for Mobile {
+    fn default() -> Self {
+        Self { on: false, address: String::new(), notes: true, calls: true, music: true, battery: true, messages: true, pictures: true }
+    }
+}
+
+/// A page for the phone in the net at home, for files and texts.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Share {
+    pub on: bool,
+    /// The secret in its address.
+    pub key: String,
 }
 
 /// What fingers, the wheel and keys do everywhere.
@@ -753,6 +785,8 @@ impl Config {
             weather: section(&t, "weather"),
             search: section(&t, "search"),
             alerts: section(&t, "alerts"),
+            phone: section(&t, "phone"),
+            share: section(&t, "share"),
             games: section(&t, "games"),
             tiles: section(&t, "tiles"),
             desktop: section(&t, "desktop"),

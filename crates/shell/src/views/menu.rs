@@ -392,8 +392,11 @@ fn items(st: &State, m: &Menu) -> Vec<Option<Item>> {
                 i(g::PASTE, tr("Paste"), Act::Paste(*id)),
                 i(g::COPY, tr("Copy"), Act::StashCopy(*id)),
                 i(if x.pinned { g::UNPIN } else { g::PIN }, if x.pinned { tr("Unpin") } else { tr("Keep") }, Act::StashPin(*id)),
-                None,
             ];
+            if st.cfg.share.on {
+                v.push(i(g::PHONE, tr("Send to the phone"), Act::Share(crate::share::Hand::Kept(*id))));
+            }
+            v.push(None);
             match &x.kind {
                 StashKind::Files(f) => {
                     if let Some(f) = f.first() {

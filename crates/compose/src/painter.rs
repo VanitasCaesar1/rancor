@@ -274,6 +274,11 @@ impl<'a> Painter<'a> {
     pub fn area(&self) -> Rect {
         rect(0.0, 0.0, self.size.0, self.size.1)
     }
+    /// The nearest corner of a whole pixel.
+    pub fn whole(&self, x: f32, y: f32) -> (f32, f32) {
+        let one = |v: f32, base: f32| ((v * self.scale + base).round() - base) / self.scale;
+        (one(x, self.base.M31), one(y, self.base.M32))
+    }
     /// The part of the area that can be seen.
     pub fn seen(&self) -> Rect {
         self.seen

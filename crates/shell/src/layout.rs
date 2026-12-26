@@ -214,7 +214,7 @@ pub fn next_small(st: &State, ctx: Ctx) -> Rect {
 }
 /// Does the pill hang below the menu bar, because it says more than fits in there?
 pub fn banner(st: &State) -> bool {
-    st.mac() && !st.island() && matches!(st.pill(), Pill::Toast | Pill::Volume | Pill::Phones | Pill::Code | Pill::Shot | Pill::Flash)
+    st.mac() && !st.island() && matches!(st.pill(), Pill::Call | Pill::Toast | Pill::Volume | Pill::Phones | Pill::Code | Pill::Shot | Pill::Flash)
 }
 
 /// Between the island and the small one next to it.

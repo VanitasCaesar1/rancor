@@ -114,6 +114,8 @@ pub enum Tick {
     Github,
     Limits,
     Agents,
+    /// The phone has new messages by now.
+    Talks,
     /// Is there a new version?
     Update,
     /// What an update has left behind can go.
@@ -440,6 +442,10 @@ impl App {
         a.windows();
         a.shelve();
         a.watch_loads();
+        a.phone_changed(&Default::default());
+        if a.st.cfg.share.on {
+            a.share_changed();
+        }
         a.build()?;
         if first {
             a.restyle();
@@ -959,6 +965,7 @@ impl App {
                 }
                 self.after(Tick::Agents, 2000);
             }
+            Tick::Talks => self.ask_messages(),
             Tick::Agents => {
                 (self.agents_at, self.st.agents) = (None, None);
                 self.dirty |= topic::APPS | topic::PILL;
@@ -1223,29 +1230,42 @@ impl App {
         }
     }
 
+    /// This is what plays now, wherever it does.
+    pub fn play(&mut self, t: Option<os::media::Track>) {
+        let st = &mut self.st;
+        let new = t.as_ref().and_then(|t| t.cover.clone());
+        match new {
+            Some(p) => {
+                if !st.cover.as_ref().is_some_and(|c| std::sync::Arc::ptr_eq(&c.0, &p)) {
+                    let tint = rancor_core::color::accent(&p.rgba());
+                    st.cover = Some((p.clone(), Bitmap::new(p.w, p.h, p.bgra.clone()), tint));
+                }
+            }
+            None => st.cover = None,
+        }
+        let song = |t: &Option<os::media::Track>| t.as_ref().filter(|t| t.playing).map(|t| t.title.clone());
+        if song(&t).is_some() && song(&t) != song(&st.track) {
+            st.named = Some(Instant::now() + crate::views::live::NAMED);
+        }
+        st.track = t;
+        self.dirty |= topic::MEDIA;
+        self.lyrics();
+    }
+
     pub fn message(&mut self, m: Msg) {
         let st = &mut self.st;
         match m {
             Msg::Lines(h, v) => self.lines(h, v),
             Msg::Key(k) => self.key(k),
             Msg::Track(t) => {
-                let new = t.as_ref().and_then(|t| t.cover.clone());
-                match new {
-                    Some(p) => {
-                        if !st.cover.as_ref().is_some_and(|c| std::sync::Arc::ptr_eq(&c.0, &p)) {
-                            let tint = rancor_core::color::accent(&p.rgba());
-                            st.cover = Some((p.clone(), Bitmap::new(p.w, p.h, p.bgra.clone()), tint));
-                        }
-                    }
-                    None => st.cover = None,
-                }
-                let song = |t: &Option<os::media::Track>| t.as_ref().filter(|t| t.playing).map(|t| t.title.clone());
-                if song(&t).is_some() && song(&t) != song(&st.track) {
-                    st.named = Some(Instant::now() + crate::views::live::NAMED);
-                }
-                st.track = t;
-                self.dirty |= topic::MEDIA;
-                self.lyrics();
+                st.phone.own = t;
+                self.tune();
+            }
+            Msg::Phone(e) => self.phone(e),
+            Msg::Share(e) => self.share(e),
+            Msg::Cover(k, p) => {
+                st.phone.cover = Some((k, p.map(std::sync::Arc::new)));
+                self.tune();
             }
             Msg::Lyrics(song, l) => {
                 // Those of the songs before are soon wanted again, those of last week are not.
@@ -1288,8 +1308,13 @@ impl App {
                     }
                 }
                 if st.net != n {
+                    let on = n.bluetooth == Some(true) && st.net.bluetooth != Some(true);
                     st.net = n;
+                    if on {
+                        st.phone.say(os::phone::Cmd::Retry);
+                    }
                     self.dirty |= topic::NET;
+                    self.share_look();
                 }
             }
             Msg::Screens(v) => {
@@ -2402,6 +2427,9 @@ impl App {
             jobs::stop_weighing();
             self.st.weighing = false;
         }
+        if !matches!(w, What::Settings(Page::Phone)) {
+            self.stop_meeting();
+        }
         match w {
             What::Start => {
                 self.st.drafts.insert(Field::Search, TextBox::default());
@@ -2415,6 +2443,7 @@ impl App {
             What::Clips => self.open_clips(),
             What::Emoji => self.open_emoji(),
             What::Activity => self.open_activity(),
+            What::Messages => self.open_messages(),
             What::Centre => {
                 self.st.day = self.st.today();
                 self.st.now = util::local_now();
@@ -2492,6 +2521,7 @@ impl App {
         self.close_menu();
         self.shown.tip = None;
         let Some(p) = self.shown.panel.take() else { return };
+        self.stop_meeting();
         self.commit_field();
         self.set_field(None);
         self.forget_password();
@@ -2557,7 +2587,9 @@ impl App {
             notify::Event::Denied => self.st.notes_denied = true,
             notify::Event::All(v, new) => {
                 self.st.notes_denied = false;
-                self.st.notes = v;
+                self.st.notes.retain(crate::phone::is);
+                self.st.notes.extend(v);
+                self.st.notes.sort_by_key(|n| std::cmp::Reverse(n.at));
                 // Pictures of people go when their messages do.
                 let notes = &self.st.notes;
                 self.st.icons.borrow_mut().retain(|k, _| k.strip_prefix(FACE).is_none_or(|p| notes.iter().any(|n| n.face.as_ref().is_some_and(|f| f.path == p))));
@@ -2849,6 +2881,12 @@ impl App {
         if was.feeds.calendars != now.feeds.calendars {
             self.st.events.clear();
             self.later(Tick::Calendars, 0);
+        }
+        if was.phone != now.phone {
+            self.phone_changed(&was.phone);
+        }
+        if was.share != now.share {
+            self.share_changed();
         }
         if was.home.lyrics != now.home.lyrics {
             self.dirty |= topic::MEDIA;

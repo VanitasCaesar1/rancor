@@ -77,7 +77,7 @@ pub fn size(st: &State, sh: &Shared, ctx: Ctx, i: Island) -> (f32, f32) {
 }
 fn pill_height(st: &State) -> f32 {
     match st.pill() {
-        Pill::Toast => 62.0,
+        Pill::Toast | Pill::Call => 62.0,
         _ => PILL_H,
     }
 }
@@ -158,6 +158,7 @@ fn whole(st: &State, i: Island) -> Option<(String, Act)> {
                     },
                 )
             }
+            Pill::Call => (st.phone.call.as_ref().map(|c| format!("{}: {}", c.app, c.who))?, Act::None),
             Pill::Agents => match st.busy_agents()[..] {
                 [a] => (format!("{}: {}", a.title, doing(a.phase)), Act::Agent(a.id.clone())),
                 _ => ("T3 Code".into(), st.t3().map_or(Act::Toggle(What::Home), |a| Act::App(a.id.clone()))),
@@ -731,6 +732,7 @@ fn pill(f: &mut Flow, st: &State) {
             });
             f.gap(12.0);
         }
+        Pill::Call => super::messages::call(f, st),
         Pill::Shot => {
             let Some((shot, item, place)) = st.shot.and_then(|s| Some((s, st.stash.get(s.id)?, shot_place(st)?))) else { return };
             f.gap(SHOT_GAP);

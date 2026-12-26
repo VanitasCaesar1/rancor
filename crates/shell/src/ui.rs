@@ -54,7 +54,8 @@ pub mod g {
     pub const CAMERA: char = '\u{E722}';
     pub const MIC: char = '\u{E720}';
     pub const CAPS: char = '\u{E752}';
-    pub const ISLAND: char = '\u{E8EA}';
+    /// Drawn by hand where it is shown.
+    pub const ISLAND: char = '\u{E000}';
     pub const SUN: char = '\u{E706}';
     pub const NIGHT: char = '\u{F08C}';
     pub const TIMER: char = '\u{E916}';
@@ -66,6 +67,7 @@ pub mod g {
     pub const HEADPHONES: char = '\u{E7F6}';
     pub const SPEAKER: char = '\u{E7F5}';
     pub const KEYBOARD: char = '\u{E765}';
+    pub const REFRESH: char = '\u{E72C}';
     pub const PERSON: char = '\u{E77B}';
     pub const BRUSH: char = '\u{E771}';
     pub const APPS: char = '\u{E71D}';
@@ -79,6 +81,10 @@ pub mod g {
     pub const SPEED: char = '\u{EC4A}';
     pub const CODE: char = '\u{E943}';
     pub const HOME: char = '\u{E80F}';
+    pub const PHONE: char = '\u{E8EA}';
+    pub const CALL: char = '\u{E717}';
+    pub const SEND: char = '\u{E724}';
+    pub const CHAT: char = '\u{E8BD}';
     pub const HOUSE: char = '\u{EA8A}';
     pub const LENS: char = '\u{E8B8}';
     pub const GEAR: char = '\u{F8B0}';
@@ -253,6 +259,8 @@ pub struct Out {
     pub spots: Vec<Spot>,
     /// Where the scrolled part goes and how tall it is.
     pub body: Option<(Rect, f32)>,
+    /// What the scrolled part is, if it is read from its end.
+    pub tail: Option<String>,
     pub caret: Option<Rect>,
     /// The selection frame; it glides between places.
     pub ring: Option<(Rect, f32)>,

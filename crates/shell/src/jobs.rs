@@ -33,6 +33,10 @@ pub enum Msg {
     Aim(Option<os::arrange::Aim>),
     Sign(rancor_core::gesture::Sign),
     Track(Option<os::media::Track>),
+    Share(rancor_platform::share::Event),
+    Phone(os::phone::Event),
+    /// The cover of a song on the phone.
+    Cover(String, Option<Pixels>),
     Levels([f32; os::audio::BANDS]),
     Sound(os::audio::Sound),
     Net(os::net::Net),
@@ -509,6 +513,16 @@ pub fn lyrics(link: &Link, name: String, t: &os::media::Track) {
         if let Ok(j) = os::web::get(&url) {
             link.send(Msg::Lyrics(name, rancor_core::lyrics::pick(&j, seconds)));
         }
+    });
+}
+/// What the cover of a song looks like that only the name is known of.
+pub fn cover(link: &Link, key: String, title: String, artist: String, seconds: f64) {
+    use rancor_core::phone::store;
+    let link = link.clone();
+    thread("cover", move || {
+        let p = os::web::get(&store::song_address(&title, &artist)).ok().and_then(|j| store::song(&j, &title, &artist, seconds));
+        let p = p.and_then(|a| os::web::fetch(&a, 4 << 20, |_| {}).ok()).and_then(|b| os::image::decode(&b, 400).ok());
+        link.send(Msg::Cover(key, p));
     });
 }
 pub fn towns(link: &Link, name: &str) {

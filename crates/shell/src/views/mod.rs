@@ -8,6 +8,7 @@ pub mod home;
 pub mod live;
 pub mod mac;
 pub mod menu;
+pub mod messages;
 pub mod quick;
 pub mod settings;
 pub mod stack;
@@ -68,6 +69,7 @@ pub fn title(st: &State, w: &What) -> String {
         What::Clips => tr("Clipboard").into(),
         What::Emoji => tr("Emoji and signs").into(),
         What::Activity => tr("Activity Monitor").into(),
+        What::Messages => tr("Messages").into(),
         What::Shot => tr("Screenshot").into(),
         What::Update => tr("New version").into(),
         What::Quick(_) => tr("Quick settings").into(),
@@ -113,6 +115,7 @@ pub fn topics(w: &What) -> u32 {
         What::Clips => LISTS | ICONS | EDIT | VIEW | CLOCK,
         What::Emoji => EDIT | VIEW,
         What::Activity => STATS | ICONS | EDIT | VIEW,
+        What::Messages => NOTES | ICONS | EDIT | VIEW | CLOCK,
         What::Shot => PILL | LISTS | ICONS | VIEW,
         What::Update => UPDATE | VIEW,
         What::Switcher => VIEW | ICONS | EDIT,
@@ -137,6 +140,7 @@ pub fn topics(w: &What) -> u32 {
         What::Menu(_) => VIEW,
         What::Tip(_) | What::Label(_) => 0,
         What::Settings(Page::Wallpaper) => VIEW | EDIT | ICONS | WALL,
+        What::Settings(Page::Phone) => VIEW | EDIT | ICONS | NET,
         What::Settings(p) if p.of_windows() => VIEW | EDIT | ICONS | NET | SOUND | POWER,
         What::Settings(_) | What::Welcome(_) => VIEW | EDIT | ICONS | UPDATE,
     }
@@ -146,11 +150,12 @@ pub fn topics(w: &What) -> u32 {
 pub fn key(st: &State, w: &What) -> String {
     use rancor_core::config::Island as I;
     match w {
-        What::Island(I::Pill) if st.island() && !matches!(st.pill(), Pill::Shot | Pill::Toast) => live::key(st),
+        What::Island(I::Pill) if st.island() && !matches!(st.pill(), Pill::Shot | Pill::Toast | Pill::Call) => live::key(st),
         What::Island(I::Second) => format!("second{:?}", st.second()),
         What::Live => format!("live{}", live::room_key(st)),
         What::Island(I::Pill) => match st.pill() {
             Pill::Media => format!("m{}", st.track.as_ref().map_or("", |t| t.title.as_str())),
+            Pill::Call => st.phone.call.as_ref().map_or(String::new(), |c| format!("call{}{}", c.uid, c.talking)),
             Pill::Shot => format!("s{}", st.shot.map_or(0, |s| s.id)),
             Pill::Toast => st.toast.as_ref().map_or(String::new(), |t| format!("t{}{}", t.note.id, t.note.title)),
             p => format!("{p:?}"),
@@ -181,6 +186,7 @@ pub fn size(st: &State, sh: &Shared, ctx: Ctx, w: &What) -> (f32, f32) {
         What::Clips => clips::size(ctx),
         What::Emoji => emoji::size(ctx),
         What::Activity => activity::size(ctx),
+        What::Messages => messages::size(ctx),
         What::Shot => clips::shot_size(st),
         What::Update => update::size(st, sh, ctx),
         What::Switcher => switcher::size(st, ctx),
@@ -248,6 +254,7 @@ pub fn draw(ui: &mut Ui, w: &What) {
         What::Clips => clips::draw(ui),
         What::Emoji => emoji::draw(ui),
         What::Activity => activity::draw(ui),
+        What::Messages => messages::draw(ui),
         What::Shot => clips::shot(ui),
         What::Update => update::draw(ui),
         What::Switcher => switcher::draw(ui),
@@ -290,6 +297,7 @@ pub fn body(ui: &mut Ui, w: &What) {
         What::Clips => clips::body(ui),
         What::Emoji => emoji::body(ui),
         What::Activity => activity::body(ui),
+        What::Messages => messages::body(ui),
         What::Quick(q) => quick::body(ui, *q),
         What::Settings(p) => settings::body(ui, *p),
         What::Update => update::body(ui),

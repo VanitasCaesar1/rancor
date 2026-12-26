@@ -1,7 +1,7 @@
 //! Where pictures come from. A key is an app id, a path, or one of these prefixes.
 use rancor_platform::image::Pixels;
 use rancor_platform::{apps, image};
-use std::sync::atomic::{AtomicI32, Ordering::Relaxed};
+use std::sync::atomic::{AtomicBool, AtomicI32, Ordering::Relaxed};
 
 /// Pixels of an app icon; depends on how fine the screens are.
 pub static SIZE: AtomicI32 = AtomicI32::new(64);
@@ -20,6 +20,9 @@ pub const TILE: &str = "tile:";
 /// Pixels of such a tile.
 pub static TILE_SIZE: AtomicI32 = AtomicI32::new(112);
 
+/// Apps of the phone: `phone:` and the name Apple knows them by. Only if the user wants them from there.
+pub static STORE: AtomicBool = AtomicBool::new(false);
+
 /// Slow; runs on a worker thread.
 pub fn load(key: &str) -> Option<Pixels> {
     if let Some((look, k)) = key.strip_prefix(TILE).and_then(|k| k.split_once(':')) {
@@ -27,6 +30,9 @@ pub fn load(key: &str) -> Option<Pixels> {
         let own = if k.contains(":\\") { image::load(k, px as u32).ok() } else { None };
         let p = own.or_else(|| apps::icon(k, px)).or_else(|| apps::sender_icon(k))?;
         return Some(rancor_platform::tile::tile(&p, px as u32, rancor_platform::tile::Look { clear: look.starts_with('c'), dark: look.ends_with('d') }));
+    }
+    if let Some(b) = key.strip_prefix(crate::phone::APP) {
+        return if STORE.load(Relaxed) { crate::phone::store_icon(b) } else { None };
     }
     if key == "folder:" {
         return apps::icon(&std::env::var("SystemRoot").unwrap_or_default(), 128);

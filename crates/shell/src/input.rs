@@ -559,7 +559,7 @@ impl App {
     }
     /// Does the island open when it is pointed at? Not while it says something that has a use of its own.
     fn can_peek(&self) -> bool {
-        let own = matches!(self.st.pill(), Pill::Toast | Pill::Shot | Pill::Code) || matches!(&self.st.flash, Some((Flash::Loaded(_), _)));
+        let own = matches!(self.st.pill(), Pill::Call | Pill::Toast | Pill::Shot | Pill::Code) || matches!(&self.st.flash, Some((Flash::Loaded(_), _)));
         self.st.cfg.island.peek && !own
     }
     pub fn hide_tip(&mut self) {
@@ -1151,6 +1151,7 @@ impl App {
             What::Clips => Some(Field::Clips),
             What::Emoji => Some(Field::Emoji),
             What::Activity => Some(Field::Activity),
+            What::Messages => Some(if self.st.phone.who.is_some() { Field::Reply } else { Field::Talks }),
             What::Settings(_) => Some(Field::Settings),
             _ => None,
         }
@@ -1258,7 +1259,7 @@ impl App {
             VK_LEFT | VK_RIGHT if menu => return self.menu_aside(k == VK_RIGHT),
             VK_ESCAPE => {
                 match self.st.field {
-                    Some(f) if !self.st.draft(f).is_empty() && matches!(f, Field::Search | Field::Filter | Field::Clips | Field::Emoji | Field::Activity) => {
+                    Some(f) if !self.st.draft(f).is_empty() && matches!(f, Field::Search | Field::Filter | Field::Clips | Field::Emoji | Field::Activity | Field::Talks) => {
                         self.st.drafts.insert(f, TextBox::default());
                         self.dirty |= topic::EDIT;
                         self.edited(f);
@@ -1773,8 +1774,10 @@ impl App {
                 let on_pill = matches!(self.screens[n].hit(&self.st, x, y), Some((Slot::Bar(Island::Pill), _)));
                 if self.st.island() {
                     let open = matches!(self.screens[n].hit(&self.st, x, y), Some((Slot::Bar(Island::Pill | Island::Second), _)));
-                    if self.st.offered != open {
-                        self.st.offered = open;
+                    let right = self.screens[n].island(Island::Pill).is_some_and(|r| x > r.cx());
+                    let to = open && right && self.st.cfg.share.on && !crate::drop::held().is_empty();
+                    if (self.st.offered, self.st.to_phone) != (open, to) {
+                        (self.st.offered, self.st.to_phone) = (open, to);
                         self.dirty |= topic::VIEW;
                     }
                     if let (true, None, m, Some(r)) = (open, &self.shown.panel, self.screens[n].m.id, self.screens[n].island(Island::Pill)) {
@@ -1988,7 +1991,13 @@ impl App {
         if let Some(o) = over.filter(|_| !files.is_empty()) {
             return self.drop_in(o, files, copy);
         }
-        if std::mem::take(&mut self.st.offered) && !files.is_empty() {
+        let to_phone = std::mem::take(&mut self.st.to_phone);
+        let offered = std::mem::take(&mut self.st.offered);
+        if offered && to_phone && !files.is_empty() {
+            self.hand_over(&files);
+            self.st.room = Room::Phone;
+            self.dirty |= topic::VIEW;
+        } else if offered && !files.is_empty() {
             // It stays there until it is taken away.
             self.keep(StashKind::Files(files));
             if let Some(i) = self.st.stash.items.iter_mut().max_by_key(|i| i.id) {

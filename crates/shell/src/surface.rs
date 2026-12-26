@@ -173,6 +173,7 @@ struct Body {
     area: Rect,
     total: f32,
     scroll: f32,
+    tail: Option<String>,
     slack: Slack,
     out: Out,
 }
@@ -209,6 +210,7 @@ impl Body {
             area,
             total,
             scroll: 0.0,
+            tail: None,
             slack: Slack::default(),
             out: Out::default(),
         })
@@ -459,12 +461,20 @@ impl Page {
         self.sprites(cx)?;
         match self.out.body {
             Some((area, total)) => {
-                if self.body.as_ref().is_none_or(|b| b.area != area || b.total != total || b.what != *w) {
+                if self.body.as_ref().is_none_or(|b| b.area != area || b.total != total || b.what != *w || b.tail != self.out.tail) {
                     let was = self.body.take();
                     let mut b = Body::new(cx, &self.root, w, area, total)?;
+                    b.tail = self.out.tail.clone();
+                    // It is read from its end, and stays there while it grows.
+                    if b.tail.is_some() && was.as_ref().is_none_or(|o| o.tail != b.tail || o.scroll >= o.limit() - 2.0) {
+                        b.scroll = b.limit();
+                        glide(&b.scroller, 0.0, -(b.scroll * k).round(), None)?;
+                    }
                     match was {
                         Some(mut old) if old.what == *w => {
-                            b.scroll = old.scroll.clamp(0.0, b.limit());
+                            if b.scroll == 0.0 {
+                                b.scroll = old.scroll.clamp(0.0, b.limit());
+                            }
                             glide(&b.scroller, 0.0, -(b.scroll * k).round(), None)?;
                             b.movers = old.movers.take(&old.scroller, &b.scroller)?;
                             self.drop_part(&old.clip);

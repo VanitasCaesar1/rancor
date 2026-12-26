@@ -329,6 +329,9 @@ impl Shell {
                 self.pairing = false;
                 self.ask = None;
                 if let Ok(a) = r {
+                    if self.link.as_ref().is_some_and(|l| l.address != a) {
+                        self.lost();
+                    }
                     self.address = Some(a);
                     self.hurry();
                 }

@@ -6,6 +6,7 @@ pub mod ams;
 pub mod ancs;
 pub mod map;
 pub mod obex;
+pub mod store;
 pub mod vcard;
 
 /// `count` bytes from `at` on, as a number whose lowest byte comes first.

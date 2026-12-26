@@ -217,7 +217,7 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
                 _ => What::Clips,
             }
         }
-        "live-music" | "live-timer" | "live-next" | "live-agents" | "live-loads" | "live-rest" | "live-two" | "live-shelf" | "live-drop" | "live-day" | "live-empty" | "live-mirror" | "isle" | "open-music" | "open-timer" | "open-rest" | "open-shelf" | "open-day" | "open-drop" => {
+        "live-music" | "live-timer" | "live-next" | "live-agents" | "live-loads" | "live-rest" | "live-two" | "live-shelf" | "live-drop" | "live-day" | "live-empty" | "live-mirror" | "live-send" | "live-sent" | "live-aim" | "live-phone" | "isle" | "open-music" | "open-timer" | "open-rest" | "open-shelf" | "open-day" | "open-drop" => {
             st.cfg.bar.style = rancor_core::config::Style::Mac;
             st.code = None;
             let track = st.track.take();
@@ -233,8 +233,16 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
                 "agents" => st.agents = Some(vec![agent("Dark theme for the settings", Phase::Question), agent("Release notes", Phase::Working)]),
                 "loads" => st.loads = vec![load("Holiday.mp4", 148_000_000), load("Report.pdf", 3_200_000)],
                 "rest" => st.events.clear(),
+                "phone" => {
+                    crate::phone::sample(st);
+                    st.track = track.map(|t| os::media::Track { app: format!("{}com.spotify.client", crate::phone::APP), ..t });
+                }
                 "day" => st.events[0].start = st.now + 1500,
                 "empty" => st.room = Room::Shelf,
+                "send" | "sent" | "aim" => {
+                    crate::share::sample(st, mode == "sent");
+                    (st.room, st.offered, st.to_phone) = (Room::Phone, mode == "aim", mode == "aim");
+                }
                 "mirror" => (st.room, st.mirror) = (Room::Mirror, Mirror::Denied),
                 _ => {
                     st.track = track;
@@ -324,6 +332,41 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
             What::Activity
         }
         "menu-force" => What::Menu(Menu::Force("Editor".into())),
+        "messages" | "messages-shut" | "messages-find" => {
+            crate::phone::sample(st);
+            match name {
+                "messages-shut" => {
+                    (st.phone.who, st.phone.shut) = (None, Some(os::phone::Shut::Closed));
+                    st.phone.talks.clear();
+                }
+                "messages-find" => {
+                    st.drafts.insert(Field::Talks, TextBox::new("mi"));
+                    st.field = Some(Field::Talks);
+                }
+                _ => st.field = Some(Field::Reply),
+            }
+            What::Messages
+        }
+        "phone-files" | "phone-pin" | "phone-near" | "phone-closed" | "phone-on" => {
+            crate::phone::sample(st);
+            let p = &mut st.phone;
+            (p.meeting, p.battery) = (true, None);
+            match name {
+                "phone-files" => {
+                    crate::share::sample(st, false);
+                    st.shared.public = true;
+                }
+                "phone-pin" => (p.place, p.pin) = (os::phone::Place::None, Some(("iPhone".into(), "482913".into()))),
+                "phone-near" => {
+                    p.place = os::phone::Place::None;
+                    p.near = vec![os::phone::Near { id: "a".into(), name: "Mia's iPhone".into() }];
+                    p.failed = Some(os::phone::Failed::Late);
+                }
+                "phone-closed" => (p.place, p.meeting) = (os::phone::Place::Closed, false),
+                _ => (p.meeting, p.battery) = (false, Some(84)),
+            }
+            What::Settings(Page::Phone)
+        }
         "settings-find" => {
             st.drafts.insert(Field::Settings, TextBox::new("batt"));
             st.field = Some(Field::Settings);
@@ -353,6 +396,12 @@ fn pick(st: &mut State, name: &str) -> Option<Vec<What>> {
                         st.battery = Some(os::power::Battery { percent: if mode == "power" { 82 } else { 10 }, plugged: mode == "power", ..st.battery.unwrap_or(os::power::Battery { percent: 0, charging: false, plugged: false, saver: false, minutes: None }) });
                         st.flash = Some((Flash::Power, soon));
                     }
+                    "call" | "talking" => {
+                        crate::phone::sample(st);
+                        st.phone.call = Some(crate::phone::Call { uid: 1, who: "Mia Hansen".into(), app: "iPhone".into(), talking: mode == "talking", yes: mode == "call", no: true });
+                    }
+                    "taken" => st.flash = Some((Flash::Taken, soon)),
+                    "phone" => st.flash = Some((Flash::Phone(Some(84)), soon)),
                     "caps" => st.flash = Some((Flash::Caps(true), soon)),
                     "loaded" => st.flash = Some((Flash::Loaded(r"C:\Windows\notepad.exe".into()), soon)),
                     "mic" => st.flash = Some((Flash::Using("Notes".into(), false), soon)),

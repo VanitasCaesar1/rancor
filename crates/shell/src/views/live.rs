@@ -41,7 +41,7 @@ const GREEN: Color = rgb(0x30d158);
 
 pub fn height(st: &State) -> f32 {
     match st.pill() {
-        Pill::Toast => 62.0,
+        Pill::Toast | Pill::Call => 62.0,
         Pill::Volume | Pill::Phones | Pill::Flash | Pill::Shot | Pill::Code if st.notch() => NEWS + 4.0,
         Pill::Volume | Pill::Phones | Pill::Flash | Pill::Shot | Pill::Code => NEWS,
         _ if st.notch() => NOTCH,
@@ -145,7 +145,10 @@ pub(super) fn small(f: &mut Flow, st: &State) -> bool {
                 f.gap(idle(st) - k - 22.0);
             }
             f.add(22.0, |ui, r| {
-                if t.playing {
+                if st.on_phone() {
+                    // We do not hear it, so there is nothing to dance to.
+                    ui.p.icon(g::PHONE, r, 13.0, if t.playing { music_color(st) } else { c.dim });
+                } else if t.playing {
                     ui.out.wave = Some((r.center(22.0, 11.0), music_color(st)));
                 } else {
                     ui.p.icon(g::PAUSE, r, 10.0, c.dim);
@@ -269,6 +272,39 @@ fn flash(f: &mut Flow, st: &State) {
             f.add(16.0, |ui, r| ui.p.icon(g::CHECK, r, 13.0, GREEN));
             f.gap(12.0);
         }
+        Flash::Phone(level) => {
+            f.gap(13.0);
+            f.add(16.0, |ui, r| ui.p.icon(g::PHONE, r, 16.0, c.text));
+            f.gap(9.0);
+            match level {
+                Some(v) => {
+                    let col = if *v <= 20 { RED } else { GREEN };
+                    two(f, &st.phone.called(), &percent(*v as f32 / 100.0), col);
+                    f.gap(9.0);
+                    f.add(18.0, |ui, r| ui.p.ring(r.cx(), r.cy(), 7.5, 2.8, *v as f32 / 100.0, col, c.track));
+                }
+                None => two(f, &st.phone.called(), tr("Connected"), c.dim),
+            }
+            f.gap(14.0);
+        }
+        Flash::Taken => {
+            f.gap(13.0);
+            f.add(16.0, |ui, r| ui.p.icon(g::CALL, r, 14.0, GREEN));
+            f.gap(9.0);
+            f.text(tr("Go on talking on your iPhone"), 13.0, 600, c.text);
+            f.gap(16.0);
+        }
+        Flash::Written(t) => {
+            f.gap(13.0);
+            f.add(16.0, |ui, r| ui.p.icon(g::PASTE, r, 15.0, c.text));
+            f.gap(9.0);
+            let t = t.split_whitespace().take(12).collect::<Vec<_>>().join(" ");
+            let w = f.sh.measure(&t, 13.0, 600, None).0.ceil().min(210.0) + 1.0;
+            f.add(w, |ui, r| ui.text(&t, r, 13.0, 600, c.text));
+            f.gap(9.0);
+            f.text(tr("Copied"), 12.5, 400, c.dim);
+            f.gap(15.0);
+        }
         Flash::Using(who, camera) => {
             f.gap(13.0);
             f.add(18.0, |ui, r| ui.p.icon(if *camera { g::CAMERA } else { g::MIC }, r, 15.0, if *camera { GREEN } else { AMBER }));
@@ -349,12 +385,19 @@ pub fn draw(ui: &mut Ui) {
     let mut a = whole.inset(PAD + f, f);
     head(ui, a.cut_top(HEAD));
     a.cut_bottom(PAD);
+    if st.offered && st.cfg.share.on {
+        let l = a.cut_left((a.w - GAP) / 2.0);
+        a.cut_left(GAP);
+        offer(ui, l, false);
+        return offer(ui, a, true);
+    }
     if st.offered {
-        return offer(ui, a);
+        return offer(ui, a, false);
     }
     match st.room {
         Room::Home => home(ui, a),
         Room::Shelf => shelf(ui, a),
+        Room::Phone => phone(ui, a),
         Room::Mirror => mirror(ui, a),
     }
 }
@@ -363,8 +406,15 @@ fn head(ui: &mut Ui, r: Rect) {
     let y = r.y + 4.0;
     let mut x = r.x - 2.0;
     let files = kept(st).len();
-    for (room, glyph, name) in [(Room::Home, g::HOUSE, tr("Home")), (Room::Shelf, g::STASH, tr("Shelf")), (Room::Mirror, g::LENS, tr("Mirror"))] {
-        let on = if st.offered { room == Room::Shelf } else { st.room == room };
+    for (room, glyph, name) in [(Room::Home, g::HOUSE, tr("Home")), (Room::Shelf, g::STASH, tr("Shelf")), (Room::Phone, g::PHONE, tr("Phone")), (Room::Mirror, g::LENS, tr("Mirror"))] {
+        if room == Room::Phone && !st.cfg.share.on {
+            continue;
+        }
+        let on = match st.offered {
+            true if st.to_phone => room == Room::Phone,
+            true => room == Room::Shelf,
+            false => st.room == room,
+        };
         let count = if room == Room::Shelf && files > 0 { files.to_string() } else { String::new() };
         let more = if count.is_empty() { 0.0 } else { ui.p.measure(&count, 12.0, 600) + 5.0 };
         let b = rect(x, y, 34.0 + more, 25.0);
@@ -407,6 +457,7 @@ enum Tile {
     Of(Live),
     Day,
     Battery,
+    Phone,
 }
 fn home(ui: &mut Ui, r: Rect) {
     let st = ui.st;
@@ -427,7 +478,8 @@ fn home(ui: &mut Ui, r: Rect) {
     let dated = matches!(v.first(), None | Some(Live::Events));
     let day = (!dated && !v.contains(&Live::Events)).then_some(Tile::Day);
     let battery = st.battery.is_some().then_some(Tile::Battery);
-    let tiles: Vec<Tile> = v.iter().skip(1).map(|l| Tile::Of(*l)).chain(day).chain(battery).take(2).collect();
+    let phone = st.phone.battery.is_some().then_some(Tile::Phone);
+    let tiles: Vec<Tile> = v.iter().skip(1).map(|l| Tile::Of(*l)).chain(day).chain(battery).chain(phone).take(2).collect();
     let chips = a.cut_bottom(CHIP);
     let n = tiles.len().max(1) as f32;
     let h = (a.h - GAP * n) / n;
@@ -439,6 +491,7 @@ fn home(ui: &mut Ui, r: Rect) {
             Tile::Of(l) => goes_on(ui, r, l),
             Tile::Day => day_tile(ui, r),
             Tile::Battery => battery_tile(ui, r),
+            Tile::Phone => phone_tile(ui, r),
         }
     }
     let w = (chips.w - 12.0) / 3.0;
@@ -588,9 +641,32 @@ fn battery_tile(ui: &mut Ui, r: Rect) {
         a.cut_top(5.0);
         return ui.text(&left(b), rect(a.x, a.y, a.w, 18.0), 12.0, 400, c.dim);
     }
+    // Without a place of its own, the phone shares this one.
+    if let Some(v) = st.phone.battery.filter(|_| st.going().iter().any(|l| *l != Live::Events)) {
+        let half = r.w / 2.0;
+        for (i, (glyph, v, col)) in [(g::LAPTOP, b.percent, col), (g::PHONE, v, if v <= 20 { RED } else { GREEN })].into_iter().enumerate() {
+            let q = rect(r.x + 11.0 + i as f32 * half, r.y, half - 11.0, r.h);
+            ui.p.ring(q.x + 15.0, q.cy(), 12.5, 3.4, v as f32 / 100.0, col, c.track);
+            ui.p.icon(glyph, rect(q.x + 5.0, q.cy() - 10.0, 20.0, 20.0), 11.0, c.text);
+            ui.text(&percent(v as f32 / 100.0), rect(q.x + 37.0, q.y, q.w - 37.0, q.h), 13.0, 600, c.text);
+        }
+        return;
+    }
     ui.p.ring(pic.cx(), pic.cy(), 12.0, 3.4, b.percent as f32 / 100.0, col, c.track);
     ui.p.icon(g::BOLT, pic, 11.0, if b.plugged { GREEN } else { c.faint });
     two(ui, a, &percent(b.percent as f32 / 100.0), &left(b), c.dim);
+}
+fn phone_tile(ui: &mut Ui, r: Rect) {
+    let (st, c) = (ui.st, ui.c);
+    let Some(v) = st.phone.battery else { return };
+    ui.spot(r, &st.phone.called(), 16.0, Act::Open(if st.cfg.phone.messages { What::Messages } else { What::Settings(Page::Phone) }));
+    let mut a = r.inset(11.0, 0.0);
+    let pic = a.cut_left(30.0).center(26.0, 26.0);
+    a.cut_left(10.0);
+    let col = if v <= 20 { RED } else { GREEN };
+    ui.p.ring(pic.cx(), pic.cy(), 12.0, 3.4, v as f32 / 100.0, col, c.track);
+    ui.p.icon(g::PHONE, pic, 11.0, c.text);
+    two(ui, a, &percent(v as f32 / 100.0), &st.phone.called(), c.dim);
 }
 /// How long the battery lasts, if Windows knows.
 fn left(b: &rancor_platform::power::Battery) -> String {
@@ -675,7 +751,9 @@ fn music(ui: &mut Ui, r: Rect) {
     a.cut_left(18.0);
     let mut top = a.cut_top(44.0);
     let wave = top.cut_right(24.0);
-    if t.playing {
+    if st.on_phone() {
+        ui.p.icon(g::PHONE, rect(wave.x, wave.y, 24.0, 21.0), 16.0, tint);
+    } else if t.playing {
         ui.out.wave = Some((rect(wave.x, wave.y + 3.0, 24.0, 15.0), tint));
     }
     top.cut_right(8.0);
@@ -768,6 +846,7 @@ fn wide(ui: &mut Ui, r: Rect, glyph: char, label: &str, col: Color, back: Color,
     ui.spot(r, label, r.h / 2.0, act);
 }
 /// A picture, a line in bold and one below it, one of `n` in the large place.
+#[allow(clippy::too_many_arguments)]
 fn entry(ui: &mut Ui, a: &mut Rect, n: usize, pic: impl FnOnce(&mut Ui, Rect), title: &str, sub: &str, col: Color, act: Act) {
     let r = a.cut_top(40.0);
     ui.spot(rect(r.x - 6.0, r.y, r.w + 12.0, r.h), title, 13.0, act);
@@ -849,13 +928,102 @@ fn shelf(ui: &mut Ui, r: Rect) {
     }
 }
 /// Something is held over it.
-fn offer(ui: &mut Ui, r: Rect) {
-    let c = ui.c;
-    ui.p.fill(r, 20.0, BLUE.alpha(0.22));
-    ui.p.stroke(r, 20.0, 1.5, BLUE);
-    tray(ui, rect(r.x, r.y + 21.0, r.w, 28.0).center(32.0, 26.0), c.text);
-    ui.center(tr("Drop it here"), rect(r.x, r.y + 55.0, r.w, 20.0), 14.0, 600, c.text);
-    ui.center(tr("It waits in the island until you need it"), rect(r.x, r.y + 75.0, r.w, 17.0), 12.0, 400, c.dim);
+fn offer(ui: &mut Ui, r: Rect, phone: bool) {
+    let (st, c) = (ui.st, ui.c);
+    if st.to_phone == phone {
+        ui.p.fill(r, 20.0, BLUE.alpha(0.22));
+        ui.p.stroke(r, 20.0, 1.5, BLUE);
+    } else {
+        ui.p.fill(r, 20.0, c.well);
+    }
+    let pic = rect(r.x, r.y + 21.0, r.w, 28.0);
+    let (title, sub) = match (phone, st.cfg.share.on) {
+        (true, _) => {
+            ui.p.icon(g::PHONE, pic, 28.0, c.text);
+            (tr("Send to the phone"), tr("Fetch it there, on the page"))
+        }
+        (_, two) => {
+            tray(ui, pic.center(32.0, 26.0), c.text);
+            (if two { tr("Shelf") } else { tr("Drop it here") }, if two { tr("It waits in the island") } else { tr("It waits in the island until you need it") })
+        }
+    };
+    ui.center(title, rect(r.x, r.y + 55.0, r.w, 20.0), 14.0, 600, c.text);
+    ui.center(sub, rect(r.x, r.y + 75.0, r.w, 17.0), 12.0, 400, c.dim);
+}
+/// The square code in a light field, whole pixels wide so that a camera sees clean edges.
+pub(super) fn code(ui: &Ui, q: &rancor_core::qr::Code, r: Rect, radius: f32) {
+    let k = ui.p.scale;
+    let n = q.side as f32;
+    let m = (r.w * k / (n + 7.0)).floor().max(1.0) / k;
+    ui.p.fill(r, radius, Color::WHITE);
+    let (x0, y0) = ui.p.whole(r.cx() - m * n / 2.0, r.cy() - m * n / 2.0);
+    for y in 0..q.side {
+        let mut x = 0;
+        while x < q.side {
+            let from = x;
+            while x < q.side && q.at(x, y) {
+                x += 1;
+            }
+            if x > from {
+                ui.p.fill(rect(x0 + from as f32 * m, y0 + y as f32 * m, (x - from) as f32 * m, m), 0.0, Color::BLACK);
+            }
+            x += 1;
+        }
+    }
+}
+/// The way to the phone: the code for its camera, and what waits for it.
+fn phone(ui: &mut Ui, r: Rect) {
+    use crate::share::Hand;
+    let (st, c) = (ui.st, ui.c);
+    let s = &st.shared;
+    ui.p.fill(r, 20.0, c.well);
+    let mut a = r.inset(9.0, 9.0);
+    let Some(q) = &s.code else {
+        ui.p.icon(g::PHONE, rect(r.x, r.y + 34.0, r.w, 30.0), 28.0, c.dim);
+        let say = if s.failed { tr("Windows did not let the page start") } else { tr("This computer is not in a network") };
+        return ui.center(say, rect(r.x, r.y + 76.0, r.w, 20.0), 13.0, 600, c.text);
+    };
+    code(ui, q, a.cut_left(a.h), 13.0);
+    a.cut_left(18.0);
+    a.cut_right(5.0);
+    let mut low = a.cut_bottom(CHIP);
+    let chip = |ui: &mut Ui, low: &mut Rect, glyph, text: &str, act| {
+        let w = ui.p.measure(text, 11.5, 600) + 42.0;
+        let b = low.cut_left(w);
+        low.cut_left(6.0);
+        ui.p.fill(b, CHIP / 2.0, c.track);
+        ui.p.icon(glyph, rect(b.x + 11.0, b.y, 14.0, b.h), 12.5, c.dim);
+        ui.text(text, rect(b.x + 30.0, b.y, w - 38.0, b.h), 11.5, 600, c.text);
+        ui.spot(b, text, CHIP / 2.0, act);
+    };
+    let sent = s.text.is_some();
+    chip(ui, &mut low, if sent { g::CHECK } else { g::PASTE }, if sent { tr("The text waits on the page") } else { tr("Send the clipboard") }, Act::Share(Hand::Clipboard));
+    if sent || !s.offers.is_empty() {
+        chip(ui, &mut low, g::CLOSE, tr("Take it all back"), Act::Share(Hand::Back(None)));
+    }
+    if s.offers.is_empty() {
+        let (title, sub) = if s.open() { (tr("The phone is on the page"), tr("Drop files on the island and they show up there")) } else { (tr("Point the camera of the phone at it"), tr("Files, photos and texts, both ways, in the same Wi-Fi")) };
+        ui.text(title, rect(a.x, a.y + 24.0, a.w, 20.0), 14.0, 600, c.text);
+        return ui.text(sub, rect(a.x, a.y + 45.0, a.w, 17.0), 12.0, 400, c.dim);
+    }
+    let more = s.offers.len().saturating_sub(3);
+    let shown = if more > 0 { 2 } else { 3 };
+    for o in s.offers.iter().take(shown) {
+        let row = a.cut_top(31.0);
+        let mut q = row;
+        ui.picture(&IconRef::File(o.path.clone()), q.cut_left(22.0).center(20.0, 20.0));
+        q.cut_left(10.0);
+        let x = q.cut_right(26.0);
+        ui.p.icon(g::CLOSE, x, 10.0, c.dim);
+        ui.spot(x.center(24.0, 24.0), &format!("{}, {}", tr("Take it back"), o.name()), 12.0, Act::Share(Hand::Back(Some(o.id))));
+        let there = s.got.contains(&o.id);
+        let side = q.cut_right(84.0);
+        ui.right(&if there { tr("Fetched").to_string() } else { bytes(o.size) }, side, 11.5, 500, if there { GREEN } else { c.dim });
+        ui.text(o.name(), q, 12.5, 600, c.text);
+    }
+    if more > 0 {
+        ui.text(&format!("+{}", s.offers.len() - shown), a.cut_top(31.0), 12.5, 600, c.dim);
+    }
 }
 /// The camera, the other way round.
 fn mirror(ui: &mut Ui, r: Rect) {

@@ -38,6 +38,8 @@ pub enum What {
     Emoji,
     /// Everything that runs.
     Activity,
+    /// The messages of the phone.
+    Messages,
     /// The screenshot that was just taken.
     Shot,
     /// A new version, and what is new in it.
@@ -142,6 +144,7 @@ pub enum Page {
     Home,
     Search,
     Alerts,
+    Phone,
     Keys,
     Ai,
     Feeds,
@@ -149,7 +152,7 @@ pub enum Page {
     About,
 }
 impl Page {
-    pub const ALL: [Page; 27] = [
+    pub const ALL: [Page; 28] = [
         Page::Wifi,
         Page::Bluetooth,
         Page::Sound,
@@ -172,6 +175,7 @@ impl Page {
         Page::Home,
         Page::Search,
         Page::Alerts,
+        Page::Phone,
         Page::Keys,
         Page::Ai,
         Page::Feeds,
@@ -214,6 +218,8 @@ pub enum Room {
     #[default]
     Home,
     Shelf,
+    /// Files and texts for the phone.
+    Phone,
     Mirror,
 }
 pub enum Mirror {
@@ -258,6 +264,9 @@ pub enum Field {
     Clips,
     Emoji,
     Activity,
+    /// Among the messages of the phone, and what is to be sent.
+    Talks,
+    Reply,
     /// `short = long`
     Short,
     /// The one in the settings.
@@ -367,6 +376,8 @@ pub enum Act {
     Arranging,
     NotesClear,
     CopyCode,
+    Phone(crate::phone::Dial),
+    Share(crate::share::Hand),
     Day(Date),
     Month,
     EventDelete(usize),
@@ -527,6 +538,8 @@ pub struct Shot {
 /// What the pill is showing while closed; the first that applies.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Pill {
+    /// The phone rings, or somebody talks on it.
+    Call,
     /// Agents that wait or work, when there is nothing else to tell.
     Agents,
     Volume,
@@ -553,6 +566,12 @@ pub enum Flash {
     Loaded(String),
     /// Who has begun to listen, or to look.
     Using(String, bool),
+    /// The phone is here, or its battery is nearly empty.
+    Phone(Option<u8>),
+    /// A call was taken: it goes on over there.
+    Taken,
+    /// A text from the phone, on the clipboard by now.
+    Written(String),
 }
 /// A file on its way here.
 #[derive(Clone, Debug, PartialEq)]
@@ -684,6 +703,10 @@ pub struct State {
     pub top: Vec<os::stats::Process>,
 
     pub notes: Vec<os::notify::Note>,
+    pub phone: crate::phone::Mobile,
+    pub shared: crate::share::Shared,
+    /// What is held over the island is over the part for the phone.
+    pub to_phone: bool,
     pub notes_denied: bool,
     pub toast: Option<Toast>,
     /// The threads of T3 Code, once they are known.
@@ -819,6 +842,9 @@ impl State {
             traffic: Default::default(),
             top: vec![],
             notes: vec![],
+            phone: Default::default(),
+            shared: Default::default(),
+            to_phone: false,
             notes_denied: false,
             toast: None,
             code: None,
@@ -999,6 +1025,10 @@ impl State {
     pub fn pins(&self) -> &[String] {
         self.cfg.bar.pins.as_deref().unwrap_or(&self.taskbar_pins)
     }
+    /// Does the music come from the phone?
+    pub fn on_phone(&self) -> bool {
+        self.track.as_ref().is_some_and(|t| t.app.starts_with(crate::phone::APP))
+    }
     /// What tells this song from others.
     pub fn song(&self) -> Option<String> {
         self.track.as_ref().filter(|t| t.duration > 0.0).map(|t| format!("{}\n{}\n{}", t.title, t.artist, t.duration.round()))
@@ -1020,7 +1050,9 @@ impl State {
         let now = Instant::now();
         let toast = self.toast.as_ref().map(|t| t.until).filter(|t| *t > now);
         let shot = self.shot.map(|s| s.until).filter(|t| *t > now);
-        if self.volume_until.is_some_and(|t| t > now) {
+        if self.phone.call.is_some() {
+            Pill::Call
+        } else if self.volume_until.is_some_and(|t| t > now) {
             Pill::Volume
         } else if self.phones.as_ref().is_some_and(|p| p.2 > now) {
             Pill::Phones

@@ -395,6 +395,7 @@ fn batteries(ui: &mut Ui, r: Rect) {
     ui.card(r);
     ui.spot(r, tr("Batteries"), 18.0, Act::Open(What::Settings(Page::Power)));
     let mut all: Vec<(char, String, u8, bool)> = st.battery.iter().map(|b| (g::LAPTOP, tr("This PC").to_string(), b.percent, b.plugged)).collect();
+    all.extend(st.phone.battery.map(|v| (g::PHONE, st.phone.called(), v, false)));
     all.extend(st.net.devices.iter().filter(|d| d.connected).filter_map(|d| Some((g::HEADPHONES, d.name.clone(), d.battery?, false))));
     let mut a = r.inset(13.0, 12.0);
     if all.is_empty() {

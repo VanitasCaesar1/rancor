@@ -33,6 +33,7 @@ pub mod power;
 pub mod privacy;
 pub mod procs;
 pub mod saver;
+pub mod share;
 pub mod snap;
 pub mod sqlite;
 pub mod stats;

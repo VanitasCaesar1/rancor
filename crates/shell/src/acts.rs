@@ -204,7 +204,7 @@ impl App {
                         self.dirty |= topic::MEDIA;
                     }
                 }
-                let _ = self.to.media.send(c);
+                self.play_on(c);
             }
             Act::Timer(s) => self.timer(s, false),
             Act::Focus => self.timer(self.st.cfg.home.focus_minutes * 60, true),
@@ -229,6 +229,7 @@ impl App {
                 self.dirty |= topic::PILL | topic::VIEW;
             }
             Act::Room(r) => {
+                self.share_look();
                 self.st.room = r;
                 self.dirty |= topic::VIEW;
             }
@@ -299,6 +300,11 @@ impl App {
             }
             Act::NoteOpen(id) => {
                 let note = self.st.notes.iter().find(|n| n.id == id).or(self.st.toast.as_ref().map(|t| &t.note)).cloned();
+                if let Some(n) = note.as_ref().filter(|n| crate::phone::is(n)) {
+                    if self.open_note(n) {
+                        return;
+                    }
+                }
                 self.dismiss(id);
                 if let Some(n) = note.filter(|n| !n.aumid.is_empty()) {
                     self.app(&self.st.sender(&n));
@@ -323,10 +329,14 @@ impl App {
             }
             Act::NotesClear => {
                 let _ = self.to.notes.send(notify::Cmd::Clear);
+                let phone: Vec<u32> = self.st.notes.iter().filter(|n| crate::phone::is(n)).map(|n| n.id).collect();
+                phone.into_iter().for_each(|id| self.dismiss(id));
                 self.st.notes.clear();
                 self.st.toast = None;
                 self.dirty |= topic::NOTES;
             }
+            Act::Phone(d) => self.dial(d),
+            Act::Share(h) => self.hand(h),
             Act::CopyCode => {
                 if let Some(c) = self.st.code.clone() {
                     if self.copy(&c.digits) {
@@ -729,6 +739,10 @@ impl App {
     }
     /// A click on an app: start it, bring it forward, put it away, or go to its next window.
     fn app(&mut self, id: &str) {
+        // What is on the phone does not open here.
+        if id.starts_with(crate::phone::APP) {
+            return;
+        }
         let w = self.windows_of(id);
         let front = w.iter().position(|h| *h == self.st.active);
         let away = front.is_some_and(|i| self.st.wins.iter().any(|x| x.hwnd == w[i] && x.minimized));
@@ -776,9 +790,13 @@ impl App {
             self.close(true);
         }
     }
-    fn dismiss(&mut self, id: u32) {
+    pub fn dismiss(&mut self, id: u32) {
         if id != 0 {
-            let _ = self.to.notes.send(notify::Cmd::Remove(id));
+            if self.st.notes.iter().any(|n| n.id == id && crate::phone::is(n)) {
+                self.put_away(id);
+            } else {
+                let _ = self.to.notes.send(notify::Cmd::Remove(id));
+            }
             self.st.notes.retain(|n| n.id != id);
         }
         if self.st.toast.as_ref().is_some_and(|t| t.note.id == id) {
@@ -820,7 +838,13 @@ impl App {
             a.dirty |= topic::EDIT;
         };
         match f {
-            Field::Search | Field::Filter | Field::Clips | Field::Emoji | Field::Activity | Field::Settings => {}
+            Field::Search | Field::Filter | Field::Clips | Field::Emoji | Field::Activity | Field::Settings | Field::Talks => {}
+            Field::Reply => {
+                if let Some(to) = self.st.phone.who.clone().filter(|_| !text.is_empty()) {
+                    clear(self);
+                    self.send_message(to, text);
+                }
+            }
             Field::Short => match rancor_core::typing::parse(&text) {
                 Some((a, b)) => {
                     clear(self);

@@ -14,6 +14,8 @@ pub enum Kind {
     Social,
     Schedule,
     Mail,
+    /// A call that goes on.
+    Talking,
 }
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Notice {
@@ -133,6 +135,7 @@ impl Session {
                         4 => Kind::Social,
                         5 => Kind::Schedule,
                         6 => Kind::Mail,
+                        12 => Kind::Talking,
                         _ => Kind::Other,
                     },
                     silent: flags & SILENT != 0,

@@ -24,6 +24,7 @@ fn tint(p: Page) -> Color {
         Page::Sound | Page::Alerts => 0xff375f,
         Page::Wallpaper | Page::Feeds => 0x32ade6,
         Page::Lock => 0x5856d6,
+        Page::Phone => 0x30d158,
         Page::Power => 0x30d158,
         Page::Storage | Page::General | Page::Computer | Page::About | Page::Keys => 0x8e8e93,
         Page::Startup => 0xff9f0a,
@@ -62,6 +63,7 @@ fn page(p: Page) -> (char, &'static str) {
         Page::Home => (g::HOME, tr("Home panel")),
         Page::Search => (g::SEARCH, tr("Start and search")),
         Page::Alerts => (g::BELL, tr("Notifications")),
+        Page::Phone => (g::PHONE, "iPhone"),
         Page::Keys => (g::KEYBOARD, tr("Shortcuts")),
         Page::Ai => (g::BOLT, tr("AI limits")),
         Page::Feeds => (g::GLOBE, tr("Weather and accounts")),
@@ -153,6 +155,11 @@ pub fn draw(ui: &mut Ui, p: Page) {
 /// A glyph on a small coloured tile.
 fn tile(ui: &Ui, r: Rect, glyph: char, col: Color) {
     ui.p.fill_gradient(r, r.h * 0.27, &[(0.0, col.mix(Color::WHITE, 0.16)), (1.0, col.mix(Color::BLACK, 0.06))], false);
+    if glyph == g::ISLAND {
+        // Nothing in the font looks like it.
+        let b = r.center(r.h * 0.62, r.h * 0.26);
+        return ui.p.fill(b, b.h / 2.0, Color::WHITE);
+    }
     ui.p.icon(glyph, r, r.h * 0.6, Color::WHITE);
 }
 
@@ -734,6 +741,7 @@ fn rows(l: &mut List, p: Page) {
             l.section(tr("Good to know"));
             l.note(tr("Type a sum to calculate it, “timer 10” to start a timer, “yt”, “gh”, “wiki” or “maps” and a few words to search there."));
         }
+        Page::Phone => super::messages::page(l),
         Page::Alerts => {
             l.section(tr("Notifications"));
             l.toggle(tr("Do not disturb"), tr("New ones wait quietly in the home panel"), cfg.alerts.do_not_disturb, |c| c.alerts.do_not_disturb ^= true);
