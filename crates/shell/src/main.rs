@@ -76,7 +76,7 @@ fn main() {
         "--watch" => guard::watch(arg(1).parse().unwrap_or(0)),
         taskbar::PLACE => taskbar::place(&args[1..]),
         "--handover" => update::hand_over(arg(1).parse().unwrap_or(0), arg(2), &args[3.min(args.len())..]),
-        "--restore" => taskbar::restore(),
+        "--restore" => rancor_platform::restore(),
         "--quit" => {
             // Come back only when it is gone, so that whatever follows can start a new one.
             if let Some(pid) = win::call(win::Call::Quit) {
@@ -110,7 +110,7 @@ fn run(trial: bool) {
     let how = app::Run { trial, hands_off: var("RANCOR_TEST").is_some(), screens };
     if !trial {
         // A copy that did not end properly may have left the taskbar hidden.
-        taskbar::restore();
+        rancor_platform::restore();
         guard::start();
     }
     let before = std::panic::take_hook();
@@ -122,12 +122,12 @@ fn run(trial: bool) {
     match std::panic::catch_unwind(|| app::start(how)) {
         Ok(Ok(())) => {}
         Ok(Err(e)) => {
-            taskbar::restore();
+            rancor_platform::restore();
             install::failed(&e);
             std::process::exit(1);
         }
         Err(_) => {
-            taskbar::restore();
+            rancor_platform::restore();
             std::process::exit(guard::PANIC as i32);
         }
     }

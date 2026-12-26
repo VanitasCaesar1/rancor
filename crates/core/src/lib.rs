@@ -27,6 +27,7 @@ pub mod stash;
 pub mod store;
 pub mod tags;
 pub mod tasks;
+pub mod tiling;
 pub mod toast;
 pub mod usage;
 

@@ -4,6 +4,7 @@
 //! Nothing here knows about the interface.
 pub mod agents;
 pub mod apps;
+pub mod arrange;
 pub mod audio;
 pub mod clipboard;
 pub mod desks;
@@ -11,6 +12,7 @@ pub mod dialogs;
 pub mod dock;
 pub mod files;
 pub mod folder;
+pub mod frames;
 pub mod image;
 pub mod keys;
 pub mod media;
@@ -39,3 +41,10 @@ use std::sync::Arc;
 pub type Post<T> = Arc<dyn Fn(T) + Send + Sync>;
 
 pub use windows::core::{Error, Result};
+
+/// Everything of Windows that was changed for as long as we run is as before. Safe to call at any time.
+pub fn restore() {
+    taskbar::restore();
+    arrange::restore();
+    frames::restore();
+}

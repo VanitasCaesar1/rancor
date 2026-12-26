@@ -4,7 +4,7 @@ use crate::win::{call, Call};
 use rancor_core::i18n::tr;
 use rancor_core::store::write_atomic;
 use rancor_core::APP;
-use rancor_platform::{apps, taskbar, util};
+use rancor_platform::{apps, util};
 use std::io::{Read, Write};
 use std::os::windows::process::CommandExt;
 use std::path::{Path, PathBuf};
@@ -163,7 +163,7 @@ pub fn uninstall() -> Done {
     call(Call::Quit);
     crate::files::leave();
     std::thread::sleep(Duration::from_millis(1500));
-    taskbar::restore();
+    rancor_platform::restore();
     let _ = claude_undo();
     set_autostart(false)?;
     let _ = std::fs::remove_file(shortcut());

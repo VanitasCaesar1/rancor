@@ -1,6 +1,7 @@
 //! The keys the shell answers instead of Windows. The hook has a thread to itself: whatever the
 //! rest of the program does, typing stays immediate.
 use crate::Post;
+use rancor_core::tiling::Way;
 use std::cell::RefCell;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering::Relaxed};
 use windows::Win32::Foundation::*;
@@ -37,6 +38,8 @@ pub enum Key {
     VolumeUp,
     VolumeDown,
     Mute,
+    /// Win and an arrow: the window in front goes there; with Shift to the next screen.
+    Tile(Way, bool),
 }
 
 pub static WIN: AtomicBool = AtomicBool::new(false);
@@ -45,6 +48,7 @@ pub static OVERVIEW: AtomicBool = AtomicBool::new(false);
 pub static VOLUME: AtomicBool = AtomicBool::new(false);
 pub static CLIPS: AtomicBool = AtomicBool::new(false);
 pub static SHOTS: AtomicBool = AtomicBool::new(false);
+pub static TILES: AtomicBool = AtomicBool::new(false);
 /// Print Screen alone does it as well.
 pub static PRINT: AtomicBool = AtomicBool::new(false);
 /// Set by the shell while the window switcher is open.
@@ -94,6 +98,7 @@ struct On {
     clips: bool,
     shots: bool,
     print: bool,
+    tiles: bool,
     switching: bool,
 }
 
@@ -214,6 +219,10 @@ impl Machine {
                     0x56 if on.clips && !self.shift => Some(Key::Clips),
                     0x53 if on.shots && self.shift => Some(Key::Shot),
                     0x09 if on.overview => Some(Key::Overview),
+                    0x25 if on.tiles => Some(Key::Tile(Way::Left, self.shift)),
+                    0x26 if on.tiles => Some(Key::Tile(Way::Up, self.shift)),
+                    0x27 if on.tiles => Some(Key::Tile(Way::Right, self.shift)),
+                    0x28 if on.tiles => Some(Key::Tile(Way::Down, self.shift)),
                     _ if !on.win => None,
                     0x31..=0x39 => Some(Key::App(vk as usize - 0x31, self.shift)),
                     0x41 if !self.shift => Some(Key::Quick),
@@ -304,6 +313,7 @@ unsafe extern "system" fn hook(code: i32, w: WPARAM, l: LPARAM) -> LRESULT {
                     clips: CLIPS.load(Relaxed),
                     shots: SHOTS.load(Relaxed),
                     print: PRINT.load(Relaxed),
+                    tiles: TILES.load(Relaxed),
                     switching: SWITCHING.load(Relaxed),
                 };
                 let v = STATE.with_borrow_mut(|(m, post)| {
@@ -383,7 +393,7 @@ pub fn stop() {
 #[cfg(test)]
 mod tests {
     use super::*;
-    const ALL: On = On { win: true, alt_tab: true, overview: true, volume: true, clips: true, shots: true, print: true, switching: false };
+    const ALL: On = On { win: true, alt_tab: true, overview: true, volume: true, clips: true, shots: true, print: true, tiles: true, switching: false };
     fn run(m: &mut Machine, on: &On, keys: &[(u16, bool)]) -> Vec<Verdict> {
         keys.iter().map(|k| m.step(k.0, k.1, on)).collect()
     }
@@ -391,6 +401,19 @@ mod tests {
     const ALT: u16 = VK_LMENU.0;
     const TAB: u16 = VK_TAB.0;
 
+    #[test]
+    fn arrows_move_windows_unless_ctrl_is_there_too() {
+        let left = VK_LEFT.0;
+        let v = run(&mut Machine::default(), &ALL, &[(LWIN, true), (left, true), (left, false), (LWIN, false)]);
+        assert_eq!((v[1].key, v[1].swallow, v[2].swallow), (Some(Key::Tile(Way::Left, false)), true, true));
+        // Not the start menu.
+        assert_eq!((v[3].key, v[3].mask), (None, true));
+        // Another desktop: that is for Windows.
+        let v = run(&mut Machine::default(), &ALL, &[(LWIN, true), (VK_LCONTROL.0, true), (left, true)]);
+        assert_eq!((v[2].key, v[2].swallow), (None, false));
+        let v = run(&mut Machine::default(), &On { tiles: false, ..ALL }, &[(LWIN, true), (left, true)]);
+        assert!(!v[1].swallow);
+    }
     #[test]
     fn win_alone_opens_start_and_hides_it_from_windows() {
         let v = run(&mut Machine::default(), &ALL, &[(LWIN, true), (LWIN, true), (LWIN, false)]);
@@ -494,7 +517,7 @@ mod tests {
     }
     #[test]
     fn everything_off_changes_nothing() {
-        let off = On { win: false, alt_tab: false, overview: false, volume: false, clips: false, shots: false, print: false, switching: false };
+        let off = On { win: false, alt_tab: false, overview: false, volume: false, clips: false, shots: false, print: false, tiles: false, switching: false };
         let v = run(&mut Machine::default(), &off, &[(LWIN, true), (0x31, true), (0x56, true), (LWIN, false), (ALT, true), (TAB, true), (ALT, false), (VK_VOLUME_UP.0, true)]);
         assert!(v.iter().all(|v| *v == Verdict::default()));
     }

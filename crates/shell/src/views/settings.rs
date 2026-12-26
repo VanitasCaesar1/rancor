@@ -27,6 +27,7 @@ fn tint(p: Page) -> Color {
         Page::Storage | Page::General | Page::Computer | Page::About | Page::Keys => 0x8e8e93,
         Page::Startup => 0xff9f0a,
         Page::Look => 0x5e5ce6,
+        Page::Tiles => 0x30b0c7,
         Page::Bar | Page::Home => 0x3a3a3c,
         Page::Search => 0x64748b,
         Page::Ai => 0xbf5af2,
@@ -47,6 +48,7 @@ fn page(p: Page) -> (char, &'static str) {
         Page::Computer => (g::SCREEN, tr("This computer")),
         Page::General => (g::SETTINGS, tr("General")),
         Page::Look => (g::BRUSH, tr("Appearance")),
+        Page::Tiles => (g::HALF[0], tr("Window layout")),
         Page::Bar => (g::APPS, tr("Bar")),
         Page::Home => (g::HOME, tr("Home panel")),
         Page::Search => (g::SEARCH, tr("Start and search")),
@@ -425,6 +427,18 @@ impl<'u, 'a, 'p> List<'u, 'a, 'p> {
                 [title, sub].iter().filter(|s| !s.is_empty()).map(|s| s.to_string()).collect::<Vec<_>>().join(", ");
         }
     }
+    /// Several of them, the last one at the edge.
+    pub fn buttons(&mut self, title: &str, sub: &str, all: &[(&str, Act)]) {
+        let wide: Vec<f32> = all.iter().map(|b| self.ui.p.measure(b.0, 13.0, 600) + 28.0).collect();
+        let w = wide.iter().sum::<f32>() + 8.0 * (all.len() - 1) as f32;
+        if let Some(q) = self.row(title, sub, w) {
+            let mut x = q.right() - w;
+            for ((label, act), w) in all.iter().zip(wide) {
+                self.ui.button(rect(x, q.cy() - 14.0, w, 28.0), None, label, Kind::Normal, act.clone()).detail = title.into();
+                x += w + 8.0;
+            }
+        }
+    }
     pub fn field(&mut self, title: &str, sub: &str, f: Field, hint: &str) {
         let w = (self.a.w - 32.0) * 0.38;
         if let Some(q) = self.row(title, sub, w) {
@@ -667,6 +681,28 @@ fn rows(l: &mut List, p: Page) {
             }
             l.button(tr("Windows shows its own banners too"), tr("You can switch them off there"), tr("Open settings"), Act::Url("ms-settings:notifications".into()));
         }
+        Page::Tiles => {
+            let t = &cfg.tiles;
+            l.section(tr("Side by side"));
+            l.toggle(tr("Pull windows to the edges"), tr("Sides for halves, corners for quarters, the bottom for thirds. Alt moves freely"), t.edges, |c| c.tiles.edges ^= true);
+            l.toggle(tr("Win + arrow keys"), tr("Again for a third and two thirds, with Shift to the next screen"), t.keys, |c| c.tiles.keys ^= true);
+            l.pick(tr("Space between windows"), "", picks!(t.gap, tiles.gap; tr("None") => 0, tr("Small") => 4, tr("Normal") => 8, tr("Large") => 14));
+            l.section(tr("Layouts"));
+            for (n, a) in st.layouts.iter().enumerate() {
+                let what = plural(a.seats.len() as u64, "window", "windows", ["okno", "okna", "okien"]);
+                l.buttons(&a.name, &what, &[(tr("Remove"), Act::LayoutForget(n)), (tr("Open"), Act::Layout(n))]);
+            }
+            l.field(tr("Keep the windows as they are now"), tr("Type a name and press Enter. Later, search for it or choose it here"), Field::Layout, tr("Name"));
+            l.section(tr("Around windows"));
+            l.toggle(tr("Mark the window in front"), tr("With a line in the accent colour"), t.border, |c| c.tiles.border ^= true);
+            l.pick(
+                tr("Corners"),
+                "",
+                picks!(t.corners, tiles.corners; tr("Like Windows") => Corners::Auto, tr("Round") => Corners::Round, tr("Slightly round") => Corners::Small, tr("Square") => Corners::Square),
+            );
+            l.toggle(tr("Title bars like the panels"), tr("In programs that let Windows draw their title bar"), t.titles, |c| c.tiles.titles ^= true);
+            l.note(tr("Nothing in other programs is changed. When Rancor ends, all of this is as Windows does it."));
+        }
         Page::Keys => {
             l.section(tr("Taken over from Windows"));
             l.toggle(tr("Windows key"), tr("Start, Win+1–9, Win+A, Win+B, Win+N, Win+S"), cfg.general.win_key, |c| c.general.win_key ^= true);
@@ -689,6 +725,7 @@ fn rows(l: &mut List, p: Page) {
                 ("Win + A", tr("Quick settings")),
                 ("Win + N", tr("Notifications")),
                 ("Win + B", tr("Apps in the background")),
+                ("Win + ← ↑ → ↓", tr("Put the window at an edge")),
                 ("Win + V", tr("What you copied")),
                 ("Win + Shift + S", tr("Screenshot")),
                 ("Alt + Tab", tr("Switch windows")),

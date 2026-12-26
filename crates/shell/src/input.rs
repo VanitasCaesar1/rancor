@@ -277,7 +277,7 @@ impl App {
             // Nothing else has changed, so there is no need to look at everything.
             self.aside();
             for s in &mut self.screens {
-                if s.haul(&self.st, self.motion, Some(&c), 0).is_err() {
+                if s.haul(&self.st, self.motion, Some(&c), None, 0).is_err() {
                     self.dirty |= topic::VIEW;
                 }
             }
@@ -1465,6 +1465,11 @@ impl App {
             }
         };
         match k {
+            Key::Tile(way, next) => {
+                if self.shown.panel.is_none() && !self.run.hands_off {
+                    rancor_platform::arrange::key(way, next);
+                }
+            }
             Key::Win => {
                 if self.shown.panel.is_some() && !self.soft && self.panel() != Some(&What::Start) {
                     self.close(true)

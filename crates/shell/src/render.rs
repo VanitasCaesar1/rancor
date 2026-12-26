@@ -646,6 +646,10 @@ fn shelves(st: &mut State) {
 }
 
 /// A made-up day, so that every view has something to show.
+fn layouts() -> Vec<rancor_core::tiling::Arrangement> {
+    let of = |name: &str, n| rancor_core::tiling::Arrangement { name: name.into(), seats: vec![Default::default(); n] };
+    vec![of("Work", 4), of("Writing", 2)]
+}
 fn demo(dark: bool, wall: Option<&str>, accent: Option<Color>) -> State {
     let mut cfg = Config::default();
     cfg.general.name = "Ada".into();
@@ -657,6 +661,7 @@ fn demo(dark: bool, wall: Option<&str>, accent: Option<Color>) -> State {
     let mut st = State::new(cfg, os::util::SystemLook { dark, transparency: true, animations: true, h24: true, polish: false });
     let day = Date::new(2026, 5, 14);
     (st.now, st.day) = (day.at(16 * 60 + 29), day);
+    st.layouts = layouts();
     st.user = "Ada Nowak".into();
     let picture = match wall {
         Some(f) => os::image::load(f, if accent.is_some() { 4096 } else { 480 }).ok(),

@@ -175,6 +175,7 @@ pub struct Config {
     pub search: SearchCfg,
     pub alerts: Alerts,
     pub games: Games,
+    pub tiles: Tiles,
     pub feeds: Feeds,
     pub ai: Ai,
 }
@@ -357,6 +358,37 @@ pub struct Alerts {
     pub muted: Vec<String>,
 }
 
+/// The windows of other programs: where they go, and what is around them.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Tiles {
+    /// Pulled to an edge of the screen they fill that part of it.
+    pub edges: bool,
+    /// Win and an arrow key.
+    pub keys: bool,
+    pub gap: u8,
+    /// A line in the accent colour around the window in front.
+    pub border: bool,
+    pub corners: Corners,
+    /// Title bars in the colour of the panels.
+    pub titles: bool,
+}
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Corners {
+    /// Like Windows does it.
+    #[default]
+    Auto,
+    Round,
+    Small,
+    Square,
+}
+impl Default for Tiles {
+    fn default() -> Self {
+        Self { edges: true, keys: true, gap: 8, border: false, corners: Corners::Auto, titles: false }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Games {
@@ -533,6 +565,7 @@ impl Config {
             search: section(&t, "search"),
             alerts: section(&t, "alerts"),
             games: section(&t, "games"),
+            tiles: section(&t, "tiles"),
             feeds: section(&t, "feeds"),
             ai: section(&t, "ai"),
         };
@@ -569,6 +602,7 @@ impl Config {
         if !self.look.accent.is_empty() && Color::parse(&self.look.accent).is_none() {
             self.look.accent.clear();
         }
+        self.tiles.gap = self.tiles.gap.min(24);
         self.alerts.seconds = self.alerts.seconds.clamp(2, 60);
         self.home.focus_minutes = self.home.focus_minutes.clamp(1, 240);
     }

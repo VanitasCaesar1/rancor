@@ -120,7 +120,14 @@ fn items(st: &State, m: &Menu) -> Vec<Option<Item>> {
                 None,
                 i(g::HALF[0], tr("Left half"), Act::Arrange(To::Left)),
                 i(g::HALF[1], tr("Right half"), Act::Arrange(To::Right)),
+                i(g::HALF[0], tr("Left third"), Act::Arrange(To::Third(0))),
+                i(g::MIDDLE, tr("Middle third"), Act::Arrange(To::Third(1))),
+                i(g::HALF[1], tr("Right third"), Act::Arrange(To::Third(2))),
             ];
+            if !st.layouts.is_empty() {
+                v.push(None);
+                v.extend(st.layouts.iter().take(6).enumerate().map(|(n, l)| i(g::APPS, &l.name, Act::Layout(n))));
+            }
             let id = st.front().unwrap_or_default();
             let mine: Vec<_> = st.wins.iter().filter(|w| st.owner.get(&w.hwnd).is_some_and(|o| o == id)).take(9).collect();
             if !mine.is_empty() {

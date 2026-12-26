@@ -424,6 +424,15 @@ impl App {
                     util::thread("arrange", move || wins::arrange(h, to));
                 }
             }
+            Act::Layout(n) => self.lay_out(n),
+            Act::LayoutForget(n) => {
+                if n < self.st.layouts.len() {
+                    self.st.layouts.remove(n);
+                    self.unsaved.layouts = true;
+                    self.later(Tick::Save, 500);
+                    self.dirty |= topic::VIEW;
+                }
+            }
             Act::Hide(id) => {
                 self.close(false);
                 let all = if id.is_empty() { vec![self.st.active] } else { self.windows_of(&id) };
@@ -821,6 +830,14 @@ impl App {
                     });
                 } else if !from.is_empty() {
                     self.say(tr("There is no such file"), &from);
+                }
+            }
+            Field::Layout => {
+                let name = text.trim().to_string();
+                if !name.is_empty() {
+                    clear(self);
+                    self.set_field(None);
+                    self.keep_layout(name);
                 }
             }
             Field::World => {

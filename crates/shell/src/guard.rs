@@ -30,7 +30,7 @@ pub fn detach(pid: u32) {
 pub fn watch(pid: u32) {
     let code = unsafe {
         let Ok(p) = OpenProcess(PROCESS_SYNCHRONIZE | PROCESS_QUERY_LIMITED_INFORMATION, false, pid) else {
-            return taskbar::restore();
+            return rancor_platform::restore();
         };
         // Holds almost nothing in memory while it waits.
         let _ = SetProcessWorkingSetSize(GetCurrentProcess(), usize::MAX, usize::MAX);
@@ -43,7 +43,7 @@ pub fn watch(pid: u32) {
     };
     // The next copy may be there already. It looks after the taskbar itself.
     if !running() {
-        taskbar::restore();
+        rancor_platform::restore();
     }
     let second = Duration::from_secs(1);
     std::thread::sleep(second * 2);
@@ -63,7 +63,7 @@ pub fn watch(pid: u32) {
             break;
         }
         std::thread::sleep(second);
-        taskbar::restore();
+        rancor_platform::restore();
         if !taskbar::hidden() {
             std::thread::sleep(second * 2);
             taskbar::settle();

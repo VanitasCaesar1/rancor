@@ -63,6 +63,10 @@ pub fn title(h: isize) -> String {
     String::from_utf16_lossy(&b[..n.max(0) as usize])
 }
 
+/// The window of a program, with a frame: one that can be moved around.
+pub fn ordinary(h: HWND) -> bool {
+    on_taskbar(h) && unsafe { GetWindowLongW(h, GWL_STYLE) as u32 & (WS_CAPTION.0 | WS_THICKFRAME.0) != 0 }
+}
 /// Would the taskbar show it?
 fn on_taskbar(h: HWND) -> bool {
     unsafe {
@@ -308,8 +312,8 @@ pub fn move_to(h: isize, l: &Landing) -> bool {
 pub enum Spot {
     Left,
     Right,
-    Top,
-    Bottom,
+    /// One of three, from the left.
+    Third(usize),
     Middle,
     /// As large as the screen allows, or back.
     Fill,
@@ -318,9 +322,19 @@ pub enum Spot {
 pub fn arrange(h: isize, spot: Spot) {
     unsafe {
         let w = hwnd(h);
-        if spot == Spot::Fill {
-            let _ = ShowWindowAsync(w, if IsZoomed(w).as_bool() { SW_RESTORE } else { SW_MAXIMIZE });
-            return;
+        use rancor_core::tiling as t;
+        let zone = match spot {
+            Spot::Fill => {
+                let _ = ShowWindowAsync(w, if IsZoomed(w).as_bool() { SW_RESTORE } else { SW_MAXIMIZE });
+                return;
+            }
+            Spot::Left => Some(t::LEFT),
+            Spot::Right => Some(t::RIGHT),
+            Spot::Third(n) => Some(t::THIRDS[n.min(2)]),
+            Spot::Middle => None,
+        };
+        if let Some(z) = zone {
+            return crate::arrange::on_its_screen(h, z);
         }
         if IsZoomed(w).as_bool() || IsIconic(w).as_bool() {
             let _ = ShowWindowAsync(w, SW_RESTORE);
@@ -342,16 +356,8 @@ pub fn arrange(h: isize, spot: Spot) {
         }
         let a = m.rcWork;
         let (mx, my) = ((a.left + a.right) / 2, (a.top + a.bottom) / 2);
-        let to = match spot {
-            Spot::Left => RECT { right: mx, ..a },
-            Spot::Right => RECT { left: mx, ..a },
-            Spot::Top => RECT { bottom: my, ..a },
-            Spot::Bottom => RECT { top: my, ..a },
-            _ => {
-                let (hw, hh) = (((q.right - q.left) / 2).min(mx - a.left), ((q.bottom - q.top) / 2).min(my - a.top));
-                RECT { left: mx - hw, top: my - hh, right: mx + hw, bottom: my + hh }
-            }
-        };
+        let (hw, hh) = (((q.right - q.left) / 2).min(mx - a.left), ((q.bottom - q.top) / 2).min(my - a.top));
+        let to = RECT { left: mx - hw, top: my - hh, right: mx + hw, bottom: my + hh };
         let (l, t) = (to.left - (q.left - r.left).max(0), to.top - (q.top - r.top).max(0));
         let (wide, high) = (to.right + (r.right - q.right).max(0) - l, to.bottom + (r.bottom - q.bottom).max(0) - t);
         let _ = SetWindowPos(w, None, l, t, wide, high, SWP_NOZORDER | SWP_NOACTIVATE | SWP_ASYNCWINDOWPOS);

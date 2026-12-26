@@ -16,6 +16,10 @@ pub const fn rgb(hex: u32) -> Color {
 impl Color {
     pub const WHITE: Color = rgb(0xffffff);
     pub const BLACK: Color = rgb(0);
+    /// 0xRRGGBB
+    pub fn bits(self) -> u32 {
+        [self.r, self.g, self.b].iter().fold(0, |n, c| n << 8 | (c.clamp(0.0, 1.0) * 255.0).round() as u32)
+    }
     pub const fn alpha(self, a: f32) -> Color {
         Color { a, ..self }
     }

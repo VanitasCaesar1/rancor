@@ -12,17 +12,18 @@ use crate::win::{self, Call, Ev};
 use rancor_compose::{Bitmap, Gfx};
 use rancor_core::agents::{Agent, Phase};
 use rancor_core::color::{Color, Palette};
-use rancor_core::config::{Agents, Config, Edge, Glass, Hide, Island, Lang, MotionSpeed, MotionStyle, Seat, Theme};
+use rancor_core::config::{Agents, Config, Corners, Edge, Glass, Hide, Island, Lang, MotionSpeed, MotionStyle, Seat, Theme};
 use rancor_core::edit::TextBox;
 use rancor_core::i18n::tr;
 use rancor_core::release::{Memory, News, Version};
 use rancor_core::stash::StashKind;
 use rancor_core::store::{self, KeptTimer};
+use rancor_core::tiling::{self, Arrangement};
 use rancor_core::usage::{self, Turn};
 use rancor_core::{rect, Rect};
 use rancor_motion::{Motion, Speed, Style};
 use rancor_platform as os;
-use rancor_platform::{audio, keys, media, net, notify, power, taskbar, tray, util, wins};
+use rancor_platform::{arrange, audio, frames, keys, media, net, notify, power, taskbar, tray, util, wins};
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::rc::Rc;
@@ -136,6 +137,7 @@ pub struct Unsaved {
     pub stash: bool,
     pub screen: bool,
     pub dock: bool,
+    pub layouts: bool,
 }
 
 /// Something is being started. Until its window comes, the keyboard stays where it was, and that may be
@@ -196,6 +198,9 @@ pub struct App {
     timers: Vec<(Tick, Instant)>,
     pub unsaved: Unsaved,
     lister: wins::Lister,
+    /// Places for windows that are still to come, for how long, and those that are not meant.
+    seats: Vec<(tiling::Seat, Instant)>,
+    seated: Vec<isize>,
     walls: HashMap<isize, Rc<Bitmap>>,
     /// How full each limit was at the last look: account, limit, length.
     /// Tell when something changes in the folders of the dock, and those where it did.
@@ -297,6 +302,7 @@ impl App {
         st.stash = store::load(&file("stash.json"));
         st.screen = store::load(&file("screen.json"));
         st.lately = store::load(&file("dock.json"));
+        st.layouts = store::load(&file("layouts.json"));
         st.battery = power::battery();
         st.claude_ready = crate::install::claude_ready();
         st.autostart = crate::install::autostart();
@@ -332,6 +338,8 @@ impl App {
             timers: vec![],
             unsaved: Unsaved::default(),
             lister: wins::Lister::default(),
+            seats: vec![],
+            seated: vec![],
             walls: HashMap::new(),
             watches: HashMap::new(),
             moved: vec![],
@@ -1171,6 +1179,7 @@ impl App {
                     crate::files::instead(h);
                 }
             }
+            Msg::Aim(a) => self.aim_at(a),
             Msg::Windows(wins::Change::Taskbar) => {
                 if !self.run.trial {
                     taskbar::cover();
@@ -1400,6 +1409,24 @@ impl App {
         };
         self.st.glass = cfg.look.glass.settled(self.modest || self.st.battery.is_some_and(|b| b.saver));
         self.st.pal = Palette::new(dark, accent, cfg.look.tint);
+        self.frames();
+    }
+    /// What is around the windows of other programs.
+    fn frames(&self) {
+        if self.run.trial {
+            return;
+        }
+        let (t, pal) = (&self.st.cfg.tiles, &self.st.pal);
+        frames::wear(frames::Look {
+            active: t.border.then(|| pal.accent.bits()),
+            corners: match t.corners {
+                Corners::Auto => frames::Corners::Default,
+                Corners::Round => frames::Corners::Round,
+                Corners::Small => frames::Corners::Small,
+                Corners::Square => frames::Corners::Square,
+            },
+            title: t.titles.then(|| if pal.dark { (0x1e1e20, 0xf5f5f7) } else { (0xf2f2f4, 0x1d1d1f) }),
+        });
     }
     /// Without transparency in Windows there is nothing to blur.
     fn solid(&self) -> bool {
@@ -1527,10 +1554,18 @@ impl App {
         keys::SHOTS.store(on && g.shots, Relaxed);
         keys::PRINT.store(on && g.shots && rancor_platform::system::snips_on_print(), Relaxed);
         keys::VOLUME.store(on && g.media_keys, Relaxed);
+        let t = &self.st.cfg.tiles;
+        keys::TILES.store(on && t.keys, Relaxed);
+        arrange::GAP.store(t.gap as u32, Relaxed);
+        if on && !self.game && t.edges {
+            arrange::start(self.link.post(Msg::Aim));
+        } else {
+            arrange::stop();
+        }
         // The list of Windows does the job when ours has nothing to show.
         let clips = g.clips_key && self.st.cfg.feeds.clipboard;
         keys::CLIPS.store(on && clips, Relaxed);
-        if on && !self.game && (g.win_key || g.alt_tab || g.overview || g.media_keys || g.shots || clips) {
+        if on && !self.game && (g.win_key || g.alt_tab || g.overview || g.media_keys || g.shots || clips || t.keys) {
             keys::start(self.link.post(Msg::Key));
         } else {
             keys::stop();
@@ -1629,11 +1664,94 @@ impl App {
         st.attention.retain(|h| owner.contains_key(h));
         (st.wins, st.owner, st.tasks) = (list, owner, tasks);
         self.activated();
+        self.take_seats();
         if let Some(p) = &self.passing {
             if let Some(h) = self.st.wins.iter().find(|w| !w.minimized && !p.known.contains(&w.hwnd)).map(|w| w.hwnd) {
                 self.pass_to(h);
             }
         }
+    }
+
+    /// A window is on the pointer, and this is where it would go.
+    fn aim_at(&mut self, a: Option<arrange::Aim>) {
+        self.shown.aim = a;
+        self.aside();
+        for s in &mut self.screens {
+            if s.haul(&self.st, self.motion, None, a.as_ref(), 0).is_err() {
+                self.dirty |= topic::VIEW;
+            }
+        }
+    }
+
+    /// Keep where the windows are now, under a name.
+    pub fn keep_layout(&mut self, name: String) {
+        let st = &mut self.st;
+        let seats: Vec<_> = st.wins.iter().filter(|w| !w.minimized).filter_map(|w| arrange::seat(w.hwnd, st.owner.get(&w.hwnd)?)).collect();
+        if seats.is_empty() {
+            return self.say(tr("There is no window to remember"), "");
+        }
+        let new = Arrangement { name, seats };
+        match st.layouts.iter_mut().find(|l| l.name == new.name) {
+            Some(l) => *l = new,
+            None => st.layouts.push(new),
+        }
+        self.unsaved.layouts = true;
+        self.later(Tick::Save, 500);
+        self.dirty |= topic::VIEW;
+    }
+    /// Everything of an arrangement to its place. What is not open is started, and gets its place when it comes.
+    pub fn lay_out(&mut self, n: usize) {
+        let Some(l) = self.st.layouts.get(n).cloned() else { return };
+        self.close(false);
+        if self.run.hands_off {
+            return;
+        }
+        // The one in front of an app goes first.
+        let open = self.st.wins.iter().filter_map(|w| Some((w.hwnd, self.st.owner.get(&w.hwnd)?.as_str())));
+        let found = tiling::seat(&l.seats, open);
+        self.seats.clear();
+        let mut there = vec![];
+        let mut start: Vec<String> = vec![];
+        for (s, h) in l.seats.into_iter().zip(found) {
+            match h {
+                Some(h) => there.push((h, s)),
+                None => {
+                    // Several windows of one app: most open only one, the others come if they come.
+                    if !start.contains(&s.app) {
+                        start.push(s.app.clone());
+                    }
+                    self.seats.push((s, Instant::now() + Duration::from_secs(25)));
+                }
+            }
+        }
+        self.seated = self.st.wins.iter().map(|w| w.hwnd).collect();
+        util::thread("arrange", move || {
+            // The first of them ends up in front.
+            there.iter().rev().for_each(|(h, s)| arrange::sit(*h, s));
+            if let Some((h, _)) = there.first() {
+                wins::front(*h);
+            }
+            for id in start {
+                rancor_platform::apps::launch(&id, false);
+            }
+        });
+    }
+    /// New windows of apps that were started for an arrangement.
+    fn take_seats(&mut self) {
+        self.seats.retain(|s| s.1 > Instant::now());
+        if self.seats.is_empty() {
+            return;
+        }
+        for w in self.st.wins.iter().filter(|w| !w.minimized && !self.seated.contains(&w.hwnd)) {
+            let Some(i) = self.st.owner.get(&w.hwnd).and_then(|o| self.seats.iter().position(|s| s.0.app == *o)) else { continue };
+            let (s, h) = (self.seats.remove(i).0, w.hwnd);
+            util::thread("arrange", move || {
+                // Many put themselves somewhere first.
+                std::thread::sleep(Duration::from_millis(350));
+                arrange::sit(h, &s);
+            });
+        }
+        self.seated = self.st.wins.iter().map(|w| w.hwnd).collect();
     }
 
     /// Find out which apps of the dock go on without a window.
@@ -1767,7 +1885,7 @@ impl App {
             }
             let s = &self.screens[n];
             let panel = self.shown.panel.as_ref().filter(|p| p.monitor == id).map(|p| in_the_middle(&p.what));
-            let cargo = self.shown.cargo.as_ref().is_some_and(|c| s.concerns(c)) || self.taking.as_ref().is_some_and(|t| s.touches(t.size, t.at));
+            let cargo = self.shown.cargo.as_ref().is_some_and(|c| s.concerns(c)) || self.shown.aim.is_some_and(|a| a.monitor == id) || self.taking.as_ref().is_some_and(|t| s.touches(t.size, t.at));
             let menu = self.shown.menu.as_ref().is_some_and(|p| p.monitor == id);
             // The card of a screenshot is the pill still, and the rest of the bar stays away.
             let shot = panel.is_some() && self.panel() == Some(&What::Shot);
@@ -2365,11 +2483,14 @@ impl App {
         }
         let g = |c: &Config| {
             let g = &c.general;
-            (g.replace_taskbar, g.win_key, (g.alt_tab, g.overview), g.media_keys, g.clips_key && c.feeds.clipboard, c.bar.reserve_space, c.bar.hide)
+            (c.tiles.edges, c.tiles.keys, c.tiles.gap, g.replace_taskbar, g.win_key, (g.alt_tab, g.overview), g.media_keys, g.clips_key && c.feeds.clipboard, c.bar.reserve_space, c.bar.hide)
         };
         if g(&was) != g(&now) {
             self.take_over();
             self.look_around();
+        }
+        if was.tiles != now.tiles {
+            self.frames();
         }
         if was.weather.town != now.weather.town {
             self.st.weather = None;
@@ -2440,6 +2561,9 @@ impl App {
         if u.dock {
             ok &= store::save(&file("dock.json"), &st.lately).is_ok();
         }
+        if u.layouts {
+            ok &= store::save(&file("layouts.json"), &st.layouts).is_ok();
+        }
         if !ok {
             // The disk may be full or busy; what is not written yet is not forgotten.
             self.unsaved = u;
@@ -2459,7 +2583,8 @@ impl App {
         self.intro = None;
         self.screens.clear();
         if !self.run.trial {
-            taskbar::restore();
+            arrange::stop();
+            rancor_platform::restore();
         }
     }
 

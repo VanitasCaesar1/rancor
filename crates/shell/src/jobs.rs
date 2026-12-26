@@ -29,6 +29,8 @@ pub enum Msg {
     /// What is in a menu of the program in front.
     Lines(isize, Vec<Option<rancor_core::menubar::Line>>),
     Key(os::keys::Key),
+    /// Where the window goes that the user is pulling around.
+    Aim(Option<os::arrange::Aim>),
     Track(Option<os::media::Track>),
     Levels([f32; os::audio::BANDS]),
     Sound(os::audio::Sound),

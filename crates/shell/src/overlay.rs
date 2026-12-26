@@ -13,6 +13,7 @@ use rancor_core::color::Color;
 use rancor_core::config::{Edge, Island, Spread};
 use rancor_core::{rect, Rect};
 use rancor_motion::{Animated, Motion};
+use rancor_platform::arrange::Aim;
 use rancor_platform::taskbar::Strip;
 use rancor_platform::util::Monitor;
 use rancor_platform::wins::Landing;
@@ -113,6 +114,8 @@ pub struct Shown {
     /// An island under the pointer while it is being dragged, and the pointer's place.
     pub held: Option<(Island, f32)>,
     pub cargo: Option<Cargo>,
+    /// A window the user pulls to an edge.
+    pub aim: Option<Aim>,
     /// Something was just chosen from the menu.
     pub chosen: bool,
 }
@@ -571,7 +574,7 @@ impl Overlay {
         }
         self.tip_from = tip.as_ref().filter(|_| st.mac() && tip_edge != Edge::Top).map(|p| (p.from, self.tip.as_ref().map_or((0.0, 0.0), |s| (s.rect.w, s.rect.h))));
         self.windows_here(motion);
-        self.haul(st, motion, shown.cargo.as_ref(), dirty)?;
+        self.haul(st, motion, shown.cargo.as_ref(), shown.aim.as_ref(), dirty)?;
         if self.cargo.is_none() {
             self.pictures(motion);
         }
@@ -591,8 +594,8 @@ impl Overlay {
     }
     /// The pointer moves with a window, or without one again. Screens next to each other each show
     /// their part of the picture.
-    pub fn haul(&mut self, st: &State, motion: Motion, cargo: Option<&Cargo>, dirty: u32) -> Result<()> {
-        if cargo.is_none() && self.cargo.is_none() && self.target.is_none() {
+    pub fn haul(&mut self, st: &State, motion: Motion, cargo: Option<&Cargo>, aim: Option<&Aim>, dirty: u32) -> Result<()> {
+        if cargo.is_none() && aim.is_none() && self.cargo.is_none() && self.target.is_none() {
             return Ok(());
         }
         let cx = Cx { gfx: &self.gfx, st, motion, ctx: self.ctx, scale: self.scale, lens: &self.lens };
@@ -623,7 +626,11 @@ impl Overlay {
         }
 
         let k = self.scale;
-        let to = cargo.and_then(|c| c.to).filter(|l| l.monitor == self.m.id).map(|l| l.seen.offset(-self.m.x as f32, -self.m.y as f32).inset(3.0 * k, 3.0 * k));
+        let here = |r: Rect| r.offset(-self.m.x as f32, -self.m.y as f32);
+        let to = cargo.and_then(|c| c.to).map(|l| (l.monitor, l.seen)).or(aim.map(|a| (a.monitor, a.seen)));
+        let to = to.filter(|t| t.0 == self.m.id).map(|t| here(t.1).inset(3.0 * k, 3.0 * k));
+        // It opens out of the picture, or out of the window itself.
+        let out_of = card.as_ref().map(|c| px(c.1, k)).or(aim.map(|a| here(a.now)));
         match (to, &self.target) {
             (Some(to), t) => {
                 if t.is_none() {
@@ -635,9 +642,8 @@ impl Overlay {
                     self.target = Some(f);
                 }
                 for f in self.target.iter().flatten() {
-                    // It opens out of the picture.
-                    if let (None, Some((_, r))) = (f.at(), &card) {
-                        f.go(px(*r, k), 15.0 * k, None, motion.popover())?;
+                    if let (None, Some(r)) = (f.at(), out_of) {
+                        f.go(r, 15.0 * k, None, motion.popover())?;
                     }
                     f.go(to, 11.0 * k, motion.follow(), motion.popover())?;
                 }

@@ -117,6 +117,7 @@ pub enum Page {
     Computer,
     General,
     Look,
+    Tiles,
     Bar,
     Home,
     Search,
@@ -128,7 +129,7 @@ pub enum Page {
     About,
 }
 impl Page {
-    pub const ALL: [Page; 21] = [
+    pub const ALL: [Page; 22] = [
         Page::Wifi,
         Page::Bluetooth,
         Page::Sound,
@@ -141,6 +142,7 @@ impl Page {
         Page::Computer,
         Page::General,
         Page::Look,
+        Page::Tiles,
         Page::Bar,
         Page::Home,
         Page::Search,
@@ -206,6 +208,8 @@ pub enum Field {
     /// A file or address with limits.
     Limits,
     Name,
+    /// What the places of the windows are kept under.
+    Layout,
     Font,
     Filter,
     /// The search in what was copied.
@@ -336,6 +340,9 @@ pub enum Act {
     Sub(Menu),
     /// Move that window.
     Arrange(os::wins::Spot),
+    /// All windows of a kept arrangement to their places, or forget it.
+    Layout(usize),
+    LayoutForget(usize),
     /// Put away all windows of an app, or those of all others.
     Hide(String),
     HideOthers(String),
@@ -493,6 +500,8 @@ pub struct State {
     pub shapes: HashMap<isize, f32>,
     /// Apps used lately, the last one first.
     pub lately: Vec<String>,
+    /// Places of windows, kept under names.
+    pub layouts: Vec<rancor_core::tiling::Arrangement>,
     /// Apps that run without a window, and their processes.
     pub background: HashMap<String, Vec<u32>>,
     /// What is in folders that the dock shows. Nothing for one that is gone, or a file.
@@ -629,6 +638,7 @@ impl State {
             small: vec![],
             shapes: Default::default(),
             lately: vec![],
+            layouts: vec![],
             background: Default::default(),
             shelves: Default::default(),
             more: false,

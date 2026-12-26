@@ -80,7 +80,7 @@ pub fn verb(h: &Hit) -> &'static str {
     match h.act {
         Act::Copy(_) => tr("Copy"),
         Act::Timer(_) => tr("Start"),
-        Act::Session(_) | Act::Focus | Act::ColorPicker => tr("Run"),
+        Act::Session(_) | Act::Layout(_) | Act::Focus | Act::ColorPicker => tr("Run"),
         _ => tr("Open"),
     }
 }
@@ -194,6 +194,11 @@ pub fn results(st: &State, query: &str) -> Vec<Hit> {
         }
         if let Some(s) = search::score(q, tr(name)).max(search::score(q, name)) {
             v.push(hit(tr(name), rancor_core::APP, IconRef::Glyph(glyph), tr("Command"), act, s - 30));
+        }
+    }
+    for (n, l) in st.layouts.iter().enumerate() {
+        if let Some(s) = search::score(q, &l.name).max(search::score(q, tr("Layout")).map(|s| s - 20)) {
+            v.push(hit(&l.name, tr("Window layout"), IconRef::Glyph(g::HALF[0]), tr("Command"), Act::Layout(n), s - 25));
         }
     }
     for (name, url, glyph) in PAGES {
